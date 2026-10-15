@@ -176,6 +176,17 @@ export class NovaPoshtaService {
       return results;
     }
 
+    const POSTOMAT_TYPE_REF = 'f9316480-5f2d-425d-bc2c-ac7cd29decf0';
+    const methodProperties: Record<string, string> = {
+      CityRef: cityRef,
+      Limit: '100',
+      Page: '1',
+    };
+
+    if (filterType === 'postomat') {
+      methodProperties.TypeOfWarehouseRef = POSTOMAT_TYPE_REF;
+    }
+
     try {
       const response = await fetch(NP_API_URL, {
         method: 'POST',
@@ -184,11 +195,7 @@ export class NovaPoshtaService {
           apiKey,
           modelName: 'Address',
           calledMethod: 'getWarehouses',
-          methodProperties: {
-            CityRef: cityRef,
-            Limit: '250',
-            Page: '1',
-          },
+          methodProperties,
         }),
       });
 
@@ -204,11 +211,7 @@ export class NovaPoshtaService {
             apiKey,
             modelName: 'Address',
             calledMethod: 'getWarehouses',
-            methodProperties: {
-              CityRef: cityRef,
-              Limit: '250',
-              Page: '1',
-            },
+            methodProperties,
           }),
         });
         json = (await retryRes.json()) as any;
@@ -223,6 +226,7 @@ export class NovaPoshtaService {
 
       let results: WarehouseOption[] = json.data.map((wh: any) => {
         const isPostomat =
+          wh.TypeOfWarehouse === POSTOMAT_TYPE_REF ||
           wh.TypeOfWarehouse?.toLowerCase().includes('поштомат') ||
           wh.Description?.toLowerCase().includes('поштомат') ||
           wh.CategoryOfWarehouse === 'Postomat';
