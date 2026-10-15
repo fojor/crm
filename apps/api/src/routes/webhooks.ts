@@ -70,12 +70,9 @@ export const webhookRoutes: FastifyPluginAsync = async (fastify) => {
       fastify.log.info(`Order ${order.id} successfully updated to PAID`);
 
       // 3. Відправка події в чергу BullMQ для створення ТТН і сповіщення в Direct
-      // (Черга підхоплює задачу асинхронно у воркері)
-      if ((fastify as any).orderQueue) {
-        await (fastify as any).orderQueue.add('create-ttn-and-notify', {
-          orderId: order.id,
-        });
-      }
+      await fastify.orderQueue.add('create-ttn-and-notify', {
+        orderId: order.id,
+      });
     } else if (payload.status === 'failure' || payload.status === 'expired') {
       await fastify.db
         .update(orders)

@@ -391,7 +391,7 @@ my-checkout-platform/
 ### Спринт 2: Інтеграції з API, черги та вебхуки
 - [x] **2.1. Клієнт Нової Пошти:** Реалізація бекенд-модуля для пошуку міст/відділень та методу створення накладної (`InternetDocument/save`), кешування міст і відділень у Redis.
 - [x] **2.2. Клієнт Monobank Acquiring:** Метод створення інвойсу (`/api/merchant/invoice/create`), верифікація ECDSA-підпису вебхука з публічним ключем банку, ідемпотентний обробник результату оплати.
-- [ ] **2.3. BullMQ Worker Engine:** Створення черги та воркера `create-ttn-and-notify` з механізмом повторних спроб (exponential backoff).
+- [x] **2.3. BullMQ Worker Engine:** Створення черги та воркера `create-ttn-and-notify` з механізмом повторних спроб (exponential backoff).
 - [ ] **2.4. Meta Graph API Webhook:** Ендпоінт валідації Challenge токена та прийом подій повідомлень у чергу.
 
 ### Спринт 3: Публічний ультралегкий чекаут (`pay.myservice.ua`)

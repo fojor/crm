@@ -5,6 +5,7 @@ import sensible from '@fastify/sensible';
 import websocket from '@fastify/websocket';
 import dbPlugin from './plugins/db';
 import redisPlugin from './plugins/redis';
+import queuesPlugin from './plugins/queues';
 import { healthRoutes } from './routes/health';
 import { deliveryRoutes } from './routes/delivery';
 import { webhookRoutes } from './routes/webhooks';
@@ -60,6 +61,7 @@ export async function buildServer() {
   // Persistence & caching plugins
   await server.register(dbPlugin);
   await server.register(redisPlugin);
+  await server.register(queuesPlugin);
 
   // Routes
   await server.register(healthRoutes, { prefix: '/api' });
