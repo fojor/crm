@@ -6,7 +6,7 @@
   "types": "./src/index.ts",
   "scripts": {
     "generate": "HOME=/tmp drizzle-kit generate",
-    "migrate": "HOME=/tmp drizzle-kit migrate",
+    "migrate": "tsx src/migrate.ts",
     "push": "HOME=/tmp drizzle-kit push",
     "studio": "HOME=/tmp drizzle-kit studio",
     "check-types": "tsc --noEmit"
@@ -21,6 +21,7 @@
     "@crm/tsconfig": "workspace:*",
     "@types/node": "^22.8.1",
     "drizzle-kit": "^0.26.2",
+    "tsx": "^4.19.1",
     "typescript": "^5.6.3"
   }
 }
