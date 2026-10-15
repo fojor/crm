@@ -1,0 +1,50 @@
+import Fastify from 'fastify';
+import cors from '@fastify/cors';
+import helmet from '@fastify/helmet';
+import sensible from '@fastify/sensible';
+import websocket from '@fastify/websocket';
+import dbPlugin from './plugins/db';
+import redisPlugin from './plugins/redis';
+import { healthRoutes } from './routes/health';
+import { env } from './config/env';
+
+export async function buildServer() {
+  const server = Fastify({
+    logger: {
+      level: env.NODE_ENV === 'development' ? 'info' : 'warn',
+      transport:
+        env.NODE_ENV === 'development'
+          ? {
+              target: 'pino-pretty',
+              options: {
+                translateTime: 'HH:MM:ss Z',
+                ignore: 'pid,hostname',
+              },
+            }
+          : undefined,
+    },
+    trustProxy: true,
+  });
+
+  // Core security & utility plugins
+  await server.register(helmet, {
+    contentSecurityPolicy: false, // will be fine-tuned per route
+  });
+
+  await server.register(cors, {
+    origin: env.CORS_ORIGINS.split(',').map((o) => o.trim()),
+    credentials: true,
+  });
+
+  await server.register(sensible);
+  await server.register(websocket);
+
+  // Persistence & caching plugins
+  await server.register(dbPlugin);
+  await server.register(redisPlugin);
+
+  // Routes
+  await server.register(healthRoutes, { prefix: '/api' });
+
+  return server;
+}

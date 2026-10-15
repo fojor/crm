@@ -1,0 +1,69 @@
+import { z } from 'zod';
+
+// Валідація українського мобільного номера (+380XXXXXXXXX або 0XXXXXXXXX)
+export const ukrainianPhoneSchema = z
+  .string()
+  .trim()
+  .transform((val) => val.replace(/[^\d+]/g, ''))
+  .refine(
+    (val) => {
+      // Підтримуємо +380XXXXXXXXX (13 символів) або 0XXXXXXXXX (10 символів)
+      const phoneRegex = /^(\+?380|0)\d{9}$/;
+      return phoneRegex.test(val);
+    },
+    { message: 'Введіть коректний номер телефону України (наприклад, +380971234567)' }
+  )
+  .transform((val) => {
+    // Нормалізація до формату +380XXXXXXXXX
+    if (val.startsWith('0')) {
+      return `+38${val}`;
+    }
+    if (val.startsWith('380')) {
+      return `+${val}`;
+    }
+    return val;
+  });
+
+// Створення швидкого рахунку (1-Click Link)
+export const createQuickLinkSchema = z.object({
+  amount: z
+    .number()
+    .positive('Сума має бути більшою за 0')
+    .max(1000000, 'Сума не може перевищувати 1 000 000 грн'),
+  description: z
+    .string()
+    .trim()
+    .min(2, 'Опис має містити мінімум 2 символи')
+    .max(250, 'Опис занадто довгий (до 250 символів)'),
+  igRecipientId: z.string().min(1, 'ID одержувача Instagram обов’язковий'),
+  conversationId: z.string().optional()
+});
+
+export type CreateQuickLinkInput = z.infer<typeof createQuickLinkSchema>;
+
+// Публічна форма чекауту покупця
+export const checkoutFormSchema = z.object({
+  customerName: z
+    .string()
+    .trim()
+    .min(2, "Вкажіть ім'я та прізвище")
+    .max(100, "Ім'я занадто довге"),
+  customerPhone: ukrainianPhoneSchema,
+  deliveryCityRef: z.string().min(1, 'Оберіть місто зі списку'),
+  deliveryCityName: z.string().min(1, 'Назва міста обов’язкова'),
+  deliveryWarehouseRef: z.string().min(1, 'Оберіть відділення або поштомат'),
+  deliveryWarehouseNum: z.string().min(1, 'Номер відділення обов’язковий')
+});
+
+export type CheckoutFormInput = z.infer<typeof checkoutFormSchema>;
+
+// Збереження налаштувань продавця
+export const updateSellerSettingsSchema = z.object({
+  npApiKey: z.string().trim().optional(),
+  npSenderRef: z.string().trim().optional(),
+  npContactSenderRef: z.string().trim().optional(),
+  npDefaultCityRef: z.string().trim().optional(),
+  monoToken: z.string().trim().optional()
+});
+
+export type UpdateSellerSettingsInput = z.infer<typeof updateSellerSettingsSchema>;

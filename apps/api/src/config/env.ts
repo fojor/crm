@@ -1,0 +1,22 @@
+import * as dotenv from 'dotenv';
+import * as path from 'path';
+import { z } from 'zod';
+
+dotenv.config({ path: path.resolve(__dirname, '../../../../.env') });
+
+const envSchema = z.object({
+  PORT: z.coerce.number().default(3000),
+  HOST: z.string().default('0.0.0.0'),
+  NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
+  APP_SECRET: z.string().default('dev-secret-jwt-key-minimum-32-chars-long-12345'),
+  DATABASE_URL: z.string().default('postgresql://crm_user:crm_password@localhost:5432/crm_db'),
+  REDIS_URL: z.string().default('redis://localhost:6379'),
+  CORS_ORIGINS: z.string().default('http://localhost:5173,http://localhost:5174,http://localhost:5175'),
+  META_APP_ID: z.string().optional(),
+  META_APP_SECRET: z.string().optional(),
+  META_VERIFY_TOKEN: z.string().default('dev_verify_token_123'),
+  NOVA_POSHTA_API_KEY: z.string().optional(),
+  MONO_TOKEN: z.string().optional(),
+});
+
+export const env = envSchema.parse(process.env);
