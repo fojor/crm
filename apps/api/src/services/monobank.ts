@@ -3,8 +3,9 @@ import Redis from 'ioredis';
 
 export interface CreateInvoiceParams {
   orderId: string;
-  amount: number; // in UAH (converted to kopiykas automatically)
-  description: string;
+  amount: number; // in UAH (converted to kopiykas automatically, e.g. 150.50 -> 15050)
+  description?: string;
+  destination?: string;
   redirectUrl: string;
   webHookUrl: string;
   token?: string;
@@ -44,16 +45,19 @@ export class MonobankService {
       };
     }
 
-    // Сума в копійках: 1200.50 грн -> 120050
+    // Сума в копійках: 1.00 грн -> 100, 1200.50 грн -> 120050
     const amountInKopiykas = Math.round(params.amount * 100);
+
+    const desc = params.description || params.destination || `Замовлення ${params.orderId}`;
+    const destination = params.destination || `Оплата замовлення ${params.orderId}: ${desc}`;
 
     const body = {
       amount: amountInKopiykas,
       ccy: 980, // UAH
       merchantPaymInfo: {
         reference: params.orderId,
-        destination: `Оплата замовлення ${params.orderId}: ${params.description}`,
-        comment: params.description,
+        destination,
+        comment: desc,
       },
       redirectUrl: params.redirectUrl,
       webHookUrl: params.webHookUrl,
