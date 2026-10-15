@@ -140,13 +140,15 @@ export class NovaPoshtaService {
   async getWarehouses(
     cityRef: string,
     filterType?: 'branch' | 'postomat' | 'all',
+    searchQuery?: string,
     customApiKey?: string
   ): Promise<WarehouseOption[]> {
     if (!cityRef) {
       return [];
     }
 
-    const cacheKey = `np:warehouses:${cityRef}:${filterType || 'all'}`;
+    const cleanSearch = searchQuery ? searchQuery.trim().toLowerCase() : '';
+    const cacheKey = `np:warehouses:${cityRef}:${filterType || 'all'}:${cleanSearch}`;
 
     if (this.redis) {
       try {
@@ -163,13 +165,20 @@ export class NovaPoshtaService {
 
     // Якщо ключ не налаштовано — віддаємо мок-відділення
     if (!apiKey) {
-      const warehouses = MOCK_WAREHOUSES[cityRef] || [
+      let warehouses = MOCK_WAREHOUSES[cityRef] || [
         { ref: `wh-1-${cityRef}`, name: 'Відділення №1: вул. Центральна, 1', number: '1', type: 'branch' },
         { ref: `wh-2-${cityRef}`, name: 'Відділення №2: вул. Соборна, 25', number: '2', type: 'branch' },
         { ref: `pm-1-${cityRef}`, name: 'Поштомат №501: вул. Шевченка, 10', number: '501', type: 'postomat' },
       ];
 
-      const results = filterType && filterType !== 'all' ? warehouses.filter((w) => w.type === filterType) : warehouses;
+      if (cleanSearch) {
+        warehouses = warehouses.filter(
+          (w) => w.number.includes(cleanSearch) || w.name.toLowerCase().includes(cleanSearch)
+        );
+      }
+
+      const results =
+        filterType && filterType !== 'all' ? warehouses.filter((w) => w.type === filterType) : warehouses;
       if (this.redis && results.length > 0) {
         await this.redis.set(cacheKey, JSON.stringify(results), 'EX', 60 * 60 * 6);
       }
@@ -185,6 +194,10 @@ export class NovaPoshtaService {
 
     if (filterType === 'postomat') {
       methodProperties.TypeOfWarehouseRef = POSTOMAT_TYPE_REF;
+    }
+
+    if (cleanSearch) {
+      methodProperties.FindByString = searchQuery!.trim();
     }
 
     try {

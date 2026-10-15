@@ -40,6 +40,16 @@ describe('NovaPoshtaService (Unit & Mock Mode)', () => {
       expect(postomats.length).toBeGreaterThan(0);
       expect(postomats.every((w) => w.type === 'postomat')).toBe(true);
     });
+
+    it('filters warehouses by search query (number or street name)', async () => {
+      const filteredByNumber = await np.getWarehouses(kyivRef, 'branch', '2');
+      expect(filteredByNumber.length).toBeGreaterThan(0);
+      expect(filteredByNumber.some((w) => w.number.includes('2'))).toBe(true);
+
+      const filteredByStreet = await np.getWarehouses(kyivRef, 'all', 'Хрещатик');
+      expect(filteredByStreet.length).toBeGreaterThan(0);
+      expect(filteredByStreet[0].name.toLowerCase()).toContain('хрещатик');
+    });
   });
 
   describe('getPrintMarkingUrl', () => {

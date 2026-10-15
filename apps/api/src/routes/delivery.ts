@@ -10,6 +10,7 @@ const citiesQuerySchema = z.object({
 const warehousesQuerySchema = z.object({
   cityRef: z.string().min(1, 'cityRef обов’язковий'),
   type: z.enum(['branch', 'postomat']).optional(),
+  search: z.string().trim().optional(),
 });
 
 export const deliveryRoutes: FastifyPluginAsync = async (fastify) => {
@@ -27,15 +28,15 @@ export const deliveryRoutes: FastifyPluginAsync = async (fastify) => {
     return { data: cities };
   });
 
-  // Отримання відділень/поштоматів для вибраного міста
+  // Отримання відділень/поштоматів для вибраного міста (з фільтрацією за номером або вулицею)
   fastify.get('/novaposhta/warehouses', async (request, reply) => {
     const parseResult = warehousesQuerySchema.safeParse(request.query);
     if (!parseResult.success) {
       return reply.badRequest(parseResult.error.errors[0]?.message);
     }
 
-    const { cityRef, type } = parseResult.data;
-    const warehouses = await npService.getWarehouses(cityRef, type);
+    const { cityRef, type, search } = parseResult.data;
+    const warehouses = await npService.getWarehouses(cityRef, type, search);
     return { data: warehouses };
   });
 };

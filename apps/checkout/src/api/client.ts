@@ -25,12 +25,20 @@ export async function searchCities(query: string): Promise<CityOption[]> {
 
 export async function fetchWarehouses(
   cityRef: string,
-  type?: 'branch' | 'postomat' | 'all'
+  type?: 'branch' | 'postomat' | 'all',
+  search?: string
 ): Promise<WarehouseOption[]> {
   if (!cityRef) return [];
 
-  const filter = type && type !== 'all' ? `&type=${type}` : '';
-  const res = await fetch(`${API_BASE}/delivery/novaposhta/warehouses?cityRef=${encodeURIComponent(cityRef)}${filter}`);
+  const params = new URLSearchParams({ cityRef });
+  if (type && type !== 'all') {
+    params.set('type', type);
+  }
+  if (search && search.trim()) {
+    params.set('search', search.trim());
+  }
+
+  const res = await fetch(`${API_BASE}/delivery/novaposhta/warehouses?${params.toString()}`);
   if (!res.ok) {
     return [];
   }

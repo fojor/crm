@@ -25,11 +25,15 @@ export const DeliverySection: React.FC<DeliverySectionProps> = ({
   const [citySuggestions, setCitySuggestions] = useState<CityOption[]>([]);
   const [loadingCities, setLoadingCities] = useState(false);
 
+  const [warehouseInput, setWarehouseInput] = useState('');
+  const [warehouseDropdownOpen, setWarehouseDropdownOpen] = useState(false);
   const [warehouses, setWarehouses] = useState<WarehouseOption[]>([]);
   const [loadingWarehouses, setLoadingWarehouses] = useState(false);
 
   const dropdownRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const warehouseDropdownRef = useRef<HTMLDivElement>(null);
+  const warehouseInputRef = useRef<HTMLInputElement>(null);
 
   // Ініціалізація дефолтного міста (Київ)
   useEffect(() => {
@@ -45,52 +49,107 @@ export const DeliverySection: React.FC<DeliverySectionProps> = ({
     };
   }, []);
 
-  // Підвантаження списку відділень при зміні міста або типу доставки
+  const prevSelectionRef = useRef({ cityRef: selectedCity?.ref, deliveryType });
+
+  // Завантаження або пошук відділень/поштоматів
   useEffect(() => {
     if (!selectedCity) return;
 
-    let isMounted = true;
-    setLoadingWarehouses(true);
+    const isCityChanged = prevSelectionRef.current.cityRef !== selectedCity.ref;
+    const isTypeChanged = prevSelectionRef.current.deliveryType !== deliveryType;
 
-    fetchWarehouses(selectedCity.ref, deliveryType)
-      .then((data) => {
-        if (!isMounted) return;
-        setWarehouses(data);
-        if (data.length > 0) {
-          // За замовчуванням вибираємо перше відділення/поштомат
-          onWarehouseSelect(data[0]);
-        } else {
-          onWarehouseSelect(null);
+    if (isCityChanged || isTypeChanged) {
+      prevSelectionRef.current = { cityRef: selectedCity.ref, deliveryType };
+      let isMounted = true;
+      setLoadingWarehouses(true);
+      setWarehouses([]);
+      onWarehouseSelect(null);
+      setWarehouseInput('');
+
+      fetchWarehouses(selectedCity.ref, deliveryType)
+        .then((data) => {
+          if (!isMounted) return;
+          setWarehouses(data);
+          if (data.length > 0) {
+            onWarehouseSelect(data[0]);
+            setWarehouseInput(data[0].name);
+          } else {
+            onWarehouseSelect(null);
+            setWarehouseInput('');
+          }
+        })
+        .catch((err) => {
+          console.error('Failed to load warehouses', err);
+          if (isMounted) {
+            setWarehouses([]);
+            onWarehouseSelect(null);
+            setWarehouseInput('');
+          }
+        })
+        .finally(() => {
+          if (isMounted) setLoadingWarehouses(false);
+        });
+
+      return () => {
+        isMounted = false;
+      };
+    }
+
+    // Debounce пошук відділень/поштоматів за номером або вулицею
+    const clean = warehouseInput.trim();
+    if (selectedWarehouse && clean === selectedWarehouse.name.trim()) {
+      return;
+    }
+
+    let isMounted = true;
+    const timer = setTimeout(async () => {
+      setLoadingWarehouses(true);
+      try {
+        const results = await fetchWarehouses(selectedCity.ref, deliveryType, clean);
+        if (isMounted) {
+          setWarehouses(results);
         }
-      })
-      .catch((err) => {
-        console.error('Failed to load warehouses', err);
-        if (isMounted) setWarehouses([]);
-      })
-      .finally(() => {
+      } catch (err) {
+        console.error('Error searching warehouses', err);
+      } finally {
         if (isMounted) setLoadingWarehouses(false);
-      });
+      }
+    }, 300);
 
     return () => {
       isMounted = false;
+      clearTimeout(timer);
     };
-  }, [selectedCity?.ref, deliveryType]);
+  }, [warehouseInput, selectedCity?.ref, deliveryType]);
 
-  // Закриття дропдауну при кліку поза полем
+  // Закриття дропдаунів при кліку поза полем
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
+      const target = e.target as Node;
       if (
         dropdownRef.current &&
-        !dropdownRef.current.contains(e.target as Node) &&
+        !dropdownRef.current.contains(target) &&
         inputRef.current &&
-        !inputRef.current.contains(e.target as Node)
+        !inputRef.current.contains(target)
       ) {
         setCityDropdownOpen(false);
+      }
+
+      if (
+        warehouseDropdownRef.current &&
+        !warehouseDropdownRef.current.contains(target) &&
+        warehouseInputRef.current &&
+        !warehouseInputRef.current.contains(target)
+      ) {
+        setWarehouseDropdownOpen(false);
+        if (selectedWarehouse) {
+          setWarehouseInput(selectedWarehouse.name);
+        }
       }
     };
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, []);
+  }, [selectedWarehouse]);
 
   // Debounce пошук міст
   useEffect(() => {
@@ -127,6 +186,12 @@ export const DeliverySection: React.FC<DeliverySectionProps> = ({
     if (cities.length > 0) {
       handleCityPick(cities[0]);
     }
+  };
+
+  const handleWarehousePick = (wh: WarehouseOption) => {
+    onWarehouseSelect(wh);
+    setWarehouseInput(wh.name);
+    setWarehouseDropdownOpen(false);
   };
 
   return (
@@ -257,41 +322,100 @@ export const DeliverySection: React.FC<DeliverySectionProps> = ({
         </button>
       </div>
 
-      {/* 3. Дропдаун вибору номера відділення/поштомату */}
-      <div>
+      {/* 3. Пошук та вибір номера відділення/поштомату */}
+      <div className="relative">
         <label className="block text-[11px] text-slate-400 mb-1">
-          {deliveryType === 'branch' ? 'Оберіть відділення' : 'Оберіть поштомат'}
+          {deliveryType === 'branch' ? 'Відділення Нової Пошти' : 'Поштомат Нової Пошти'}
         </label>
         <div className="relative">
-          <select
-            id="warehouseSelect"
-            disabled={loadingWarehouses}
-            value={selectedWarehouse?.ref || ''}
+          <input
+            ref={warehouseInputRef}
+            type="text"
+            id="warehouseInput"
+            autoComplete="off"
+            placeholder={
+              deliveryType === 'branch'
+                ? 'Введіть номер або вулицю відділення...'
+                : 'Введіть номер або адресу поштомату...'
+            }
+            value={warehouseInput}
+            onFocus={() => setWarehouseDropdownOpen(true)}
             onChange={(e) => {
-              const wh = warehouses.find((w) => w.ref === e.target.value);
-              onWarehouseSelect(wh || null);
+              setWarehouseInput(e.target.value);
+              setWarehouseDropdownOpen(true);
             }}
-            className="w-full bg-slate-800/80 border border-slate-700/80 rounded-xl px-3.5 py-3 text-sm text-white appearance-none focus:outline-none focus:ring-2 focus:ring-indigo-500/60 focus:border-indigo-500 transition-all pr-10 disabled:opacity-50"
+            className="w-full bg-slate-800/60 border border-slate-700/80 rounded-xl pl-3.5 pr-9 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/60 focus:border-indigo-500 transition-all"
+          />
+          {warehouseInput.length > 0 ? (
+            <button
+              type="button"
+              onClick={() => {
+                setWarehouseInput('');
+                onWarehouseSelect(null);
+                setWarehouseDropdownOpen(true);
+                warehouseInputRef.current?.focus();
+              }}
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white p-1"
+              title="Очистити"
+            >
+              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12" />
+              </svg>
+            </button>
+          ) : (
+            <div className="absolute inset-y-0 right-0 flex items-center pr-3 pointer-events-none text-slate-400">
+              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 9l-7 7-7-7" />
+              </svg>
+            </div>
+          )}
+        </div>
+
+        {/* Дропдаун автокомпліту відділень/поштоматів */}
+        {warehouseDropdownOpen && (
+          <div
+            ref={warehouseDropdownRef}
+            className="absolute top-full left-0 right-0 mt-1.5 bg-slate-800 border border-slate-700 rounded-xl shadow-2xl z-40 max-h-56 overflow-y-auto divide-y divide-slate-700/50"
           >
             {loadingWarehouses ? (
-              <option value="">Завантаження відділень...</option>
+              <div className="px-3.5 py-3 text-xs text-slate-400 flex items-center justify-center gap-2">
+                <svg className="w-4 h-4 animate-spin text-indigo-400" viewBox="0 0 24 24" fill="none">
+                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                  <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z" />
+                </svg>
+                <span>Завантаження...</span>
+              </div>
             ) : warehouses.length === 0 ? (
-              <option value="">Немає доступних відділень для цього типу</option>
+              <div className="px-3.5 py-3 text-xs text-slate-400 text-center">
+                Не знайдено відділень за вашим запитом
+              </div>
             ) : (
-              warehouses.map((w) => (
-                <option key={w.ref} value={w.ref}>
-                  {w.name}
-                </option>
+              warehouses.map((wh) => (
+                <div
+                  key={wh.ref}
+                  onClick={() => handleWarehousePick(wh)}
+                  className={`px-3.5 py-2.5 text-xs cursor-pointer flex items-center justify-between transition-colors ${
+                    selectedWarehouse?.ref === wh.ref
+                      ? 'bg-indigo-600/20 text-indigo-300 font-medium'
+                      : 'text-slate-200 hover:bg-slate-700'
+                  }`}
+                >
+                  <span className="leading-snug">{wh.name}</span>
+                  {selectedWarehouse?.ref === wh.ref && (
+                    <svg
+                      className="w-4 h-4 text-indigo-400 shrink-0 ml-2"
+                      fill="none"
+                      viewBox="0 0 24 24"
+                      stroke="currentColor"
+                    >
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M5 13l4 4L19 7" />
+                    </svg>
+                  )}
+                </div>
               ))
             )}
-          </select>
-
-          <div className="absolute inset-y-0 right-0 flex items-center pr-3 pointer-events-none text-slate-400">
-            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 9l-7 7-7-7" />
-            </svg>
           </div>
-        </div>
+        )}
       </div>
     </section>
   );
