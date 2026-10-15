@@ -70,8 +70,8 @@ describe('MonobankService', () => {
         orderId: 'ord_mock_1',
         amount: 120, // 120.00 UAH
         description: 'Светр беж M',
-        redirectUrl: 'https://pay.myservice.ua/status',
-        webHookUrl: 'https://api.myservice.ua/api/webhooks/monobank',
+        redirectUrl: 'https://pay.indirect.biz/status',
+        webHookUrl: 'https://api.indirect.biz/api/webhooks/monobank',
       });
 
       expect(invoice.invoiceId).toMatch(/^mock-inv-/);

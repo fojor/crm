@@ -17,6 +17,9 @@ COPY packages/shared/package.json ./packages/shared/
 COPY packages/validation/package.json ./packages/validation/
 COPY packages/db/package.json ./packages/db/
 COPY apps/api/package.json ./apps/api/
+COPY apps/checkout/package.json ./apps/checkout/
+COPY apps/dashboard/package.json ./apps/dashboard/
+COPY apps/landing/package.json ./apps/landing/
 
 # Install dependencies for workspace
 RUN pnpm install --frozen-lockfile

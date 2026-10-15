@@ -150,10 +150,10 @@ export const ActiveChat: React.FC<ActiveChatProps> = ({
                   </div>
 
                   <div className="p-2 rounded-xl bg-slate-950/60 border border-slate-800 text-[11px] font-mono text-indigo-300 flex items-center justify-between">
-                    <span className="truncate">pay.myservice.ua/{msg.orderId}</span>
+                    <span className="truncate">pay.indirect.biz/{msg.orderId}</span>
                     <button
                       type="button"
-                      onClick={() => onCopyLink(`pay.myservice.ua/${msg.orderId}`)}
+                      onClick={() => onCopyLink(`pay.indirect.biz/${msg.orderId}`)}
                       className="text-slate-400 hover:text-white ml-2"
                       title="Скопіювати лінк"
                     >

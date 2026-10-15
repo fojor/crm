@@ -161,10 +161,10 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
                   </div>
                 ) : (
                   <div className="pt-1 flex items-center justify-between text-xs text-slate-500">
-                    <span className="truncate">Посилання для клієнта: pay.myservice.ua/{order.id}</span>
+                    <span className="truncate">Посилання для клієнта: pay.indirect.biz/{order.id}</span>
                     <button
                       type="button"
-                      onClick={() => onCopyText(`pay.myservice.ua/${order.id}`)}
+                      onClick={() => onCopyText(`pay.indirect.biz/${order.id}`)}
                       className="text-indigo-400 hover:underline shrink-0 ml-2"
                     >
                       Скопіювати лінк

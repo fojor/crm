@@ -72,7 +72,7 @@
 
 ---
 
-## 4. Розгортання Fastify API (`api.myservice.ua`)
+## 4. Розгортання Fastify API (`api.indirect.biz`)
 
 1. У проєкті натисніть **+ New Resource** $\to$ **Sources** $\to$ підключіть ваш GitHub репозиторій.
 2. Оберіть ваш репозиторій (`POC/crm` або ваше посилання на GitHub).
