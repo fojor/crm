@@ -1,0 +1,740 @@
+<!DOCTYPE html>
+<html lang="uk"
+    class="scroll-smooth bg-slate-950 text-slate-100 antialiased selection:bg-indigo-500 selection:text-white">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>inDirect — Продажі в Instagram Direct без ручного IBAN та створення ТТН</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@600;700;800&display=swap"
+        rel="stylesheet">
+
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Plus Jakarta Sans"', 'sans-serif'],
+                        display: ['"Space Grotesk"', 'sans-serif'],
+                    },
+                    colors: {
+                        brand: {
+                            400: '#818cf8',
+                            500: '#6366f1',
+                            600: '#4f46e5',
+                            700: '#4338ca',
+                        },
+                        np: '#ED1C24'
+                    },
+                    boxShadow: {
+                        'glow': '0 0 50px -10px rgba(99, 102, 241, 0.3)',
+                        'card': '0 20px 40px -15px rgba(0, 0, 0, 0.7)',
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* Плавний градієнтний фон та скролбар */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.15);
+            border-radius: 9999px;
+        }
+
+        .text-gradient {
+            background: linear-gradient(135deg, #ffffff 0%, #cbd5e1 50%, #94a3b8 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .text-brand-gradient {
+            background: linear-gradient(135deg, #818cf8 0%, #c084fc 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .noise-bg {
+            background-image: radial-gradient(circle at 50% 0%, rgba(99, 102, 241, 0.15) 0%, transparent 60%);
+        }
+    </style>
+</head>
+
+<body class="bg-slate-950 text-slate-200 font-sans min-h-screen flex flex-col noise-bg">
+
+    <!-- НАВІГАЦІЯ (HEADER) -->
+    <header class="sticky top-0 z-50 backdrop-blur-xl bg-slate-950/75 border-b border-slate-800/80">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
+
+            <!-- Логотип inDirect -->
+            <a href="#" class="flex items-center gap-2.5 group">
+                <div
+                    class="w-9 h-9 rounded-xl bg-gradient-to-tr from-indigo-600 via-indigo-500 to-purple-500 p-0.5 shadow-lg shadow-indigo-500/20 group-hover:scale-105 transition-transform">
+                    <div
+                        class="w-full h-full bg-slate-950 rounded-[10px] flex items-center justify-center font-display font-bold text-white text-base">
+                        iD
+                    </div>
+                </div>
+                <span class="font-display font-bold text-xl tracking-tight text-white">
+                    <span class="text-indigo-400">in</span>Direct
+                </span>
+            </a>
+
+            <!-- Меню якірних посилань -->
+            <nav class="hidden md:flex items-center gap-8 text-xs font-semibold text-slate-300">
+                <a href="#features" class="hover:text-white transition-colors">Як це працює</a>
+                <a href="#comparison" class="hover:text-white transition-colors">Порівняння</a>
+                <a href="#calculator" class="hover:text-white transition-colors">Калькулятор економії</a>
+                <a href="#pricing" class="hover:text-white transition-colors">Тарифи</a>
+                <a href="#faq" class="hover:text-white transition-colors">FAQ</a>
+            </nav>
+
+            <!-- Дії (CTA) -->
+            <div class="flex items-center gap-3">
+                <a href="app.html"
+                    class="text-xs font-semibold text-slate-300 hover:text-white px-3 py-2 transition-colors hidden sm:block">
+                    Увійти
+                </a>
+                <a href="app.html"
+                    class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-xs shadow-lg shadow-indigo-500/25 hover:shadow-indigo-500/40 transition-all active:scale-95 flex items-center gap-1.5">
+                    <span>Спробувати безкоштовно</span>
+                    <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M14 5l7 7m0 0l-7 7m7-7H3" />
+                    </svg>
+                </a>
+            </div>
+
+        </div>
+    </header>
+
+    <!-- ГОЛОВНИЙ ЕКРАН (HERO SECTION) -->
+    <section
+        class="relative pt-12 pb-20 md:pt-20 md:pb-32 px-4 sm:px-6 max-w-6xl mx-auto flex flex-col items-center text-center">
+
+        <!-- Бейдж з актуальною фічею -->
+        <div
+            class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-indigo-500/10 border border-indigo-500/20 text-indigo-300 text-xs font-semibold mb-6 animate-pulse">
+            <span class="w-2 h-2 rounded-full bg-indigo-400"></span>
+            Автоматична інтеграція з Monobank та Новою Поштою
+        </div>
+
+        <!-- Заголовок -->
+        <h1
+            class="font-display font-extrabold text-3xl sm:text-5xl md:text-6xl tracking-tight text-white max-w-4xl leading-[1.15]">
+            Забудьте про IBAN у Direct. <br />
+            <span class="text-brand-gradient">Продавайте в 1 клік</span> з авто-генерацією ТТН.
+        </h1>
+
+        <!-- Підзаголовок -->
+        <p class="mt-6 text-sm sm:text-base md:text-lg text-slate-400 max-w-2xl leading-relaxed">
+            Створюйте платіжні посилання прямо під час спілкування з клієнтом в Instagram.
+            Покупець вказує відділення й платить через Apple Pay, а система створює накладну Нової Пошти за вас.
+        </p>
+
+        <!-- Головні кнопки дії -->
+        <div class="mt-8 flex flex-col sm:flex-row items-center gap-3.5 w-full sm:w-auto">
+            <a href="app.html"
+                class="w-full sm:w-auto px-8 py-3.5 rounded-xl bg-gradient-to-r from-indigo-500 via-indigo-600 to-indigo-700 hover:from-indigo-600 hover:to-indigo-800 text-white font-bold text-sm shadow-xl shadow-indigo-500/25 active:scale-95 transition-all flex items-center justify-center gap-2">
+                <span>Почати роботу (15 замовлень безкоштовно)</span>
+                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M13 7l5 5m0 0l-5 5m5-5H6" />
+                </svg>
+            </a>
+            <a href="#calculator"
+                class="w-full sm:w-auto px-6 py-3.5 rounded-xl bg-slate-900 border border-slate-800 hover:bg-slate-800 text-slate-300 font-semibold text-sm transition-colors flex items-center justify-center gap-2">
+                <span>Порахувати економію</span>
+            </a>
+        </div>
+
+        <!-- Довіра / Соціальний доказ -->
+        <div class="mt-8 flex items-center gap-6 text-xs text-slate-400">
+            <div class="flex items-center gap-2">
+                <svg class="w-4 h-4 text-emerald-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+                </svg>
+                <span>Без встановлення важких програм</span>
+            </div>
+            <div class="flex items-center gap-2">
+                <svg class="w-4 h-4 text-emerald-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+                </svg>
+                <span>Підключення за 5 хвилин</span>
+            </div>
+        </div>
+
+        <!-- ІНТЕРАКТИВНИЙ МОКАП (UI SHOWCASE) -->
+        <div
+            class="mt-14 w-full max-w-4xl p-2.5 sm:p-4 rounded-3xl bg-gradient-to-b from-slate-800/60 to-slate-900/40 border border-slate-800 shadow-card relative">
+            <div
+                class="absolute -top-12 left-1/2 -translate-x-1/2 w-80 h-32 bg-indigo-500/20 blur-3xl pointer-events-none rounded-full">
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-12 gap-4 items-center">
+
+                <!-- Ліва частина: Листування в Instagram Direct -->
+                <div class="md:col-span-7 bg-slate-900/90 rounded-2xl border border-slate-800 p-4 text-left space-y-3">
+                    <div class="flex items-center justify-between pb-2.5 border-b border-slate-800 text-xs">
+                        <div class="flex items-center gap-2">
+                            <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
+                            <span class="font-bold text-white">Instagram Direct</span>
+                            <span class="text-slate-500">• @olena_koval</span>
+                        </div>
+                        <span class="text-[10px] text-slate-400">Сьогодні</span>
+                    </div>
+
+                    <!-- Бульбашки діалогу -->
+                    <div class="space-y-2 text-xs">
+                        <div class="max-w-[80%] bg-slate-800 text-slate-200 p-2.5 rounded-2xl rounded-bl-none">
+                            Доброго дня! Хочу замовити лляну сорочку M. Як оплатити?
+                        </div>
+                        <div
+                            class="max-w-[85%] ml-auto bg-indigo-600 text-white p-2.5 rounded-2xl rounded-br-none space-y-2">
+                            <p>Вітаю! Ось посилання на швидку форму замовлення та оплату:</p>
+                            <div
+                                class="p-2.5 rounded-xl bg-slate-950/60 border border-indigo-400/30 text-[11px] space-y-1">
+                                <div class="flex justify-between font-bold">
+                                    <span>Лляна сорочка (M)</span>
+                                    <span>1 450 грн</span>
+                                </div>
+                                <div class="text-indigo-300 font-mono text-[10px]">pay.indirect.ua/k9x2w1</div>
+                            </div>
+                        </div>
+                        <div
+                            class="max-w-[80%] bg-slate-800 text-slate-200 p-2.5 rounded-2xl rounded-bl-none text-[11px]">
+                            Оплатила через Apple Pay та вказала 42 відділення!
+                        </div>
+                        <div
+                            class="max-w-[85%] ml-auto bg-emerald-950/80 border border-emerald-500/30 text-emerald-200 p-2.5 rounded-2xl rounded-br-none text-[11px]">
+                            🎉 Оплату отримано! Ваша ТТН Нової Пошти: <strong class="text-white font-mono">2045 0912
+                                3456 78</strong>. Дякуємо!
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Права частина: Що отримує продавець -->
+                <div class="md:col-span-5 bg-slate-950/80 rounded-2xl border border-slate-800 p-4 text-left space-y-3">
+                    <div class="flex items-center gap-2 pb-2 border-b border-slate-800">
+                        <div
+                            class="w-6 h-6 rounded-lg bg-emerald-500/20 text-emerald-400 flex items-center justify-center text-xs">
+                            ✓
+                        </div>
+                        <span class="text-xs font-bold text-white">Автоматизовано на 100%</span>
+                    </div>
+
+                    <div class="space-y-2 text-xs text-slate-300">
+                        <div
+                            class="p-2.5 rounded-xl bg-slate-900 border border-slate-800 flex items-center justify-between">
+                            <span class="text-slate-400">Гроші на рахунку:</span>
+                            <span class="font-bold text-emerald-400 font-mono">+1 450.00 грн</span>
+                        </div>
+                        <div
+                            class="p-2.5 rounded-xl bg-slate-900 border border-slate-800 flex items-center justify-between">
+                            <span class="text-slate-400">ТТН Нової Пошти:</span>
+                            <span class="font-bold text-white font-mono text-[11px]">Створено в базі</span>
+                        </div>
+                        <div
+                            class="p-2.5 rounded-xl bg-slate-900 border border-slate-800 flex items-center justify-between">
+                            <span class="text-slate-400">Час менеджера:</span>
+                            <span class="font-bold text-indigo-400">0 секунд</span>
+                        </div>
+                    </div>
+
+                    <div class="pt-1">
+                        <a href="seller-dashboard.html"
+                            class="w-full block text-center py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-200 border border-slate-700 transition-colors">
+                            Переглянути кабінет продавця →
+                        </a>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+
+    </section>
+
+    <!-- ЯК ЦЕ ПРАЦЮЄ (3 ПРОСТІ КРОКИ) -->
+    <section id="features" class="py-20 border-t border-slate-800/80 bg-slate-900/30">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6">
+
+            <div class="text-center max-w-2xl mx-auto mb-16">
+                <span class="text-xs font-bold text-indigo-400 tracking-wider uppercase">Простий флоу</span>
+                <h2 class="font-display font-bold text-2xl sm:text-4xl text-white mt-2">Три кроки від ліда до відправки
+                </h2>
+                <p class="text-sm text-slate-400 mt-3">Більше ніяких скріншотів чеків, втрачених адрес та ручного
+                    внесення даних у кабінет Нової Пошти.</p>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+
+                <!-- Крок 1 -->
+                <div
+                    class="bg-slate-900/60 border border-slate-800 rounded-3xl p-6 relative hover:border-slate-700 transition-colors group">
+                    <div
+                        class="w-10 h-10 rounded-2xl bg-indigo-500/10 border border-indigo-500/20 text-indigo-400 font-display font-bold text-base flex items-center justify-center mb-5 group-hover:scale-110 transition-transform">
+                        01
+                    </div>
+                    <h3 class="font-bold text-lg text-white mb-2">Генерація в 1 клік</h3>
+                    <p class="text-xs text-slate-400 leading-relaxed">
+                        Коли клієнт хоче купити річ, менеджер прямо у веб-кабінеті або боті вказує суму та назву товару.
+                        Готовий платіжний лінк миттєво відправляється в чат Direct.
+                    </p>
+                </div>
+
+                <!-- Крок 2 -->
+                <div
+                    class="bg-slate-900/60 border border-slate-800 rounded-3xl p-6 relative hover:border-slate-700 transition-colors group">
+                    <div
+                        class="w-10 h-10 rounded-2xl bg-indigo-500/10 border border-indigo-500/20 text-indigo-400 font-display font-bold text-base flex items-center justify-center mb-5 group-hover:scale-110 transition-transform">
+                        02
+                    </div>
+                    <h3 class="font-bold text-lg text-white mb-2">Зручний чекаут для покупця</h3>
+                    <p class="text-xs text-slate-400 leading-relaxed">
+                        Клієнт переходить за посиланням, обирає місто та відділення Нової Пошти зі списку та оплачує
+                        замовлення через Apple Pay, Google Pay або картку Monobank.
+                    </p>
+                </div>
+
+                <!-- Крок 3 -->
+                <div
+                    class="bg-slate-900/60 border border-slate-800 rounded-3xl p-6 relative hover:border-slate-700 transition-colors group">
+                    <div
+                        class="w-10 h-10 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 font-display font-bold text-base flex items-center justify-center mb-5 group-hover:scale-110 transition-transform">
+                        03
+                    </div>
+                    <h3 class="font-bold text-lg text-white mb-2">Миттєва ТТН та сповіщення</h3>
+                    <p class="text-xs text-slate-400 leading-relaxed">
+                        Щойно оплата пройшла, система сама створює експрес-накладну в кабінеті НП, надсилає трек-номер
+                        покупцю в Direct, а вам залишається лише роздрукувати стікер.
+                    </p>
+                </div>
+
+            </div>
+
+        </div>
+    </section>
+
+    <!-- ПОРІВНЯННЯ (СТАРИЙ СПОСІБ VS INDIRECT) -->
+    <section id="comparison" class="py-20 border-t border-slate-800/80">
+        <div class="max-w-5xl mx-auto px-4 sm:px-6">
+
+            <div class="text-center max-w-xl mx-auto mb-14">
+                <span class="text-xs font-bold text-indigo-400 tracking-wider uppercase">Ефективність</span>
+                <h2 class="font-display font-bold text-2xl sm:text-3xl text-white mt-2">Чому старий спосіб вбиває
+                    конверсію</h2>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+
+                <!-- Як працюють зазвичай (Біль) -->
+                <div class="bg-rose-950/20 border border-rose-500/20 rounded-3xl p-6 space-y-4">
+                    <div class="flex items-center gap-2 text-rose-400 font-bold text-sm">
+                        <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M6 18L18 6M6 6l12 12" />
+                        </svg>
+                        <span>Як працюють зазвичай (Ручний хаос)</span>
+                    </div>
+
+                    <ul class="space-y-3 text-xs text-slate-400">
+                        <li class="flex items-start gap-2.5">
+                            <span class="text-rose-400 font-bold">•</span>
+                            <span>Скидаєте довгий IBAN: клієнту ліньки копіювати цифри у свій банкінг, 25% просто
+                                зливаються на цьому кроці.</span>
+                        </li>
+                        <li class="flex items-start gap-2.5">
+                            <span class="text-rose-400 font-bold">•</span>
+                            <span>Питаєте місто, номер відділення, прізвище: клієнти роблять одруківки, надсилають
+                                неповні дані.</span>
+                        </li>
+                        <li class="flex items-start gap-2.5">
+                            <span class="text-rose-400 font-bold">•</span>
+                            <span>Ручна звірка виписки: менеджер сидить у додатку банку і шукає, від кого прийшли 850
+                                гривень.</span>
+                        </li>
+                        <li class="flex items-start gap-2.5">
+                            <span class="text-rose-400 font-bold">•</span>
+                            <span>Копіювання даних у додаток Нової Пошти забирає 5–8 хвилин на кожну посилку.</span>
+                        </li>
+                    </ul>
+                </div>
+
+                <!-- Як працює inDirect (Рішення) -->
+                <div class="bg-indigo-950/30 border border-indigo-500/30 rounded-3xl p-6 space-y-4 shadow-glow">
+                    <div class="flex items-center gap-2 text-indigo-400 font-bold text-sm">
+                        <svg class="w-5 h-5 text-emerald-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+                        </svg>
+                        <span>З сервісом inDirect</span>
+                    </div>
+
+                    <ul class="space-y-3 text-xs text-slate-300">
+                        <li class="flex items-start gap-2.5">
+                            <span class="text-emerald-400 font-bold">✓</span>
+                            <span>Одне коротке посилання: покупець відкриває його в 1 тап і платить за секунду через
+                                Apple Pay / Google Pay.</span>
+                        </li>
+                        <li class="flex items-start gap-2.5">
+                            <span class="text-emerald-400 font-bold">✓</span>
+                            <span>Офіційний дропдаун Нової Пошти: неможливо помилитися в номері відділення чи
+                                поштомату.</span>
+                        </li>
+                        <li class="flex items-start gap-2.5">
+                            <span class="text-emerald-400 font-bold">✓</span>
+                            <span>100% точність зарахування: замовлення автоматично стає «Оплачено» в ту саму
+                                секунду.</span>
+                        </li>
+                        <li class="flex items-start gap-2.5">
+                            <span class="text-emerald-400 font-bold">✓</span>
+                            <span>ТТН генерується автоматично, а клієнт одразу отримує трекінг-номер у Direct.</span>
+                        </li>
+                    </ul>
+                </div>
+
+            </div>
+
+        </div>
+    </section>
+
+    <!-- КАЛЬКУЛЯТОР ЕКОНОМІЇ ЧАСУ ТА ГРОШЕЙ -->
+    <section id="calculator" class="py-20 border-t border-slate-800/80 bg-slate-900/40">
+        <div class="max-w-4xl mx-auto px-4 sm:px-6">
+
+            <div class="text-center max-w-xl mx-auto mb-12">
+                <span class="text-xs font-bold text-indigo-400 tracking-wider uppercase">Калькулятор економії</span>
+                <h2 class="font-display font-bold text-2xl sm:text-3xl text-white mt-2">Скільки годин ви звільните
+                    щомісяця?</h2>
+                <p class="text-xs text-slate-400 mt-2">Вкажіть середню кількість замовлень вашого магазину на день</p>
+            </div>
+
+            <div class="bg-slate-900 border border-slate-800 rounded-3xl p-6 sm:p-8 space-y-8">
+
+                <!-- Слайдер вибору замовлень -->
+                <div class="space-y-3">
+                    <div class="flex items-center justify-between">
+                        <label class="text-xs font-semibold text-slate-300">Замовлень на день:</label>
+                        <span class="font-display font-bold text-2xl text-indigo-400" id="orderCountDisplay">25</span>
+                    </div>
+                    <input type="range" id="ordersRange" min="5" max="150" value="25" step="5"
+                        oninput="updateCalculator(this.value)"
+                        class="w-full h-2 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-indigo-500">
+                    <div class="flex justify-between text-[10px] text-slate-500">
+                        <span>5 замовлень</span>
+                        <span>50 замовлень</span>
+                        <span>100+ замовлень</span>
+                    </div>
+                </div>
+
+                <!-- Результати розрахунку -->
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-4 border-t border-slate-800 text-center">
+
+                    <div class="p-4 rounded-2xl bg-slate-950/70 border border-slate-800">
+                        <div class="text-2xl sm:text-3xl font-display font-bold text-white" id="hoursSaved">37.5</div>
+                        <div class="text-xs text-slate-400 mt-1">Годин зекономлено / міс</div>
+                        <span class="text-[10px] text-indigo-400 font-medium">~5 робочих днів менеджера</span>
+                    </div>
+
+                    <div class="p-4 rounded-2xl bg-slate-950/70 border border-slate-800">
+                        <div class="text-2xl sm:text-3xl font-display font-bold text-emerald-400" id="salesBoost">+18%
+                        </div>
+                        <div class="text-xs text-slate-400 mt-1">Ріст конверсії в оплату</div>
+                        <span class="text-[10px] text-emerald-500 font-medium">Завдяки Apple Pay в 1 клік</span>
+                    </div>
+
+                    <div class="p-4 rounded-2xl bg-slate-950/70 border border-slate-800">
+                        <div class="text-2xl sm:text-3xl font-display font-bold text-white" id="moneySaved">7 500 грн
+                        </div>
+                        <div class="text-xs text-slate-400 mt-1">Орієнтовна економія / міс</div>
+                        <span class="text-[10px] text-slate-500 font-medium">На рутинній праці оператора</span>
+                    </div>
+
+                </div>
+
+            </div>
+
+        </div>
+    </section>
+
+    <!-- ТАРИФИ (PRICING) -->
+    <section id="pricing" class="py-20 border-t border-slate-800/80">
+        <div class="max-w-5xl mx-auto px-4 sm:px-6">
+
+            <div class="text-center max-w-xl mx-auto mb-14">
+                <span class="text-xs font-bold text-indigo-400 tracking-wider uppercase">Прозорі ціни</span>
+                <h2 class="font-display font-bold text-2xl sm:text-3xl text-white mt-2">Почніть безкоштовно вже сьогодні
+                </h2>
+                <p class="text-xs text-slate-400 mt-2">Жодних прихованих відсотків від вашого обігу. Лише проста
+                    підписка.</p>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-8 max-w-3xl mx-auto">
+
+                <!-- Стартовий план (Freemium) -->
+                <div
+                    class="bg-slate-900/60 border border-slate-800 rounded-3xl p-6 sm:p-8 flex flex-col justify-between space-y-6">
+                    <div class="space-y-4">
+                        <div
+                            class="inline-block px-3 py-1 rounded-full bg-slate-800 text-[11px] font-semibold text-slate-300">
+                            Тестовий старт
+                        </div>
+                        <h3 class="font-bold text-xl text-white">Starter</h3>
+                        <div class="text-3xl font-display font-bold text-white">
+                            0 грн <span class="text-xs font-sans text-slate-400 font-normal">/ перші 15 замовлень</span>
+                        </div>
+                        <p class="text-xs text-slate-400">
+                            Ідеально, щоб спробувати систему на реальних замовленнях та переконатися в зручності.
+                        </p>
+
+                        <ul class="space-y-2.5 text-xs text-slate-300 pt-2 border-t border-slate-800">
+                            <li class="flex items-center gap-2">
+                                <span class="text-emerald-400">✓</span> 15 безкоштовних оплат та авто-ТТН
+                            </li>
+                            <li class="flex items-center gap-2">
+                                <span class="text-emerald-400">✓</span> Повна інтеграція з Monobank
+                            </li>
+                            <li class="flex items-center gap-2">
+                                <span class="text-emerald-400">✓</span> Автоматичне створення ТТН Нової Пошти
+                            </li>
+                            <li class="flex items-center gap-2">
+                                <span class="text-emerald-400">✓</span> Сповіщення клієнта в Direct
+                            </li>
+                        </ul>
+                    </div>
+
+                    <a href="app.html"
+                        class="w-full text-center py-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-semibold text-xs border border-slate-700 transition-colors">
+                        Спробувати безкоштовно
+                    </a>
+                </div>
+
+                <!-- Про план (Повна автоматизація) -->
+                <div
+                    class="bg-gradient-to-b from-indigo-950/40 via-slate-900 to-slate-900 border-2 border-indigo-500 rounded-3xl p-6 sm:p-8 flex flex-col justify-between space-y-6 shadow-glow relative">
+                    <div
+                        class="absolute -top-3.5 right-6 bg-gradient-to-r from-indigo-500 to-purple-500 text-white px-3 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider">
+                        Хіт для магазинів
+                    </div>
+
+                    <div class="space-y-4">
+                        <div
+                            class="inline-block px-3 py-1 rounded-full bg-indigo-500/20 text-[11px] font-semibold text-indigo-300">
+                            Безліміт
+                        </div>
+                        <h3 class="font-bold text-xl text-white">Pro Store</h3>
+                        <div class="text-3xl font-display font-bold text-white">
+                            590 грн <span class="text-xs font-sans text-slate-400 font-normal">/ місяць</span>
+                        </div>
+                        <p class="text-xs text-slate-400">
+                            Повний спокій для активних магазинів: безлімітні посилання, ТТН та кілька менеджерів.
+                        </p>
+
+                        <ul class="space-y-2.5 text-xs text-slate-200 pt-2 border-t border-indigo-500/30">
+                            <li class="flex items-center gap-2">
+                                <span class="text-emerald-400">✓</span> <strong>Необмежена</strong> кількість замовлень
+                            </li>
+                            <li class="flex items-center gap-2">
+                                <span class="text-emerald-400">✓</span> Авто-генерація стікерів для термопринтера (PDF)
+                            </li>
+                            <li class="flex items-center gap-2">
+                                <span class="text-emerald-400">✓</span> Пріоритетна підтримка в Telegram 24/7
+                            </li>
+                            <li class="flex items-center gap-2">
+                                <span class="text-emerald-400">✓</span> 0% нашої комісії з платежів (тільки ваш банк)
+                            </li>
+                        </ul>
+                    </div>
+
+                    <a href="app.html"
+                        class="w-full text-center py-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs shadow-lg shadow-indigo-500/30 transition-all active:scale-95">
+                        Підключити магазин
+                    </a>
+                </div>
+
+            </div>
+
+        </div>
+    </section>
+
+    <!-- ЧАСТІ ЗАПИТАННЯ (FAQ ACCORDION) -->
+    <section id="faq" class="py-20 border-t border-slate-800/80 bg-slate-900/30">
+        <div class="max-w-3xl mx-auto px-4 sm:px-6">
+
+            <div class="text-center mb-12">
+                <span class="text-xs font-bold text-indigo-400 tracking-wider uppercase">Відповіді на питання</span>
+                <h2 class="font-display font-bold text-2xl sm:text-3xl text-white mt-2">Поширені запитання</h2>
+            </div>
+
+            <div class="space-y-3.5" id="faqContainer">
+
+                <!-- Питання 1 -->
+                <div class="rounded-2xl bg-slate-900/80 border border-slate-800 overflow-hidden">
+                    <button type="button" onclick="toggleFaq(1)"
+                        class="w-full px-5 py-4 text-left flex items-center justify-between text-xs font-bold text-white hover:text-indigo-400 transition-colors">
+                        <span>Чи потрібен мені ФОП для підключення Monobank?</span>
+                        <span class="text-base text-slate-500 transition-transform" id="faqIcon-1">+</span>
+                    </button>
+                    <div id="faqBody-1"
+                        class="hidden px-5 pb-4 text-xs text-slate-400 leading-relaxed border-t border-slate-800/60 pt-3">
+                        Так, для офіційного інтернет-еквайрингу Monobank потрібен відкритий рахунок ФОП (2-га або 3-тя
+                        група). Токен генерується в веб-кабінеті банку за 1 хвилину. Усі гроші надходять безпосередньо
+                        на ваш офіційний рахунок ФОП.
+                    </div>
+                </div>
+
+                <!-- Питання 2 -->
+                <div class="rounded-2xl bg-slate-900/80 border border-slate-800 overflow-hidden">
+                    <button type="button" onclick="toggleFaq(2)"
+                        class="w-full px-5 py-4 text-left flex items-center justify-between text-xs font-bold text-white hover:text-indigo-400 transition-colors">
+                        <span>Як створюється ТТН? Чи списуються гроші з мого кабінету Нової Пошти?</span>
+                        <span class="text-base text-slate-500 transition-transform" id="faqIcon-2">+</span>
+                    </button>
+                    <div id="faqBody-2"
+                        class="hidden px-5 pb-4 text-xs text-slate-400 leading-relaxed border-t border-slate-800/60 pt-3">
+                        Система використовує ваш особистий API-ключ Нової Пошти. ТТН генерується від вашого імені, а
+                        доставка оформлюється за тарифами перевізника з оплатою одержувачем (або вами, якщо ви вкажете
+                        це в налаштуваннях).
+                    </div>
+                </div>
+
+                <!-- Питання 3 -->
+                <div class="rounded-2xl bg-slate-900/80 border border-slate-800 overflow-hidden">
+                    <button type="button" onclick="toggleFaq(3)"
+                        class="w-full px-5 py-4 text-left flex items-center justify-between text-xs font-bold text-white hover:text-indigo-400 transition-colors">
+                        <span>Чи не заблокує Instagram мій акаунт за використання сервісу?</span>
+                        <span class="text-base text-slate-500 transition-transform" id="faqIcon-3">+</span>
+                    </button>
+                    <div id="faqBody-3"
+                        class="hidden px-5 pb-4 text-xs text-slate-400 leading-relaxed border-t border-slate-800/60 pt-3">
+                        Ні. Ми не використовуємо «сірі» методи чи неофіційні парсери. Сервіс працює через офіційний
+                        <strong>Instagram Graph API (Messenger API)</strong>, дозволений компанією Meta для бізнес- та
+                        creator-акаунтів.
+                    </div>
+                </div>
+
+                <!-- Питання 4 -->
+                <div class="rounded-2xl bg-slate-900/80 border border-slate-800 overflow-hidden">
+                    <button type="button" onclick="toggleFaq(4)"
+                        class="w-full px-5 py-4 text-left flex items-center justify-between text-xs font-bold text-white hover:text-indigo-400 transition-colors">
+                        <span>Чи можу я створювати посилання з телефону?</span>
+                        <span class="text-base text-slate-500 transition-transform" id="faqIcon-4">+</span>
+                    </button>
+                    <div id="faqBody-4"
+                        class="hidden px-5 pb-4 text-xs text-slate-400 leading-relaxed border-t border-slate-800/60 pt-3">
+                        Так! Кабінет продавця створений як Progressive Web App (PWA). Ви можете додати іконку сервісу на
+                        екран iPhone або Android і генерувати рахунки однією рукою, перебуваючи на складі чи по дорозі.
+                    </div>
+                </div>
+
+            </div>
+
+        </div>
+    </section>
+
+    <!-- ФІНАЛЬНИЙ ЗАКЛИК ДО ДІЇ (BOTTOM CTA) -->
+    <section class="py-20 border-t border-slate-800/80 relative overflow-hidden">
+        <div
+            class="absolute inset-0 bg-gradient-to-r from-indigo-900/20 via-purple-900/20 to-indigo-900/20 pointer-events-none">
+        </div>
+
+        <div class="max-w-4xl mx-auto px-4 sm:px-6 text-center relative z-10 space-y-6">
+            <h2 class="font-display font-extrabold text-3xl sm:text-4xl text-white tracking-tight">
+                Готові автоматизувати продажі у вашому Direct?
+            </h2>
+            <p class="text-sm text-slate-400 max-w-xl mx-auto">
+                Підключення займає 5 хвилин. Перші 15 замовлень повністю безкоштовні — протестуйте вже сьогодні.
+            </p>
+
+            <div class="pt-2">
+                <a href="app.html"
+                    class="inline-flex items-center gap-2 px-8 py-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-sm shadow-xl shadow-indigo-500/30 hover:scale-105 active:scale-95 transition-all">
+                    <span>Спробувати inDirect безкоштовно</span>
+                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M14 5l7 7m0 0l-7 7m7-7H3" />
+                    </svg>
+                </a>
+            </div>
+        </div>
+    </section>
+
+    <!-- ПІДВАЛ (FOOTER) -->
+    <footer class="border-t border-slate-800/80 bg-slate-950 py-10 text-xs text-slate-500">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-4">
+
+            <div class="flex items-center gap-2">
+                <span class="font-display font-bold text-white tracking-tight text-sm">
+                    <span class="text-indigo-400">in</span>Direct
+                </span>
+                <span>© 2026 Всі права захищено. Зроблено в Україні.</span>
+            </div>
+
+            <div class="flex items-center gap-6 text-slate-400">
+                <a href="#features" class="hover:text-white transition-colors">Можливості</a>
+                <a href="#pricing" class="hover:text-white transition-colors">Тарифи</a>
+                <a href="pay-checkout.html" class="hover:text-white transition-colors">Демо чекауту</a>
+                <a href="seller-dashboard.html" class="hover:text-white transition-colors">Кабінет</a>
+            </div>
+
+        </div>
+    </footer>
+
+    <script>
+        // Інтерактивний калькулятор економії
+        function updateCalculator(val) {
+            document.getElementById('orderCountDisplay').textContent = val;
+
+            // Логіка підрахунку:
+            // Припустимо, на 1 замовлення вручну йде 3 хвилини (листування, звірка IBAN, створення ТТН) = 0.05 години
+            // За місяць (30 днів): val * 30 * 0.05
+            const totalOrdersMonth = val * 30;
+            const hours = (totalOrdersMonth * (3 / 60)).toFixed(1);
+
+            // Конверсія росте на 12-22% через швидкий Apple Pay
+            const conversionBoost = val > 40 ? '+22%' : '+18%';
+
+            // Економія в грошах (ставка оператора ~200 грн/година)
+            const money = Math.round(hours * 200).toLocaleString() + ' грн';
+
+            document.getElementById('hoursSaved').textContent = hours;
+            document.getElementById('salesBoost').textContent = conversionBoost;
+            document.getElementById('moneySaved').textContent = money;
+        }
+
+        // Інтерактивний FAQ (Акордеон)
+        function toggleFaq(id) {
+            const body = document.getElementById(`faqBody-${id}`);
+            const icon = document.getElementById(`faqIcon-${id}`);
+            const isHidden = body.classList.contains('hidden');
+
+            // Закриваємо всі
+            for (let i = 1; i <= 4; i++) {
+                const b = document.getElementById(`faqBody-${i}`);
+                const ic = document.getElementById(`faqIcon-${i}`);
+                if (b && ic) {
+                    b.classList.add('hidden');
+                    ic.textContent = '+';
+                    ic.classList.remove('rotate-45');
+                }
+            }
+
+            if (isHidden) {
+                body.classList.remove('hidden');
+                icon.textContent = '✕';
+            }
+        }
+    </script>
+
+</body>
+
+</html>

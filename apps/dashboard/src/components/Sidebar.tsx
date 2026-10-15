@@ -22,12 +22,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
         {/* Логотип та статус магазину */}
         <div className="flex items-center gap-3 px-2 py-1">
           <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-amber-500 via-rose-500 to-indigo-600 p-0.5 flex items-center justify-center shadow-lg shadow-indigo-500/20">
-            <div className="w-full h-full bg-slate-900 rounded-[10px] flex items-center justify-center font-display font-bold text-lg text-white">
-              IP
+            <div className="w-full h-full bg-slate-900 rounded-[10px] flex items-center justify-center font-bold text-lg text-white">
+              iD
             </div>
           </div>
           <div>
-            <h2 className="font-bold text-sm text-white tracking-tight leading-tight">InstaPay Hub</h2>
+            <h2 className="font-bold text-sm text-white tracking-tight leading-tight">inDirect</h2>
             <div className="flex items-center gap-1.5 mt-0.5">
               <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
               <span className="text-[11px] text-slate-400">@{shopHandle}</span>
