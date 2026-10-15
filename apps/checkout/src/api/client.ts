@@ -1,7 +1,8 @@
 import { OrderDetails, CityOption, WarehouseOption } from '../types';
 import { CheckoutFormInput } from '@crm/validation';
 
-const API_BASE = '/api';
+const RAW_API_URL = (import.meta as any).env?.VITE_API_URL || '';
+const API_BASE = RAW_API_URL ? `${RAW_API_URL.replace(/\/$/, '')}/api` : '/api';
 
 export const FALLBACK_CITIES: CityOption[] = [
   { ref: '8d5a980d-391c-11dd-90d9-001a92567626', name: 'Київ', area: 'Київська', present: 'м. Київ, Київська обл.' },

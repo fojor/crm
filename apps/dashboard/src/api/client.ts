@@ -1,6 +1,7 @@
 import { Conversation, Message, Order, SellerSettings, OrderStatusFilter } from '../types';
 
-const API_BASE = '/api';
+const RAW_API_URL = (import.meta as any).env?.VITE_API_URL || '';
+const API_BASE = RAW_API_URL ? `${RAW_API_URL.replace(/\/$/, '')}/api` : '/api';
 
 export const INITIAL_MOCK_CHATS: Conversation[] = [
   {
