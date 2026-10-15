@@ -35,16 +35,18 @@ export const DeliverySection: React.FC<DeliverySectionProps> = ({
   const warehouseDropdownRef = useRef<HTMLDivElement>(null);
   const warehouseInputRef = useRef<HTMLInputElement>(null);
 
-  // Синхронізація текстового поля з вибраним містом при зовнішній зміні (наприклад, початковий дефолт)
+  // Синхронізація текстового поля з вибраним містом при зовнішній зміні
   useEffect(() => {
     if (selectedCity && !cityDropdownOpen) {
       setCityInput(selectedCity.name);
+    } else if (!selectedCity && !cityDropdownOpen) {
+      setCityInput('');
     }
   }, [selectedCity?.ref]);
 
   const prevSelectionRef = useRef({ cityRef: selectedCity?.ref, deliveryType });
 
-  // Завантаження відділень/поштоматів для вибраного міста
+  // Завантаження відділень/поштоматів для обраного міста (НЕ обираємо перше автоматично)
   useEffect(() => {
     if (!selectedCity) {
       setWarehouses([]);
@@ -61,6 +63,7 @@ export const DeliverySection: React.FC<DeliverySectionProps> = ({
       let isMounted = true;
       setLoadingWarehouses(true);
       setWarehouses([]);
+      // Скидаємо відділення, щоб користувач обрав самостійно
       onWarehouseSelect(null);
       setWarehouseInput('');
 
@@ -68,13 +71,9 @@ export const DeliverySection: React.FC<DeliverySectionProps> = ({
         .then((data) => {
           if (!isMounted) return;
           setWarehouses(data);
-          if (data.length > 0) {
-            onWarehouseSelect(data[0]);
-            setWarehouseInput(data[0].name);
-          } else {
-            onWarehouseSelect(null);
-            setWarehouseInput('');
-          }
+          // Залишаємо вибір за користувачем
+          onWarehouseSelect(null);
+          setWarehouseInput('');
         })
         .catch((err) => {
           console.error('Failed to load warehouses', err);
@@ -132,7 +131,7 @@ export const DeliverySection: React.FC<DeliverySectionProps> = ({
         !inputRef.current.contains(target)
       ) {
         setCityDropdownOpen(false);
-        // Якщо користувач написав назву міста і клікнув поза полем, перевіряємо точний збіг
+        // Якщо користувач написав повну назву міста і клікнув поза полем, перевіряємо точний збіг
         if (cityInput.trim() && (!selectedCity || selectedCity.name.toLowerCase() !== cityInput.trim().toLowerCase())) {
           const match = citySuggestions.find(
             (c) => c.name.toLowerCase() === cityInput.trim().toLowerCase()
@@ -188,6 +187,13 @@ export const DeliverySection: React.FC<DeliverySectionProps> = ({
     onCitySelect(city);
     setCityInput(city.name);
     setCityDropdownOpen(false);
+    onWarehouseSelect(null);
+    setWarehouseInput('');
+    // Відкриваємо вибір відділення для обраного міста
+    setWarehouseDropdownOpen(true);
+    setTimeout(() => {
+      warehouseInputRef.current?.focus();
+    }, 100);
   };
 
   const handleQuickCity = async (cityName: string) => {
@@ -229,7 +235,7 @@ export const DeliverySection: React.FC<DeliverySectionProps> = ({
             type="text"
             id="cityInput"
             autoComplete="off"
-            placeholder="Введіть назву міста (наприклад: Київ, Львів...)"
+            placeholder="Введіть назву міста (наприклад: Київ, Львів, Одеса...)"
             value={cityInput}
             onFocus={() => {
               if (cityInput.trim().length >= 2) {
@@ -245,8 +251,8 @@ export const DeliverySection: React.FC<DeliverySectionProps> = ({
                 onWarehouseSelect(null);
                 setCitySuggestions([]);
               } else if (selectedCity && selectedCity.name !== val) {
-                // Користувач змінює місто вручну
                 onCitySelect(null);
+                onWarehouseSelect(null);
               }
             }}
             onKeyDown={(e) => {
@@ -393,10 +399,10 @@ export const DeliverySection: React.FC<DeliverySectionProps> = ({
             autoComplete="off"
             placeholder={
               !selectedCity
-                ? 'Спочатку вкажіть місто...'
+                ? 'Спочатку оберіть місто...'
                 : deliveryType === 'branch'
-                ? 'Введіть номер або вулицю відділення...'
-                : 'Введіть номер або адресу поштомату...'
+                ? 'Оберіть відділення зі списку або введіть номер/вулицю...'
+                : 'Оберіть поштомат зі списку або введіть номер/адресу...'
             }
             value={warehouseInput}
             disabled={!selectedCity}
@@ -450,7 +456,7 @@ export const DeliverySection: React.FC<DeliverySectionProps> = ({
                   <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
                   <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z" />
                 </svg>
-                <span>Завантаження...</span>
+                <span>Завантаження відділень...</span>
               </div>
             ) : warehouses.length === 0 ? (
               <div className="px-3.5 py-3 text-xs text-slate-400 text-center">

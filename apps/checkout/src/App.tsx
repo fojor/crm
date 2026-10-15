@@ -27,22 +27,15 @@ const DEFAULT_ORDER: OrderDetails = {
   },
 };
 
-const DEFAULT_CITY: CityOption = {
-  ref: '8d5a980d-391c-11dd-90d9-001a92567626',
-  name: 'Київ',
-  area: 'Київська',
-  present: 'м. Київ, Київська обл.',
-};
-
 export default function App() {
   const [order, setOrder] = useState<OrderDetails>(DEFAULT_ORDER);
   const [orderId, setOrderId] = useState<string>('k9x2w1');
   const [isDemo, setIsDemo] = useState(true);
 
-  // Form State
+  // Form State: місто та відділення порожні за замовчуванням, користувач обирає сам
   const [fullName, setFullName] = useState('Коваль Олена');
   const [phone, setPhone] = useState('97 123 45 67');
-  const [selectedCity, setSelectedCity] = useState<CityOption | null>(DEFAULT_CITY);
+  const [selectedCity, setSelectedCity] = useState<CityOption | null>(null);
   const [deliveryType, setDeliveryType] = useState<'branch' | 'postomat'>('branch');
   const [selectedWarehouse, setSelectedWarehouse] = useState<WarehouseOption | null>(null);
 
@@ -217,7 +210,7 @@ export default function App() {
         ttnNumber={generatedTtn || order.ttnNumber || '2045 0912 3456 78'}
         customerName={fullName}
         cityName={selectedCity?.name || 'Київ'}
-        warehouseName={selectedWarehouse?.name || 'Відділення №1'}
+        warehouseName={selectedWarehouse?.name || 'Відділення'}
       />
     </>
   );
