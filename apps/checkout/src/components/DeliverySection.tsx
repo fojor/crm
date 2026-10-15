@@ -20,10 +20,10 @@ export const DeliverySection: React.FC<DeliverySectionProps> = ({
   selectedWarehouse,
   onWarehouseSelect,
 }) => {
-  const [cityInput, setCityInput] = useState(selectedCity?.name || 'Київ');
+  const [cityInput, setCityInput] = useState(selectedCity?.name || '');
   const [cityDropdownOpen, setCityDropdownOpen] = useState(false);
   const [citySuggestions, setCitySuggestions] = useState<CityOption[]>([]);
-  const [_loadingCities, setLoadingCities] = useState(false);
+  const [loadingCities, setLoadingCities] = useState(false);
 
   const [warehouseInput, setWarehouseInput] = useState(selectedWarehouse?.name || '');
   const [warehouseDropdownOpen, setWarehouseDropdownOpen] = useState(false);
@@ -35,32 +35,16 @@ export const DeliverySection: React.FC<DeliverySectionProps> = ({
   const warehouseDropdownRef = useRef<HTMLDivElement>(null);
   const warehouseInputRef = useRef<HTMLInputElement>(null);
 
-  // Слідкуємо за синхронізацією selectedCity та cityInput
+  // Синхронізація текстового поля з вибраним містом при зовнішній зміні (наприклад, початковий дефолт)
   useEffect(() => {
-    if (selectedCity && selectedCity.name !== cityInput && !cityDropdownOpen) {
+    if (selectedCity && !cityDropdownOpen) {
       setCityInput(selectedCity.name);
     }
-  }, [selectedCity]);
-
-  // Якщо місто ще не обране при старті, завантажуємо дефолтне місто
-  useEffect(() => {
-    if (!selectedCity) {
-      let isMounted = true;
-      searchCities('Київ').then((cities) => {
-        if (isMounted && cities.length > 0) {
-          onCitySelect(cities[0]);
-          setCityInput(cities[0].name);
-        }
-      });
-      return () => {
-        isMounted = false;
-      };
-    }
-  }, [selectedCity]);
+  }, [selectedCity?.ref]);
 
   const prevSelectionRef = useRef({ cityRef: selectedCity?.ref, deliveryType });
 
-  // Завантаження або пошук відділень/поштоматів
+  // Завантаження відділень/поштоматів для вибраного міста
   useEffect(() => {
     if (!selectedCity) {
       setWarehouses([]);
@@ -148,17 +132,14 @@ export const DeliverySection: React.FC<DeliverySectionProps> = ({
         !inputRef.current.contains(target)
       ) {
         setCityDropdownOpen(false);
-        // Якщо поле не пусте, але місто ще не підтверджено
-        if (cityInput.trim()) {
-          if (!selectedCity || selectedCity.name.toLowerCase() !== cityInput.trim().toLowerCase()) {
-            const match = citySuggestions.find(
-              (c) => c.name.toLowerCase() === cityInput.trim().toLowerCase()
-            );
-            if (match) {
-              handleCityPick(match);
-            } else if (citySuggestions.length > 0) {
-              handleCityPick(citySuggestions[0]);
-            }
+        // Якщо користувач написав назву міста і клікнув поза полем, перевіряємо точний збіг
+        if (cityInput.trim() && (!selectedCity || selectedCity.name.toLowerCase() !== cityInput.trim().toLowerCase())) {
+          const match = citySuggestions.find(
+            (c) => c.name.toLowerCase() === cityInput.trim().toLowerCase()
+          );
+          if (match) {
+            onCitySelect(match);
+            setCityInput(match.name);
           }
         }
       }
@@ -175,11 +156,12 @@ export const DeliverySection: React.FC<DeliverySectionProps> = ({
         }
       }
     };
+
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, [selectedWarehouse, selectedCity, cityInput, citySuggestions]);
 
-  // Debounce пошук міст
+  // Debounce пошук міст за введеними символами
   useEffect(() => {
     const clean = cityInput.trim();
     if (clean.length < 2) {
@@ -249,7 +231,11 @@ export const DeliverySection: React.FC<DeliverySectionProps> = ({
             autoComplete="off"
             placeholder="Введіть назву міста (наприклад: Київ, Львів...)"
             value={cityInput}
-            onFocus={() => setCityDropdownOpen(true)}
+            onFocus={() => {
+              if (cityInput.trim().length >= 2) {
+                setCityDropdownOpen(true);
+              }
+            }}
             onChange={(e) => {
               const val = e.target.value;
               setCityInput(val);
@@ -257,6 +243,10 @@ export const DeliverySection: React.FC<DeliverySectionProps> = ({
               if (!val.trim()) {
                 onCitySelect(null);
                 onWarehouseSelect(null);
+                setCitySuggestions([]);
+              } else if (selectedCity && selectedCity.name !== val) {
+                // Користувач змінює місто вручну
+                onCitySelect(null);
               }
             }}
             onKeyDown={(e) => {
@@ -277,6 +267,7 @@ export const DeliverySection: React.FC<DeliverySectionProps> = ({
                 onCitySelect(null);
                 onWarehouseSelect(null);
                 setCitySuggestions([]);
+                setCityDropdownOpen(false);
                 inputRef.current?.focus();
               }}
               className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white p-1"
@@ -290,33 +281,55 @@ export const DeliverySection: React.FC<DeliverySectionProps> = ({
         </div>
 
         {/* Дропдаун автокомпліту міст */}
-        {cityDropdownOpen && citySuggestions.length > 0 && (
+        {cityDropdownOpen && (
           <div
             ref={dropdownRef}
             className="absolute top-full left-0 right-0 mt-1.5 bg-slate-800 border border-slate-700 rounded-xl shadow-2xl z-40 max-h-48 overflow-y-auto divide-y divide-slate-700/50"
           >
-            {citySuggestions.map((c) => (
-              <div
-                key={c.ref}
-                onClick={() => handleCityPick(c)}
-                className="px-3.5 py-2.5 text-xs text-slate-200 hover:bg-slate-700 cursor-pointer flex items-center justify-between"
-              >
-                <span>{c.present}</span>
-                <span className="text-[10px] text-slate-400">{c.area || 'Україна'}</span>
+            {loadingCities ? (
+              <div className="px-3.5 py-3 text-xs text-slate-400 flex items-center justify-center gap-2">
+                <svg className="w-4 h-4 animate-spin text-indigo-400" viewBox="0 0 24 24" fill="none">
+                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                  <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z" />
+                </svg>
+                <span>Пошук міст...</span>
               </div>
-            ))}
+            ) : citySuggestions.length === 0 ? (
+              <div className="px-3.5 py-3 text-xs text-slate-400 text-center">
+                {cityInput.trim().length < 2
+                  ? 'Введіть щонайменше 2 літери...'
+                  : 'Місто не знайдено. Спробуйте іншу назву'}
+              </div>
+            ) : (
+              citySuggestions.map((c) => (
+                <div
+                  key={c.ref}
+                  onClick={() => handleCityPick(c)}
+                  className={`px-3.5 py-2.5 text-xs hover:bg-slate-700 cursor-pointer flex items-center justify-between transition-colors ${
+                    selectedCity?.ref === c.ref ? 'bg-indigo-600/20 text-indigo-300 font-medium' : 'text-slate-200'
+                  }`}
+                >
+                  <span>{c.present}</span>
+                  <span className="text-[10px] text-slate-400">{c.area || 'Україна'}</span>
+                </div>
+              ))
+            )}
           </div>
         )}
 
         {/* Швидкі міста */}
         <div className="flex items-center gap-1.5 mt-2 overflow-x-auto pb-1 text-xs">
           <span className="text-[10px] text-slate-500">Швидко:</span>
-          {['Київ', 'Львів', 'Дніпро', 'Одеса'].map((city) => (
+          {['Київ', 'Львів', 'Дніпро', 'Одеса', 'Харків'].map((city) => (
             <button
               key={city}
               type="button"
               onClick={() => handleQuickCity(city)}
-              className="px-2 py-0.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700/60 transition-colors"
+              className={`px-2 py-0.5 rounded-lg border text-xs transition-colors ${
+                selectedCity?.name === city
+                  ? 'bg-indigo-600/30 border-indigo-500 text-white font-medium'
+                  : 'bg-slate-800 hover:bg-slate-700 text-slate-300 border-slate-700/60'
+              }`}
             >
               {city}
             </button>
@@ -379,12 +392,17 @@ export const DeliverySection: React.FC<DeliverySectionProps> = ({
             id="warehouseInput"
             autoComplete="off"
             placeholder={
-              deliveryType === 'branch'
+              !selectedCity
+                ? 'Спочатку вкажіть місто...'
+                : deliveryType === 'branch'
                 ? 'Введіть номер або вулицю відділення...'
                 : 'Введіть номер або адресу поштомату...'
             }
             value={warehouseInput}
-            onFocus={() => setWarehouseDropdownOpen(true)}
+            disabled={!selectedCity}
+            onFocus={() => {
+              if (selectedCity) setWarehouseDropdownOpen(true);
+            }}
             onChange={(e) => {
               const val = e.target.value;
               setWarehouseInput(val);
@@ -393,7 +411,7 @@ export const DeliverySection: React.FC<DeliverySectionProps> = ({
                 onWarehouseSelect(null);
               }
             }}
-            className="w-full bg-slate-800/60 border border-slate-700/80 rounded-xl pl-3.5 pr-9 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/60 focus:border-indigo-500 transition-all"
+            className="w-full bg-slate-800/60 border border-slate-700/80 rounded-xl pl-3.5 pr-9 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/60 focus:border-indigo-500 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
           />
           {warehouseInput.length > 0 ? (
             <button
@@ -421,7 +439,7 @@ export const DeliverySection: React.FC<DeliverySectionProps> = ({
         </div>
 
         {/* Дропдаун автокомпліту відділень/поштоматів */}
-        {warehouseDropdownOpen && (
+        {warehouseDropdownOpen && selectedCity && (
           <div
             ref={warehouseDropdownRef}
             className="absolute top-full left-0 right-0 mt-1.5 bg-slate-800 border border-slate-700 rounded-xl shadow-2xl z-40 max-h-56 overflow-y-auto divide-y divide-slate-700/50"
