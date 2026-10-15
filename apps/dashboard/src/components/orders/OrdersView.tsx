@@ -44,7 +44,7 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
       </div>
 
       {/* Фільтри замовлень */}
-      <div className="flex items-center gap-2 overflow-x-auto pb-1 text-xs">
+      <div className="flex items-center gap-2 pb-1 text-xs">
         <button
           type="button"
           onClick={() => onFilterChange('ALL')}

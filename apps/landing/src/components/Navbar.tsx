@@ -15,11 +15,11 @@ export function Navbar({ dashboardUrl = 'http://localhost:5174' }: NavbarProps) 
         {/* Логотип inDirect */}
         <a href="#" className="flex items-center gap-2.5 group">
           <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-indigo-600 via-indigo-500 to-purple-500 p-0.5 shadow-lg shadow-indigo-500/20 group-hover:scale-105 transition-transform">
-            <div className="w-full h-full bg-slate-950 rounded-[10px] flex items-center justify-center font-display font-bold text-white text-base">
+            <div className="w-full h-full bg-slate-950 rounded-[10px] flex items-center justify-center font-bold text-white text-base">
               iD
             </div>
           </div>
-          <span className="font-display font-bold text-xl tracking-tight text-white">
+          <span className="font-bold text-xl tracking-tight text-white">
             <span className="text-indigo-400">in</span>Direct
           </span>
         </a>
