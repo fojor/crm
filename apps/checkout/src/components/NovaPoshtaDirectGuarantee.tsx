@@ -4,7 +4,7 @@ import { NovaPoshtaIcon } from './Icons';
 export const NovaPoshtaDirectGuarantee: React.FC = () => {
   return (
     <div className="rounded-xl bg-slate-800/30 border border-slate-800 p-3 text-[11px] text-slate-400 flex items-start gap-2.5">
-      <div className="w-5 h-5 flex-shrink-0 mt-0.5 rounded flex items-center justify-center bg-np/15 p-1 border border-np/20">
+      <div className="w-5 h-5 flex-shrink-0 mt-0.5 rounded-lg flex items-center justify-center bg-np/15 p-0.5 border border-np/20">
         <NovaPoshtaIcon className="w-full h-full text-np" />
       </div>
       <span className="leading-relaxed">
