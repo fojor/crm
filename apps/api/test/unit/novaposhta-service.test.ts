@@ -1,0 +1,53 @@
+import { describe, it, expect } from 'vitest';
+import { NovaPoshtaService } from '../../src/services/nova-poshta';
+
+describe('NovaPoshtaService (Unit & Mock Mode)', () => {
+  // Empty apiKey triggers the internal dev/mock directory
+  const np = new NovaPoshtaService();
+
+  describe('searchCities', () => {
+    it('returns filtered mock cities for valid search query', async () => {
+      const cities = await np.searchCities('Київ');
+      expect(cities.length).toBeGreaterThan(0);
+      expect(cities[0].name).toBe('Київ');
+    });
+
+    it('returns empty array for queries shorter than 2 chars', async () => {
+      const cities = await np.searchCities('К');
+      expect(cities).toEqual([]);
+    });
+  });
+
+  describe('getWarehouses filtering', () => {
+    const kyivRef = '8d5a980d-391c-11dd-90d9-001a92567626';
+
+    it('returns all warehouses when filterType is all', async () => {
+      const all = await np.getWarehouses(kyivRef, 'all');
+      expect(all.length).toBe(5);
+      const types = new Set(all.map((w) => w.type));
+      expect(types.has('branch')).toBe(true);
+      expect(types.has('postomat')).toBe(true);
+    });
+
+    it('returns only branches when filterType is branch', async () => {
+      const branches = await np.getWarehouses(kyivRef, 'branch');
+      expect(branches.length).toBeGreaterThan(0);
+      expect(branches.every((w) => w.type === 'branch')).toBe(true);
+    });
+
+    it('returns only postomats when filterType is postomat', async () => {
+      const postomats = await np.getWarehouses(kyivRef, 'postomat');
+      expect(postomats.length).toBeGreaterThan(0);
+      expect(postomats.every((w) => w.type === 'postomat')).toBe(true);
+    });
+  });
+
+  describe('getPrintMarkingUrl', () => {
+    it('generates the correct PDF marking URL', () => {
+      const url = np.getPrintMarkingUrl('20451234567890', 'test_key');
+      expect(url).toBe(
+        'https://my.novaposhta.ua/orders/printMarking85x85/orders[]/20451234567890/type/pdf/apiKey/test_key'
+      );
+    });
+  });
+});

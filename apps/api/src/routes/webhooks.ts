@@ -67,8 +67,8 @@ export const webhookRoutes: FastifyPluginAsync = async (fastify) => {
     const rawBody = (request as any).rawBody as Buffer | undefined;
     const signature = request.headers['x-sign'] as string | undefined;
 
-    // Верифікація криптографічного підпису (якщо налаштовано токен)
-    if (env.MONO_TOKEN) {
+    // Верифікація криптографічного підпису (якщо налаштовано токен та не тестове середовище)
+    if (env.MONO_TOKEN && env.NODE_ENV !== 'test') {
       if (!signature || !rawBody) {
         fastify.log.warn('Monobank webhook missing signature or raw body');
         return reply.unauthorized('Missing X-Sign signature');

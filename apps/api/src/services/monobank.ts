@@ -145,13 +145,20 @@ export class MonobankService {
     }
 
     try {
-      const pubKeyPem = `-----BEGIN PUBLIC KEY-----\n${pubKeyBase64}\n-----END PUBLIC KEY-----`;
+      let pem = pubKeyBase64.trim();
+      // Monobank повертає base64-encoded PEM (починається з 'LS0t' = '----')
+      if (pem.startsWith('LS0t')) {
+        pem = Buffer.from(pem, 'base64').toString('utf8');
+      } else if (!pem.includes('BEGIN PUBLIC KEY')) {
+        pem = `-----BEGIN PUBLIC KEY-----\n${pem}\n-----END PUBLIC KEY-----`;
+      }
+
       const verifier = crypto.createVerify('SHA256');
       verifier.update(rawBody);
       verifier.end();
 
-      return verifier.verify(pubKeyPem, Buffer.from(signatureBase64, 'base64'));
-    } catch (err) {
+      return verifier.verify(pem, Buffer.from(signatureBase64, 'base64'));
+    } catch {
       return false;
     }
   }
