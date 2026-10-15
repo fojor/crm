@@ -7,15 +7,16 @@
 ## 1. Створення VPS на Hetzner Cloud
 
 1. Зайдіть у [Hetzner Cloud Console](https://console.hetzner.cloud/).
-2. Створіть новий проєкт (наприклад, `instagram-crm`).
+2. Створіть новий проєкт (наприклад, `indirect`).
 3. Натисніть **Add Server**:
    * **Location:** Nuremberg (nbg1) або Falkenstein (fsn1) — найближчі до України локації в ЄС.
    * **Image:** `Ubuntu 24.04 LTS`.
    * **Type:** 
      * *Arm64 (CAX11)*: 2 vCPU, 4 GB RAM, 40 GB NVMe (~€3.79/міс) — найвигідніший за співвідношенням ціна/продуктивність.
      * *x86 (CX22)*: 2 vCPU, 4 GB RAM, 40 GB NVMe (~€4.35/міс) — стандартна архітектура Intel/AMD.
+   * **Networking:** обов'язково увімкніть **Public IPv4** (та IPv6).
    * **SSH Keys:** додайте ваш публічний SSH-ключ (`~/.ssh/id_ed25519.pub`).
-   * **Name:** `crm-production-vps`.
+   * **Name:** `indirect-vps`.
 4. Натисніть **Create & Buy Now**. Через 20–30 секунд сервер буде готовий, ви отримаєте його публічну IP-адресу.
 
 ---
@@ -47,26 +48,26 @@
 1. У панелі Coolify перейдіть у розділ **Projects** $\to$ оберіть ваш проєкт та оточення **Production**.
 2. Натисніть **+ New Resource** $\to$ оберіть **Databases** $\to$ **PostgreSQL**.
 3. Вкажіть параметри:
-   * **Name:** `crm-postgres`
+   * **Name:** `indirect-postgres`
    * **PostgreSQL Version:** `16`
-   * **Database Name:** `crm_db`
-   * **User:** `crm_user`
+   * **Database Name:** `indirect_db`
+   * **User:** `indirect_user`
    * **Password:** згенеруйте надійний пароль або залиште згенерований Coolify.
 4. Натисніть **Deploy**.
 5. Скопіюйте внутрішній рядок підключення (Internal Connection String):
    ```text
-   postgresql://crm_user:<PASSWORD>@crm-postgres:5432/crm_db
+   postgresql://indirect_user:<PASSWORD>@indirect-postgres:5432/indirect_db
    ```
 
 ### 3.2. Redis 7
 1. Натисніть **+ New Resource** $\to$ оберіть **Databases** $\to$ **Redis**.
 2. Вкажіть:
-   * **Name:** `crm-redis`
+   * **Name:** `indirect-redis`
    * **Redis Version:** `7`
 3. Натисніть **Deploy**.
 4. Скопіюйте внутрішній рядок підключення:
    ```text
-   redis://crm-redis:6379
+   redis://indirect-redis:6379
    ```
 
 ---
@@ -89,8 +90,8 @@
    NODE_ENV=production
    PORT=3000
    HOST=0.0.0.0
-   DATABASE_URL=postgresql://crm_user:<PASSWORD>@crm-postgres:5432/crm_db
-   REDIS_URL=redis://crm-redis:6379
+   DATABASE_URL=postgresql://indirect_user:<PASSWORD>@indirect-postgres:5432/indirect_db
+   REDIS_URL=redis://indirect-redis:6379
    CORS_ORIGINS=https://myservice.ua,https://app.myservice.ua,https://pay.myservice.ua
    APP_SECRET=<ЗГЕНЕРОВАНИЙ_32_СИМВОЛЬНИЙ_СЕКРЕТ>
    META_VERIFY_TOKEN=<ВАШ_ТОКЕН_ДЛЯ_META>
