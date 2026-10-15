@@ -79,10 +79,10 @@
 3. Налаштуйте конфігурацію білду:
    * **Build Pack:** `Dockerfile`
    * **Dockerfile Location:** `./apps/api/Dockerfile`
-   * **Base Directory:** `/` (корінь монорепозиторію)
+   * **Ports Exposes:** `3000`
 4. Вкажіть домен у полі **Domains**:
    ```text
-   https://api.myservice.ua
+   https://api.indirect.biz
    ```
    *(Coolify автоматично випустить безкоштовний Let's Encrypt SSL-сертифікат через вбудований Traefik).*
 5. Перейдіть на вкладку **Environment Variables** і додайте:
@@ -90,9 +90,9 @@
    NODE_ENV=production
    PORT=3000
    HOST=0.0.0.0
-   DATABASE_URL=postgresql://indirect_user:<PASSWORD>@indirect-postgres:5432/indirect_db
-   REDIS_URL=redis://indirect-redis:6379
-   CORS_ORIGINS=https://myservice.ua,https://app.myservice.ua,https://pay.myservice.ua
+   DATABASE_URL=postgresql://indirect_user:<PASSWORD>@psvr4fndpbwlfmrjlmnhpwvy:5432/indirect_db
+   REDIS_URL=redis://default:<PASSWORD>@uipr4svtvbru7xobk5qusghc:6379
+   CORS_ORIGINS=https://indirect.biz,https://app.indirect.biz,https://pay.indirect.biz
    APP_SECRET=<ЗГЕНЕРОВАНИЙ_32_СИМВОЛЬНИЙ_СЕКРЕТ>
    META_VERIFY_TOKEN=<ВАШ_ТОКЕН_ДЛЯ_META>
    ```
@@ -106,8 +106,8 @@
 
 ## 5. Налаштування DNS (Cloudflare)
 
-У вашій панелі керування доменом (наприклад, Cloudflare DNS) створіть запис:
+У вашій панелі керування доменом (Cloudflare DNS) створіть запис:
 * **Type:** `A`
-* **Name:** `api` (для піддомену `api.myservice.ua`)
-* **IPv4 address:** `<YOUR_SERVER_IP>`
-* **Proxy status:** `DNS only` (або `Proxied` за бажанням).
+* **Name:** `api` (для піддомену `api.indirect.biz`)
+* **IPv4 address:** `2.31.0.54`
+* **Proxy status:** `DNS only` (сіра хмаринка, щоб Traefik автоматично оновлював SSL-сертифікат Let's Encrypt).
