@@ -27,6 +27,13 @@ const DEFAULT_ORDER: OrderDetails = {
   },
 };
 
+const DEFAULT_CITY: CityOption = {
+  ref: '8d5a980d-391c-11dd-90d9-001a92567626',
+  name: 'Київ',
+  area: 'Київська',
+  present: 'м. Київ, Київська обл.',
+};
+
 export default function App() {
   const [order, setOrder] = useState<OrderDetails>(DEFAULT_ORDER);
   const [orderId, setOrderId] = useState<string>('k9x2w1');
@@ -35,7 +42,7 @@ export default function App() {
   // Form State
   const [fullName, setFullName] = useState('Коваль Олена');
   const [phone, setPhone] = useState('97 123 45 67');
-  const [selectedCity, setSelectedCity] = useState<CityOption | null>(null);
+  const [selectedCity, setSelectedCity] = useState<CityOption | null>(DEFAULT_CITY);
   const [deliveryType, setDeliveryType] = useState<'branch' | 'postomat'>('branch');
   const [selectedWarehouse, setSelectedWarehouse] = useState<WarehouseOption | null>(null);
 
@@ -91,12 +98,12 @@ export default function App() {
 
   // Обробка відправки форми
   const handlePaymentSubmit = async () => {
-    if (!selectedCity) {
-      showToast('Будь ласка, оберіть місто доставки');
+    if (!selectedCity || !selectedCity.name?.trim() || !selectedCity.ref) {
+      showToast('Будь ласка, оберіть місто доставки зі списку');
       return;
     }
 
-    if (!selectedWarehouse) {
+    if (!selectedWarehouse || !selectedWarehouse.name?.trim() || !selectedWarehouse.ref) {
       showToast(
         deliveryType === 'branch'
           ? 'Будь ласка, оберіть відділення Нової Пошти'

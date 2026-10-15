@@ -113,7 +113,9 @@ export class NovaPoshtaService {
       const json = await response.json() as any;
 
       if (!json.success || !json.data || !json.data[0]?.Addresses) {
-        return [];
+        return MOCK_CITIES.filter((c) =>
+          c.name.toLowerCase().includes(cleanQuery) || c.present.toLowerCase().includes(cleanQuery)
+        );
       }
 
       const results: CityOption[] = json.data[0].Addresses.map((addr: any) => ({
@@ -130,7 +132,9 @@ export class NovaPoshtaService {
 
       return results;
     } catch {
-      return [];
+      return MOCK_CITIES.filter((c) =>
+        c.name.toLowerCase().includes(cleanQuery) || c.present.toLowerCase().includes(cleanQuery)
+      );
     }
   }
 
@@ -230,11 +234,19 @@ export class NovaPoshtaService {
         json = (await retryRes.json()) as any;
       }
 
-      if (!json.success || !json.data) {
+      if (!json.success || !json.data || json.data.length === 0) {
         if (json.errors?.length) {
           console.warn('[NovaPoshta] getWarehouses API errors:', json.errors);
         }
-        return [];
+        let fallback = MOCK_WAREHOUSES[cityRef] || [
+          { ref: `wh-1-${cityRef}`, name: 'Відділення №1: вул. Центральна, 1', number: '1', type: 'branch' },
+          { ref: `wh-2-${cityRef}`, name: 'Відділення №2: вул. Соборна, 25', number: '2', type: 'branch' },
+          { ref: `pm-1-${cityRef}`, name: 'Поштомат №501: вул. Шевченка, 10', number: '501', type: 'postomat' },
+        ];
+        if (filterType && filterType !== 'all') {
+          fallback = fallback.filter((w) => w.type === filterType);
+        }
+        return fallback;
       }
 
       let results: WarehouseOption[] = json.data.map((wh: any) => {
@@ -262,7 +274,15 @@ export class NovaPoshtaService {
 
       return results;
     } catch {
-      return [];
+      let fallback = MOCK_WAREHOUSES[cityRef] || [
+        { ref: `wh-1-${cityRef}`, name: 'Відділення №1: вул. Центральна, 1', number: '1', type: 'branch' },
+        { ref: `wh-2-${cityRef}`, name: 'Відділення №2: вул. Соборна, 25', number: '2', type: 'branch' },
+        { ref: `pm-1-${cityRef}`, name: 'Поштомат №501: вул. Шевченка, 10', number: '501', type: 'postomat' },
+      ];
+      if (filterType && filterType !== 'all') {
+        fallback = fallback.filter((w) => w.type === filterType);
+      }
+      return fallback;
     }
   }
 

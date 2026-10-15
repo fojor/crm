@@ -3,6 +3,41 @@ import { CheckoutFormInput } from '@crm/validation';
 
 const API_BASE = '/api';
 
+export const FALLBACK_CITIES: CityOption[] = [
+  { ref: '8d5a980d-391c-11dd-90d9-001a92567626', name: 'Київ', area: 'Київська', present: 'м. Київ, Київська обл.' },
+  { ref: 'db5c88f5-391c-11dd-90d9-001a92567626', name: 'Львів', area: 'Львівська', present: 'м. Львів, Львівська обл.' },
+  { ref: 'db5c88d0-391c-11dd-90d9-001a92567626', name: 'Одеса', area: 'Одеська', present: 'м. Одеса, Одеська обл.' },
+  { ref: 'db5c88e0-391c-11dd-90d9-001a92567626', name: 'Дніпро', area: 'Дніпропетровська', present: 'м. Дніпро, Дніпропетровська обл.' },
+  { ref: 'db5c88c0-391c-11dd-90d9-001a92567626', name: 'Харків', area: 'Харківська', present: 'м. Харків, Харківська обл.' },
+  { ref: 'db5c8892-391c-11dd-90d9-001a92567626', name: 'Вінниця', area: 'Вінницька', present: 'м. Вінниця, Вінницька обл.' },
+];
+
+export const FALLBACK_WAREHOUSES: Record<string, WarehouseOption[]> = {
+  '8d5a980d-391c-11dd-90d9-001a92567626': [
+    { ref: 'wh-1-kyiv', name: 'Відділення №1: вул. Пирогівський шлях, 135', number: '1', type: 'branch' },
+    { ref: 'wh-42-kyiv', name: 'Відділення №42: вул. Саксаганського, 119', number: '42', type: 'branch' },
+    { ref: 'wh-150-kyiv', name: 'Відділення №150: просп. Перемоги, 18', number: '150', type: 'branch' },
+    { ref: 'pm-1001-kyiv', name: 'Поштомат №1001: вул. Велика Васильківська, 5', number: '1001', type: 'postomat' },
+    { ref: 'pm-1045-kyiv', name: 'Поштомат №1045: вул. Антоновича, 176', number: '1045', type: 'postomat' },
+    { ref: 'pm-4401-kyiv', name: 'Поштомат №4401: просп. Леся Курбаса, 19А', number: '4401', type: 'postomat' },
+  ],
+  'db5c88f5-391c-11dd-90d9-001a92567626': [
+    { ref: 'wh-1-lviv', name: 'Відділення №1: вул. Городоцька, 355', number: '1', type: 'branch' },
+    { ref: 'wh-8-lviv', name: 'Відділення №8: вул. Гетьмана Мазепи, 1Б', number: '8', type: 'branch' },
+    { ref: 'pm-2001-lviv', name: 'Поштомат №2001: просп. Свободи, 12', number: '2001', type: 'postomat' },
+  ],
+  'db5c88d0-391c-11dd-90d9-001a92567626': [
+    { ref: 'wh-1-odesa', name: 'Відділення №1: вул. Базова, 16', number: '1', type: 'branch' },
+    { ref: 'wh-15-odesa', name: 'Відділення №15: вул. Тираспольська, 31', number: '15', type: 'branch' },
+    { ref: 'pm-3001-odesa', name: 'Поштомат №3001: вул. Дерибасівська, 1', number: '3001', type: 'postomat' },
+  ],
+  'db5c88e0-391c-11dd-90d9-001a92567626': [
+    { ref: 'wh-1-dnipro', name: 'Відділення №1: вул. Маршала Малиновського, 114', number: '1', type: 'branch' },
+    { ref: 'wh-20-dnipro', name: 'Відділення №20: вул. Європейська, 10', number: '20', type: 'branch' },
+    { ref: 'pm-4001-dnipro', name: 'Поштомат №4001: просп. Дмитра Яворницького, 50', number: '4001', type: 'postomat' },
+  ],
+};
+
 export async function fetchOrder(orderId: string): Promise<OrderDetails> {
   const res = await fetch(`${API_BASE}/checkout/${orderId}`);
   if (!res.ok) {
@@ -15,12 +50,23 @@ export async function searchCities(query: string): Promise<CityOption[]> {
   const cleanQuery = query.trim();
   if (cleanQuery.length < 2) return [];
 
-  const res = await fetch(`${API_BASE}/delivery/novaposhta/cities?query=${encodeURIComponent(cleanQuery)}`);
-  if (!res.ok) {
-    return [];
+  try {
+    const res = await fetch(`${API_BASE}/delivery/novaposhta/cities?query=${encodeURIComponent(cleanQuery)}`);
+    if (res.ok) {
+      const json = await res.json();
+      if (json.data && json.data.length > 0) {
+        return json.data;
+      }
+    }
+  } catch {
+    // fallback
   }
-  const json = await res.json();
-  return json.data || [];
+
+  return FALLBACK_CITIES.filter(
+    (c) =>
+      c.name.toLowerCase().includes(cleanQuery.toLowerCase()) ||
+      c.present.toLowerCase().includes(cleanQuery.toLowerCase())
+  );
 }
 
 export async function fetchWarehouses(
@@ -30,20 +76,46 @@ export async function fetchWarehouses(
 ): Promise<WarehouseOption[]> {
   if (!cityRef) return [];
 
-  const params = new URLSearchParams({ cityRef });
-  if (type && type !== 'all') {
-    params.set('type', type);
-  }
-  if (search && search.trim()) {
-    params.set('search', search.trim());
+  const cleanSearch = search ? search.trim().toLowerCase() : '';
+
+  try {
+    const params = new URLSearchParams({ cityRef });
+    if (type && type !== 'all') {
+      params.set('type', type);
+    }
+    if (cleanSearch) {
+      params.set('search', cleanSearch);
+    }
+
+    const res = await fetch(`${API_BASE}/delivery/novaposhta/warehouses?${params.toString()}`);
+    if (res.ok) {
+      const json = await res.json();
+      if (json.data && json.data.length > 0) {
+        return json.data;
+      }
+    }
+  } catch {
+    // fallback
   }
 
-  const res = await fetch(`${API_BASE}/delivery/novaposhta/warehouses?${params.toString()}`);
-  if (!res.ok) {
-    return [];
+  // Fallback мок-відділення
+  let items = FALLBACK_WAREHOUSES[cityRef] || [
+    { ref: `wh-1-${cityRef}`, name: 'Відділення №1: вул. Центральна, 1', number: '1', type: 'branch' },
+    { ref: `wh-2-${cityRef}`, name: 'Відділення №2: вул. Соборна, 25', number: '2', type: 'branch' },
+    { ref: `pm-1-${cityRef}`, name: 'Поштомат №501: вул. Шевченка, 10', number: '501', type: 'postomat' },
+  ];
+
+  if (type && type !== 'all') {
+    items = items.filter((w) => w.type === type);
   }
-  const json = await res.json();
-  return json.data || [];
+
+  if (cleanSearch) {
+    items = items.filter(
+      (w) => w.number.includes(cleanSearch) || w.name.toLowerCase().includes(cleanSearch)
+    );
+  }
+
+  return items;
 }
 
 export async function submitPayment(

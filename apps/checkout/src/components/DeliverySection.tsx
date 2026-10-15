@@ -5,7 +5,7 @@ import { DeliveryTruckIcon } from './Icons';
 
 interface DeliverySectionProps {
   selectedCity: CityOption | null;
-  onCitySelect: (city: CityOption) => void;
+  onCitySelect: (city: CityOption | null) => void;
   deliveryType: 'branch' | 'postomat';
   onDeliveryTypeChange: (type: 'branch' | 'postomat') => void;
   selectedWarehouse: WarehouseOption | null;
@@ -20,12 +20,12 @@ export const DeliverySection: React.FC<DeliverySectionProps> = ({
   selectedWarehouse,
   onWarehouseSelect,
 }) => {
-  const [cityInput, setCityInput] = useState('Київ');
+  const [cityInput, setCityInput] = useState(selectedCity?.name || 'Київ');
   const [cityDropdownOpen, setCityDropdownOpen] = useState(false);
   const [citySuggestions, setCitySuggestions] = useState<CityOption[]>([]);
-  const [loadingCities, setLoadingCities] = useState(false);
+  const [_loadingCities, setLoadingCities] = useState(false);
 
-  const [warehouseInput, setWarehouseInput] = useState('');
+  const [warehouseInput, setWarehouseInput] = useState(selectedWarehouse?.name || '');
   const [warehouseDropdownOpen, setWarehouseDropdownOpen] = useState(false);
   const [warehouses, setWarehouses] = useState<WarehouseOption[]>([]);
   const [loadingWarehouses, setLoadingWarehouses] = useState(false);
@@ -35,25 +35,39 @@ export const DeliverySection: React.FC<DeliverySectionProps> = ({
   const warehouseDropdownRef = useRef<HTMLDivElement>(null);
   const warehouseInputRef = useRef<HTMLInputElement>(null);
 
-  // Ініціалізація дефолтного міста (Київ)
+  // Слідкуємо за синхронізацією selectedCity та cityInput
   useEffect(() => {
-    let isMounted = true;
-    searchCities('Київ').then((cities) => {
-      if (isMounted && cities.length > 0) {
-        onCitySelect(cities[0]);
-        setCityInput(cities[0].name);
-      }
-    });
-    return () => {
-      isMounted = false;
-    };
-  }, []);
+    if (selectedCity && selectedCity.name !== cityInput && !cityDropdownOpen) {
+      setCityInput(selectedCity.name);
+    }
+  }, [selectedCity]);
+
+  // Якщо місто ще не обране при старті, завантажуємо дефолтне місто
+  useEffect(() => {
+    if (!selectedCity) {
+      let isMounted = true;
+      searchCities('Київ').then((cities) => {
+        if (isMounted && cities.length > 0) {
+          onCitySelect(cities[0]);
+          setCityInput(cities[0].name);
+        }
+      });
+      return () => {
+        isMounted = false;
+      };
+    }
+  }, [selectedCity]);
 
   const prevSelectionRef = useRef({ cityRef: selectedCity?.ref, deliveryType });
 
   // Завантаження або пошук відділень/поштоматів
   useEffect(() => {
-    if (!selectedCity) return;
+    if (!selectedCity) {
+      setWarehouses([]);
+      onWarehouseSelect(null);
+      setWarehouseInput('');
+      return;
+    }
 
     const isCityChanged = prevSelectionRef.current.cityRef !== selectedCity.ref;
     const isTypeChanged = prevSelectionRef.current.deliveryType !== deliveryType;
@@ -126,6 +140,7 @@ export const DeliverySection: React.FC<DeliverySectionProps> = ({
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
       const target = e.target as Node;
+
       if (
         dropdownRef.current &&
         !dropdownRef.current.contains(target) &&
@@ -133,6 +148,19 @@ export const DeliverySection: React.FC<DeliverySectionProps> = ({
         !inputRef.current.contains(target)
       ) {
         setCityDropdownOpen(false);
+        // Якщо поле не пусте, але місто ще не підтверджено
+        if (cityInput.trim()) {
+          if (!selectedCity || selectedCity.name.toLowerCase() !== cityInput.trim().toLowerCase()) {
+            const match = citySuggestions.find(
+              (c) => c.name.toLowerCase() === cityInput.trim().toLowerCase()
+            );
+            if (match) {
+              handleCityPick(match);
+            } else if (citySuggestions.length > 0) {
+              handleCityPick(citySuggestions[0]);
+            }
+          }
+        }
       }
 
       if (
@@ -149,7 +177,7 @@ export const DeliverySection: React.FC<DeliverySectionProps> = ({
     };
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, [selectedWarehouse]);
+  }, [selectedWarehouse, selectedCity, cityInput, citySuggestions]);
 
   // Debounce пошук міст
   useEffect(() => {
@@ -169,7 +197,7 @@ export const DeliverySection: React.FC<DeliverySectionProps> = ({
       } finally {
         setLoadingCities(false);
       }
-    }, 300);
+    }, 250);
 
     return () => clearTimeout(timer);
   }, [cityInput]);
@@ -223,8 +251,21 @@ export const DeliverySection: React.FC<DeliverySectionProps> = ({
             value={cityInput}
             onFocus={() => setCityDropdownOpen(true)}
             onChange={(e) => {
-              setCityInput(e.target.value);
+              const val = e.target.value;
+              setCityInput(val);
               setCityDropdownOpen(true);
+              if (!val.trim()) {
+                onCitySelect(null);
+                onWarehouseSelect(null);
+              }
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                if (citySuggestions.length > 0) {
+                  handleCityPick(citySuggestions[0]);
+                }
+              }
             }}
             className="w-full bg-slate-800/60 border border-slate-700/80 rounded-xl pl-3.5 pr-9 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/60 focus:border-indigo-500 transition-all"
           />
@@ -233,9 +274,13 @@ export const DeliverySection: React.FC<DeliverySectionProps> = ({
               type="button"
               onClick={() => {
                 setCityInput('');
+                onCitySelect(null);
+                onWarehouseSelect(null);
+                setCitySuggestions([]);
                 inputRef.current?.focus();
               }}
               className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white p-1"
+              title="Очистити"
             >
               <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12" />
@@ -341,8 +386,12 @@ export const DeliverySection: React.FC<DeliverySectionProps> = ({
             value={warehouseInput}
             onFocus={() => setWarehouseDropdownOpen(true)}
             onChange={(e) => {
-              setWarehouseInput(e.target.value);
+              const val = e.target.value;
+              setWarehouseInput(val);
               setWarehouseDropdownOpen(true);
+              if (!val.trim()) {
+                onWarehouseSelect(null);
+              }
             }}
             className="w-full bg-slate-800/60 border border-slate-700/80 rounded-xl pl-3.5 pr-9 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/60 focus:border-indigo-500 transition-all"
           />
@@ -387,7 +436,7 @@ export const DeliverySection: React.FC<DeliverySectionProps> = ({
               </div>
             ) : warehouses.length === 0 ? (
               <div className="px-3.5 py-3 text-xs text-slate-400 text-center">
-                Не знайдено відділень за вашим запитом
+                Не знайдено доступних відділень за вашим запитом
               </div>
             ) : (
               warehouses.map((wh) => (
