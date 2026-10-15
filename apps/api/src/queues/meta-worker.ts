@@ -1,0 +1,124 @@
+import { Worker, Job } from 'bullmq';
+import { eq, DbClient, sellers, conversations, messages } from '@crm/db';
+import { MetaWebhookPayload } from '../services/meta';
+import { env } from '../config/env';
+
+export function createMetaWorker(db: DbClient): Worker<MetaWebhookPayload> {
+  const worker = new Worker<MetaWebhookPayload>(
+    'meta-incoming',
+    async (job: Job<MetaWebhookPayload>) => {
+      const payload = job.data;
+      console.log(`[BullMQ:meta-worker] Processing Meta webhook event (job #${job.id})`);
+
+      if (!payload.entry || !Array.isArray(payload.entry)) {
+        console.warn('[BullMQ:meta-worker] No entries in Meta webhook payload');
+        return { processed: 0 };
+      }
+
+      let processedCount = 0;
+
+      for (const entry of payload.entry) {
+        const messagingList = entry.messaging || [];
+        for (const item of messagingList) {
+          if (!item.message) {
+            // Пропускаємо звіти про доставку або прочитання
+            continue;
+          }
+
+          const isEcho = Boolean(item.message.is_echo);
+          const senderId = item.sender.id;
+          const recipientId = item.recipient.id;
+          const mid = item.message.mid;
+          const text = item.message.text || '';
+          const messageTime = item.timestamp ? new Date(item.timestamp) : new Date();
+
+          const sellerIgId = isEcho ? senderId : (recipientId || entry.id);
+          const customerIgId = isEcho ? recipientId : senderId;
+
+          // 1. Пошук продавця за Instagram Scoped ID
+          let [seller] = await db
+            .select()
+            .from(sellers)
+            .where(eq(sellers.igUserId, sellerIgId))
+            .limit(1);
+
+          if (!seller) {
+            // Якщо продавець ще не прив'язав точний ID, використовуємо першого продавця як фолбек
+            const fallbackSellers = await db.select().from(sellers).limit(1);
+            seller = fallbackSellers[0];
+            if (!seller) {
+              console.warn(
+                `[BullMQ:meta-worker] No seller found for IG ID ${sellerIgId} and no fallback seller available`
+              );
+              continue;
+            }
+          }
+
+          // 2. Пошук або створення діалогу (Conversation)
+          const conversationId = `conv_${seller.id}_${customerIgId}`;
+          const [existingConv] = await db
+            .select()
+            .from(conversations)
+            .where(eq(conversations.id, conversationId))
+            .limit(1);
+
+          if (!existingConv) {
+            await db.insert(conversations).values({
+              id: conversationId,
+              sellerId: seller.id,
+              customerIgId,
+              customerUsername: `user_${customerIgId.slice(-4)}`,
+              lastMessageText: text,
+              lastMessageAt: messageTime,
+              isWithin24hWindow: true,
+              isAutopilotEnabled: false,
+            });
+            console.log(`[BullMQ:meta-worker] Created new conversation ${conversationId}`);
+          } else {
+            await db
+              .update(conversations)
+              .set({
+                lastMessageText: text,
+                lastMessageAt: messageTime,
+                isWithin24hWindow: true,
+              })
+              .where(eq(conversations.id, conversationId));
+          }
+
+          // 3. Збереження повідомлення з дедуплікацією за MID
+          const [existingMsg] = await db
+            .select()
+            .from(messages)
+            .where(eq(messages.id, mid))
+            .limit(1);
+
+          if (!existingMsg) {
+            await db.insert(messages).values({
+              id: mid,
+              conversationId,
+              senderType: isEcho ? 'SELLER' : 'CUSTOMER',
+              text,
+              createdAt: messageTime,
+            });
+            console.log(`[BullMQ:meta-worker] Saved message ${mid} in conversation ${conversationId}`);
+            processedCount++;
+          } else {
+            console.log(`[BullMQ:meta-worker] Message ${mid} already exists, skipping duplicate`);
+          }
+        }
+      }
+
+      return { processed: processedCount };
+    },
+    {
+      connection: { url: env.REDIS_URL },
+      concurrency: 5,
+    }
+  );
+
+  worker.on('failed', (job, err) => {
+    console.error(`[BullMQ:meta-worker] Job ${job?.id} failed with error:`, err.message);
+  });
+
+  return worker;
+}

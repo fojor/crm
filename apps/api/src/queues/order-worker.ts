@@ -1,12 +1,14 @@
 import { Worker, Job } from 'bullmq';
-import { eq, DbClient, orders, sellers } from '@crm/db';
+import { eq, DbClient, orders, sellers, messages } from '@crm/db';
 import { NovaPoshtaService } from '../services/nova-poshta';
+import { MetaService } from '../services/meta';
 import { CreateTtnJobData } from './order-queue';
 import { env } from '../config/env';
 
 export function createOrderWorker(
   db: DbClient,
-  npService: NovaPoshtaService
+  npService: NovaPoshtaService,
+  metaService: MetaService
 ): Worker<CreateTtnJobData> {
   const worker = new Worker<CreateTtnJobData>(
     'order-processing',
@@ -84,12 +86,34 @@ export function createOrderWorker(
         `Ми вже готуємо відправку. Ваша ТТН Нової Пошти: ${waybillResult.ttnNumber}\n` +
         `Відстежити доставку можна у додатку Нової Пошти.`;
 
-      // Якщо у продавця є токен Meta, або логуємо в консоль для dev-режиму
-      if (seller?.igAccessToken) {
-        // Відправка через Meta Send API (буде інтегровано в кроці 2.4)
-        console.log(`[BullMQ] Sending Instagram Direct to recipient ${order.igRecipientId}: \n${directNotification}`);
-      } else {
-        console.log(`[BullMQ (Mock Direct)] Message to ${order.igRecipientId}: \n${directNotification}`);
+      // 7. Відправка повідомлення в Instagram Direct через Meta Send API
+      const token = seller?.igAccessToken || 'mock-token';
+      try {
+        const sendResult = await metaService.sendDirectMessage(
+          token,
+          order.igRecipientId,
+          directNotification
+        );
+        console.log(
+          `[BullMQ] Sent Direct message to ${order.igRecipientId} with TTN (messageId: ${sendResult.messageId})`
+        );
+
+        // Якщо замовлення прив'язане до діалогу, зберігаємо системне повідомлення в історію
+        if (order.conversationId) {
+          await db.insert(messages).values({
+            id: sendResult.messageId,
+            conversationId: order.conversationId,
+            senderType: 'SYSTEM',
+            text: directNotification,
+            orderId: order.id,
+            createdAt: new Date(),
+          });
+        }
+      } catch (sendErr: any) {
+        console.error(
+          `[BullMQ] Failed to send Direct message to ${order.igRecipientId}:`,
+          sendErr.message
+        );
       }
 
       return {

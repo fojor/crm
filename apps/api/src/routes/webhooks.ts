@@ -1,19 +1,73 @@
 import { FastifyPluginAsync } from 'fastify';
 import { eq, orders } from '@crm/db';
 import { MonobankService, MonobankWebhookPayload } from '../services/monobank';
+import { MetaService, MetaWebhookPayload } from '../services/meta';
 import { env } from '../config/env';
 
 export const webhookRoutes: FastifyPluginAsync = async (fastify) => {
   const monoService = new MonobankService(env.MONO_TOKEN, fastify.redis);
+  const metaService = new MetaService(env.META_APP_SECRET);
 
   /**
-   * Обробник результату оплати від Monobank Acquiring
+   * 1. Meta Webhook Challenge Check (GET /api/webhooks/meta)
+   * Викликається Meta при реєстрації вебхука
+   */
+  fastify.get('/meta', async (request, reply) => {
+    const query = request.query as Record<string, any>;
+    const mode = query['hub.mode'] || query.hub?.mode;
+    const verifyToken = query['hub.verify_token'] || query.hub?.verify_token;
+    const challenge = query['hub.challenge'] || query.hub?.challenge;
+
+    fastify.log.info({ mode, verifyToken }, 'Meta webhook verification request received');
+
+    if (mode === 'subscribe' && verifyToken === env.META_VERIFY_TOKEN) {
+      fastify.log.info('Meta webhook verification token matched successfully');
+      return reply.status(200).header('Content-Type', 'text/plain').send(challenge);
+    }
+
+    fastify.log.warn('Meta webhook verification failed: token mismatch');
+    return reply.status(403).send('Forbidden: Verification token mismatch');
+  });
+
+  /**
+   * 2. Meta Webhook Event Ingestion (POST /api/webhooks/meta)
+   * Прийом подій (нові повідомлення Direct). Відповідає 200 OK за < 50мс та скидає в BullMQ
+   */
+  fastify.post('/meta', async (request, reply) => {
+    const rawBody = (request as any).rawBody as Buffer | undefined;
+    const signature = request.headers['x-hub-signature-256'] as string | undefined;
+
+    // Верифікація криптографічного HMAC SHA256 підпису
+    if (env.META_APP_SECRET) {
+      if (!signature || !rawBody) {
+        fastify.log.warn('Meta webhook missing signature or raw body');
+        return reply.unauthorized('Missing X-Hub-Signature-256 header');
+      }
+
+      const isValid = metaService.verifyWebhookSignature(rawBody, signature, env.META_APP_SECRET);
+      if (!isValid) {
+        fastify.log.warn('Invalid Meta webhook HMAC signature');
+        return reply.unauthorized('Invalid X-Hub-Signature-256');
+      }
+    }
+
+    const payload = request.body as MetaWebhookPayload;
+    fastify.log.info({ object: payload?.object, entries: payload?.entry?.length }, 'Received Meta webhook event');
+
+    // Відправляємо подію у фонову чергу BullMQ для швидкої відповіді < 50 мс
+    await fastify.metaQueue.add('incoming-event', payload);
+
+    return reply.status(200).send('EVENT_RECEIVED');
+  });
+
+  /**
+   * 3. Обробник результату оплати від Monobank Acquiring (POST /api/webhooks/monobank)
    */
   fastify.post('/monobank', async (request, reply) => {
     const rawBody = (request as any).rawBody as Buffer | undefined;
     const signature = request.headers['x-sign'] as string | undefined;
 
-    // 1. Верифікація криптографічного підпису (якщо налаштовано токен)
+    // Верифікація криптографічного підпису (якщо налаштовано токен)
     if (env.MONO_TOKEN) {
       if (!signature || !rawBody) {
         fastify.log.warn('Monobank webhook missing signature or raw body');
@@ -56,7 +110,7 @@ export const webhookRoutes: FastifyPluginAsync = async (fastify) => {
       return { status: 'already_processed' };
     }
 
-    // 2. Успішна оплата
+    // Успішна оплата
     if (payload.status === 'success') {
       await fastify.db
         .update(orders)
@@ -69,7 +123,7 @@ export const webhookRoutes: FastifyPluginAsync = async (fastify) => {
 
       fastify.log.info(`Order ${order.id} successfully updated to PAID`);
 
-      // 3. Відправка події в чергу BullMQ для створення ТТН і сповіщення в Direct
+      // Відправка події в чергу BullMQ для створення ТТН і сповіщення в Direct
       await fastify.orderQueue.add('create-ttn-and-notify', {
         orderId: order.id,
       });
