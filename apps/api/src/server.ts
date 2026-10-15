@@ -7,6 +7,7 @@ import dbPlugin from './plugins/db';
 import redisPlugin from './plugins/redis';
 import { healthRoutes } from './routes/health';
 import { deliveryRoutes } from './routes/delivery';
+import { webhookRoutes } from './routes/webhooks';
 import { env } from './config/env';
 
 export async function buildServer() {
@@ -26,6 +27,22 @@ export async function buildServer() {
     },
     trustProxy: true,
   });
+
+  // Raw body parser for webhook cryptographic verification (Monobank X-Sign & Meta HMAC)
+  server.addContentTypeParser(
+    'application/json',
+    { parseAs: 'buffer' },
+    (req, body, done) => {
+      try {
+        (req as any).rawBody = body;
+        const str = body.toString('utf8');
+        const json = str.length ? JSON.parse(str) : {};
+        done(null, json);
+      } catch (err) {
+        done(err as Error, undefined);
+      }
+    }
+  );
 
   // Core security & utility plugins
   await server.register(helmet, {
@@ -47,6 +64,7 @@ export async function buildServer() {
   // Routes
   await server.register(healthRoutes, { prefix: '/api' });
   await server.register(deliveryRoutes, { prefix: '/api/delivery' });
+  await server.register(webhookRoutes, { prefix: '/api/webhooks' });
 
   return server;
 }

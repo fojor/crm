@@ -1,0 +1,154 @@
+import crypto from 'crypto';
+import Redis from 'ioredis';
+
+export interface CreateInvoiceParams {
+  orderId: string;
+  amount: number; // in UAH (converted to kopiykas automatically)
+  description: string;
+  redirectUrl: string;
+  webHookUrl: string;
+  token?: string;
+}
+
+export interface MonobankWebhookPayload {
+  invoiceId: string;
+  status: 'created' | 'processing' | 'hold' | 'success' | 'failure' | 'reversed' | 'expired';
+  failureReason?: string;
+  amount: number; // in kopiykas
+  ccy: number;
+  reference: string; // our orderId
+  createdDate: number;
+  modifiedDate: number;
+}
+
+const MONO_API_URL = 'https://api.monobank.ua';
+
+export class MonobankService {
+  constructor(
+    private readonly defaultToken?: string,
+    private readonly redis?: Redis
+  ) {}
+
+  /**
+   * Створення інвойсу в Monobank Acquiring (/api/merchant/invoice/create)
+   */
+  async createInvoice(params: CreateInvoiceParams): Promise<{ invoiceId: string; pageUrl: string }> {
+    const token = params.token || this.defaultToken;
+
+    // Режим розробки без токена: генеруємо реалістичне посилання для тестування
+    if (!token) {
+      const mockId = `mock-inv-${Date.now()}`;
+      return {
+        invoiceId: mockId,
+        pageUrl: `https://pay.mbnk.biz/${mockId}`,
+      };
+    }
+
+    // Сума в копійках: 1200.50 грн -> 120050
+    const amountInKopiykas = Math.round(params.amount * 100);
+
+    const body = {
+      amount: amountInKopiykas,
+      ccy: 980, // UAH
+      merchantPaymInfo: {
+        reference: params.orderId,
+        destination: `Оплата замовлення ${params.orderId}: ${params.description}`,
+        comment: params.description,
+      },
+      redirectUrl: params.redirectUrl,
+      webHookUrl: params.webHookUrl,
+      validity: 3600 * 24, // 24 години
+      paymentType: 'debit',
+    };
+
+    const response = await fetch(`${MONO_API_URL}/api/merchant/invoice/create`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Token': token,
+      },
+      body: JSON.stringify(body),
+    });
+
+    const json = (await response.json()) as any;
+
+    if (!response.ok || !json.invoiceId) {
+      const errorMsg = json.errText || json.errorDescription || 'Помилка створення рахунку Monobank';
+      throw new Error(`[Monobank] ${errorMsg}`);
+    }
+
+    return {
+      invoiceId: json.invoiceId,
+      pageUrl: json.pageUrl,
+    };
+  }
+
+  /**
+   * Отримання публічного ключа банку для верифікації вебхуків (кешується в Redis на 7 днів)
+   */
+  async getPublicKey(token?: string): Promise<string | null> {
+    const activeToken = token || this.defaultToken;
+    if (!activeToken) {
+      return null;
+    }
+
+    const tokenHash = crypto.createHash('md5').update(activeToken).digest('hex');
+    const cacheKey = `mono:pubkey:${tokenHash}`;
+
+    if (this.redis) {
+      try {
+        const cached = await this.redis.get(cacheKey);
+        if (cached) {
+          return cached;
+        }
+      } catch {
+        // Fallback silently
+      }
+    }
+
+    try {
+      const response = await fetch(`${MONO_API_URL}/api/merchant/pubkey`, {
+        headers: { 'X-Token': activeToken },
+      });
+
+      if (!response.ok) {
+        return null;
+      }
+
+      const json = (await response.json()) as any;
+      if (json.key) {
+        if (this.redis) {
+          await this.redis.set(cacheKey, json.key, 'EX', 60 * 60 * 24 * 7); // 7 days
+        }
+        return json.key;
+      }
+      return null;
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * Верифікація криптографічного ECDSA (SHA256) підпису вхідного вебхука Monobank (X-Sign)
+   */
+  verifyWebhookSignature(
+    rawBody: Buffer | string,
+    signatureBase64: string,
+    pubKeyBase64: string
+  ): boolean {
+    if (!signatureBase64 || !pubKeyBase64) {
+      return false;
+    }
+
+    try {
+      const pubKeyPem = `-----BEGIN PUBLIC KEY-----\n${pubKeyBase64}\n-----END PUBLIC KEY-----`;
+      const verifier = crypto.createVerify('SHA256');
+      verifier.update(rawBody);
+      verifier.end();
+
+      return verifier.verify(pubKeyPem, Buffer.from(signatureBase64, 'base64'));
+    } catch (err) {
+      return false;
+    }
+  }
+}

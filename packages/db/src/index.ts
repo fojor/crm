@@ -3,6 +3,7 @@ import postgres from 'postgres';
 import * as schema from './schema';
 
 export * from './schema';
+export { eq, and, or, desc, asc, sql } from 'drizzle-orm';
 
 let client: postgres.Sql | null = null;
 
