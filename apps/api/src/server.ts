@@ -9,6 +9,7 @@ import queuesPlugin from './plugins/queues';
 import { healthRoutes } from './routes/health';
 import { deliveryRoutes } from './routes/delivery';
 import { webhookRoutes } from './routes/webhooks';
+import { checkoutRoutes } from './routes/checkout';
 import { env } from './config/env';
 
 export async function buildServer() {
@@ -67,6 +68,7 @@ export async function buildServer() {
   await server.register(healthRoutes, { prefix: '/api' });
   await server.register(deliveryRoutes, { prefix: '/api/delivery' });
   await server.register(webhookRoutes, { prefix: '/api/webhooks' });
+  await server.register(checkoutRoutes, { prefix: '/api/checkout' });
 
   return server;
 }
