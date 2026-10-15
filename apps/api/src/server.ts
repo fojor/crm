@@ -6,6 +6,7 @@ import websocket from '@fastify/websocket';
 import dbPlugin from './plugins/db';
 import redisPlugin from './plugins/redis';
 import { healthRoutes } from './routes/health';
+import { deliveryRoutes } from './routes/delivery';
 import { env } from './config/env';
 
 export async function buildServer() {
@@ -45,6 +46,7 @@ export async function buildServer() {
 
   // Routes
   await server.register(healthRoutes, { prefix: '/api' });
+  await server.register(deliveryRoutes, { prefix: '/api/delivery' });
 
   return server;
 }
