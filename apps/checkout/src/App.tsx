@@ -30,6 +30,7 @@ const DEFAULT_ORDER: OrderDetails = {
 export default function App() {
   const [order, setOrder] = useState<OrderDetails>(DEFAULT_ORDER);
   const [orderId, setOrderId] = useState<string>('k9x2w1');
+  const [isDemo, setIsDemo] = useState(true);
 
   // Form State
   const [fullName, setFullName] = useState('Коваль Олена');
@@ -58,6 +59,7 @@ export default function App() {
     const currentSlug = pathParts[0] || searchParams.get('order') || 'k9x2w1';
 
     setOrderId(currentSlug);
+    setIsDemo(currentSlug === 'k9x2w1' || currentSlug === 'demo' || searchParams.get('demo') === 'true');
 
     // Перевірка чи повернення після оплати
     const statusParam = searchParams.get('status');
@@ -137,7 +139,13 @@ export default function App() {
         setIsSuccessModalOpen(true);
       }
     } catch (err: any) {
-      showToast(err.message || 'Помилка під час ініціалізації оплати');
+      // Якщо це демо-режим, дозволяємо симуляцію успішної оплати без помилки
+      if (isDemo || orderId === 'k9x2w1' || orderId === 'demo') {
+        setGeneratedTtn('2045 ' + Math.floor(1000000000 + Math.random() * 9000000000));
+        setIsSuccessModalOpen(true);
+      } else {
+        showToast(err.message || 'Помилка під час ініціалізації оплати');
+      }
     } finally {
       setIsSubmitting(false);
     }
@@ -149,6 +157,18 @@ export default function App() {
 
       {/* Головний мобільний контейнер чекауту (для Instagram In-App Browser) */}
       <main className="w-full max-w-md bg-slate-900/90 sm:border sm:border-slate-800/80 sm:rounded-3xl shadow-card backdrop-blur-xl flex flex-col min-h-screen sm:min-h-0 sm:max-h-[92vh] overflow-hidden transition-all duration-300">
+        {isDemo && (
+          <div className="bg-gradient-to-r from-indigo-600 via-indigo-700 to-purple-600 text-white text-[11px] font-medium px-4 py-1.5 flex items-center justify-between shrink-0 shadow-sm">
+            <span className="flex items-center gap-1.5">
+              <span>✨</span>
+              <span>Інтерактивне демо (без списання коштів)</span>
+            </span>
+            <span className="bg-black/30 px-1.5 py-0.5 rounded text-[9px] uppercase font-bold tracking-wider">
+              Тестовий режим
+            </span>
+          </div>
+        )}
+
         <Header shop={order.shop} orderId={order.id} />
 
         {/* Скрол-зона форми */}

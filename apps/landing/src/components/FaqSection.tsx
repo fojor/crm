@@ -52,7 +52,7 @@ export function FaqSection() {
           <span className="text-xs font-bold text-indigo-400 tracking-wider uppercase">
             Відповіді на питання
           </span>
-          <h2 className="font-display font-bold text-2xl sm:text-3xl text-white mt-2">
+          <h2 className=" font-bold text-2xl sm:text-3xl text-white mt-2">
             Поширені запитання
           </h2>
         </div>

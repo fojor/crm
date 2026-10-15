@@ -1,4 +1,4 @@
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, Play } from 'lucide-react';
 
 interface BottomCtaSectionProps {
   dashboardUrl?: string;
@@ -17,13 +17,20 @@ export function BottomCtaSection({ dashboardUrl = 'http://localhost:5174' }: Bot
           Підключення займає 5 хвилин. Перші 15 замовлень повністю безкоштовні — протестуйте вже сьогодні.
         </p>
 
-        <div className="pt-2">
+        <div className="pt-2 flex flex-col sm:flex-row items-center justify-center gap-3.5">
           <a
             href={dashboardUrl}
-            className="inline-flex items-center gap-2 px-8 py-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-sm shadow-xl shadow-indigo-500/30 hover:scale-105 active:scale-95 transition-all"
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-8 py-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-sm shadow-xl shadow-indigo-500/30 hover:scale-105 active:scale-95 transition-all"
           >
             <span>Спробувати inDirect безкоштовно</span>
             <ArrowRight className="w-4 h-4" />
+          </a>
+          <a
+            href="#demo"
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-4 rounded-xl bg-slate-900 border border-slate-800 hover:border-indigo-500/50 text-slate-300 hover:text-white font-semibold text-sm transition-all"
+          >
+            <Play className="w-3.5 h-3.5 fill-indigo-400 text-indigo-400" />
+            <span>Помацати демо без реєстрації</span>
           </a>
         </div>
       </div>

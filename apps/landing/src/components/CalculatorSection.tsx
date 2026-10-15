@@ -16,7 +16,7 @@ export function CalculatorSection() {
           <span className="text-xs font-bold text-indigo-400 tracking-wider uppercase">
             Калькулятор економії
           </span>
-          <h2 className="font-display font-bold text-2xl sm:text-3xl text-white mt-2">
+          <h2 className=" font-bold text-2xl sm:text-3xl text-white mt-2">
             Скільки годин ви звільните щомісяця?
           </h2>
           <p className="text-xs text-slate-400 mt-2">
@@ -31,7 +31,7 @@ export function CalculatorSection() {
               <label htmlFor="ordersRange" className="text-xs font-semibold text-slate-300">
                 Замовлень на день:
               </label>
-              <span className="font-display font-bold text-2xl text-indigo-400">
+              <span className=" font-bold text-2xl text-indigo-400">
                 {ordersPerDay}
               </span>
             </div>
@@ -55,7 +55,7 @@ export function CalculatorSection() {
           {/* Результати розрахунку */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-4 border-t border-slate-800 text-center">
             <div className="p-4 rounded-2xl bg-slate-950/70 border border-slate-800">
-              <div className="text-2xl sm:text-3xl font-display font-bold text-white">
+              <div className="text-2xl sm:text-3xl  font-bold text-white">
                 {hours}
               </div>
               <div className="text-xs text-slate-400 mt-1">Годин зекономлено / міс</div>
@@ -65,7 +65,7 @@ export function CalculatorSection() {
             </div>
 
             <div className="p-4 rounded-2xl bg-slate-950/70 border border-slate-800">
-              <div className="text-2xl sm:text-3xl font-display font-bold text-emerald-400">
+              <div className="text-2xl sm:text-3xl  font-bold text-emerald-400">
                 {conversionBoost}
               </div>
               <div className="text-xs text-slate-400 mt-1">Ріст конверсії в оплату</div>
@@ -75,7 +75,7 @@ export function CalculatorSection() {
             </div>
 
             <div className="p-4 rounded-2xl bg-slate-950/70 border border-slate-800">
-              <div className="text-2xl sm:text-3xl font-display font-bold text-white">
+              <div className="text-2xl sm:text-3xl  font-bold text-white">
                 {money}
               </div>
               <div className="text-xs text-slate-400 mt-1">Орієнтовна економія / міс</div>

@@ -258,6 +258,23 @@ export const App: React.FC = () => {
 
       {/* Основна робоча зона */}
       <main className="flex-1 flex flex-col h-[calc(100vh-64px)] md:h-screen overflow-hidden relative">
+        {typeof window !== 'undefined' && window.location.search.includes('demo=true') && (
+          <div className="bg-gradient-to-r from-indigo-950 via-slate-900 to-indigo-950 border-b border-indigo-500/30 px-4 py-2 flex items-center justify-between text-xs shrink-0 z-20">
+            <div className="flex items-center gap-2">
+              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+              <span className="font-semibold text-white">✨ Демо-режим продавця:</span>
+              <span className="text-slate-400 hidden sm:inline">
+                Тестові діалоги Instagram Direct. Створюйте рахунки та симулюйте оплату для авто-генерації ТТН.
+              </span>
+            </div>
+            <a
+              href="http://localhost:5175"
+              className="text-[11px] text-indigo-400 hover:text-indigo-300 font-medium underline underline-offset-2 flex items-center gap-1 shrink-0 ml-2"
+            >
+              ← До лендінгу
+            </a>
+          </div>
+        )}
         {/* 1. РОЗДІЛ: ЧАТИ ТА РАХУНКИ */}
         {currentTab === 'chats' && (
           <section className="flex-1 flex flex-col md:flex-row h-full overflow-hidden">

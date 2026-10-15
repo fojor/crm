@@ -12,7 +12,7 @@ export function PricingSection({ dashboardUrl = 'http://localhost:5174' }: Prici
           <span className="text-xs font-bold text-indigo-400 tracking-wider uppercase">
             Прозорі ціни
           </span>
-          <h2 className="font-display font-bold text-2xl sm:text-3xl text-white mt-2">
+          <h2 className=" font-bold text-2xl sm:text-3xl text-white mt-2">
             Почніть безкоштовно вже сьогодні
           </h2>
           <p className="text-xs text-slate-400 mt-2">
@@ -28,7 +28,7 @@ export function PricingSection({ dashboardUrl = 'http://localhost:5174' }: Prici
                 Тестовий старт
               </div>
               <h3 className="font-bold text-xl text-white">Starter</h3>
-              <div className="text-3xl font-display font-bold text-white">
+              <div className="text-3xl  font-bold text-white">
                 0 грн <span className="text-xs font-sans text-slate-400 font-normal">/ перші 15 замовлень</span>
               </div>
               <p className="text-xs text-slate-400">
@@ -74,7 +74,7 @@ export function PricingSection({ dashboardUrl = 'http://localhost:5174' }: Prici
                 Безліміт
               </div>
               <h3 className="font-bold text-xl text-white">Pro Store</h3>
-              <div className="text-3xl font-display font-bold text-white">
+              <div className="text-3xl  font-bold text-white">
                 590 грн <span className="text-xs font-sans text-slate-400 font-normal">/ місяць</span>
               </div>
               <p className="text-xs text-slate-400">

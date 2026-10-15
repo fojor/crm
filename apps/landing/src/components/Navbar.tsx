@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { ArrowRight, Menu, X } from 'lucide-react';
+import { ArrowRight, Menu, X, Play } from 'lucide-react';
 
 interface NavbarProps {
   dashboardUrl?: string;
+  checkoutDemoUrl?: string;
 }
 
 export function Navbar({ dashboardUrl = 'http://localhost:5174' }: NavbarProps) {
@@ -24,9 +25,16 @@ export function Navbar({ dashboardUrl = 'http://localhost:5174' }: NavbarProps) 
         </a>
 
         {/* Меню якірних посилань для десктопу */}
-        <nav className="hidden md:flex items-center gap-8 text-xs font-semibold text-slate-300">
+        <nav className="hidden md:flex items-center gap-7 text-xs font-semibold text-slate-300">
           <a href="#features" className="hover:text-white transition-colors">
             Як це працює
+          </a>
+          <a
+            href="#demo"
+            className="text-indigo-400 hover:text-indigo-300 font-bold transition-colors inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-indigo-500/10 border border-indigo-500/20"
+          >
+            <Play className="w-3 h-3 fill-indigo-400" />
+            <span>Живе Демо</span>
           </a>
           <a href="#comparison" className="hover:text-white transition-colors">
             Порівняння
@@ -79,6 +87,13 @@ export function Navbar({ dashboardUrl = 'http://localhost:5174' }: NavbarProps) 
             className="block py-2 text-sm font-semibold text-slate-300 hover:text-white"
           >
             Як це працює
+          </a>
+          <a
+            href="#demo"
+            onClick={() => setMobileMenuOpen(false)}
+            className="block py-2 text-sm font-semibold text-indigo-400 hover:text-indigo-300"
+          >
+            Живе Демо (без реєстрації)
           </a>
           <a
             href="#comparison"

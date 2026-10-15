@@ -6,7 +6,7 @@ export function FeaturesSection() {
           <span className="text-xs font-bold text-indigo-400 tracking-wider uppercase">
             Простий флоу
           </span>
-          <h2 className="font-display font-bold text-2xl sm:text-4xl text-white mt-2">
+          <h2 className=" font-bold text-2xl sm:text-4xl text-white mt-2">
             Три кроки від ліда до відправки
           </h2>
           <p className="text-sm text-slate-400 mt-3">
@@ -18,7 +18,7 @@ export function FeaturesSection() {
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           {/* Крок 1 */}
           <div className="bg-slate-900/60 border border-slate-800 rounded-3xl p-6 relative hover:border-slate-700 transition-colors group">
-            <div className="w-10 h-10 rounded-2xl bg-indigo-500/10 border border-indigo-500/20 text-indigo-400 font-display font-bold text-base flex items-center justify-center mb-5 group-hover:scale-110 transition-transform">
+            <div className="w-10 h-10 rounded-2xl bg-indigo-500/10 border border-indigo-500/20 text-indigo-400  font-bold text-base flex items-center justify-center mb-5 group-hover:scale-110 transition-transform">
               01
             </div>
             <h3 className="font-bold text-lg text-white mb-2">Генерація в 1 клік</h3>
@@ -30,7 +30,7 @@ export function FeaturesSection() {
 
           {/* Крок 2 */}
           <div className="bg-slate-900/60 border border-slate-800 rounded-3xl p-6 relative hover:border-slate-700 transition-colors group">
-            <div className="w-10 h-10 rounded-2xl bg-indigo-500/10 border border-indigo-500/20 text-indigo-400 font-display font-bold text-base flex items-center justify-center mb-5 group-hover:scale-110 transition-transform">
+            <div className="w-10 h-10 rounded-2xl bg-indigo-500/10 border border-indigo-500/20 text-indigo-400  font-bold text-base flex items-center justify-center mb-5 group-hover:scale-110 transition-transform">
               02
             </div>
             <h3 className="font-bold text-lg text-white mb-2">Зручний чекаут для покупця</h3>
@@ -42,7 +42,7 @@ export function FeaturesSection() {
 
           {/* Крок 3 */}
           <div className="bg-slate-900/60 border border-slate-800 rounded-3xl p-6 relative hover:border-slate-700 transition-colors group">
-            <div className="w-10 h-10 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 font-display font-bold text-base flex items-center justify-center mb-5 group-hover:scale-110 transition-transform">
+            <div className="w-10 h-10 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-400  font-bold text-base flex items-center justify-center mb-5 group-hover:scale-110 transition-transform">
               03
             </div>
             <h3 className="font-bold text-lg text-white mb-2">Миттєва ТТН та сповіщення</h3>

@@ -17,9 +17,12 @@ export function Footer({
           <span>© 2026 Всі права захищено. Зроблено в Україні.</span>
         </div>
 
-        <div className="flex items-center gap-6 text-slate-400">
+        <div className="flex flex-wrap items-center gap-6 text-slate-400">
           <a href="#features" className="hover:text-white transition-colors">
             Можливості
+          </a>
+          <a href="#demo" className="text-indigo-400 hover:text-indigo-300 font-semibold transition-colors">
+            Живе Демо
           </a>
           <a href="#pricing" className="hover:text-white transition-colors">
             Тарифи
@@ -32,8 +35,13 @@ export function Footer({
           >
             Демо чекауту
           </a>
-          <a href={dashboardUrl} className="hover:text-white transition-colors">
-            Кабінет
+          <a
+            href={`${dashboardUrl}?demo=true`}
+            target="_blank"
+            rel="noreferrer"
+            className="hover:text-white transition-colors"
+          >
+            Демо кабінету
           </a>
         </div>
       </div>

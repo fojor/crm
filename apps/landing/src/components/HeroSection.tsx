@@ -1,13 +1,15 @@
-import { ArrowRight, Check } from 'lucide-react';
+import { ArrowRight, Check, Play, Smartphone, LayoutDashboard } from 'lucide-react';
 
 interface HeroSectionProps {
   dashboardUrl?: string;
   checkoutDemoUrl?: string;
+  dashboardDemoUrl?: string;
 }
 
 export function HeroSection({
   dashboardUrl = 'http://localhost:5174',
   checkoutDemoUrl = 'http://localhost:5173/k9x2w1',
+  dashboardDemoUrl = 'http://localhost:5174?demo=true',
 }: HeroSectionProps) {
   return (
     <section className="relative pt-12 pb-20 md:pt-20 md:pb-32 px-4 sm:px-6 max-w-6xl mx-auto flex flex-col items-center text-center">
@@ -39,15 +41,40 @@ export function HeroSection({
           <ArrowRight className="w-4 h-4" />
         </a>
         <a
-          href="#calculator"
-          className="w-full sm:w-auto px-6 py-3.5 rounded-xl bg-slate-900 border border-slate-800 hover:bg-slate-800 text-slate-300 font-semibold text-sm transition-colors flex items-center justify-center gap-2"
+          href="#demo"
+          className="w-full sm:w-auto px-6 py-3.5 rounded-xl bg-slate-900 border border-slate-800 hover:border-indigo-500/60 hover:bg-slate-800 text-slate-300 hover:text-white font-semibold text-sm transition-all flex items-center justify-center gap-2"
         >
-          <span>Порахувати економію</span>
+          <Play className="w-3.5 h-3.5 fill-indigo-400 text-indigo-400" />
+          <span>Спробувати живе демо</span>
+        </a>
+      </div>
+
+      {/* Швидкі посилання на демо */}
+      <div className="mt-4 flex flex-wrap items-center justify-center gap-2 sm:gap-3 text-xs text-slate-400">
+        <span className="text-slate-500">Спробуйте наживо:</span>
+        <a
+          href={checkoutDemoUrl}
+          target="_blank"
+          rel="noreferrer"
+          className="inline-flex items-center gap-1 text-indigo-400 hover:text-indigo-300 font-medium underline underline-offset-4 transition-colors"
+        >
+          <Smartphone className="w-3 h-3" />
+          <span>Демо чекауту</span>
+        </a>
+        <span className="text-slate-600">•</span>
+        <a
+          href={dashboardDemoUrl}
+          target="_blank"
+          rel="noreferrer"
+          className="inline-flex items-center gap-1 text-indigo-400 hover:text-indigo-300 font-medium underline underline-offset-4 transition-colors"
+        >
+          <LayoutDashboard className="w-3 h-3" />
+          <span>Демо кабінету</span>
         </a>
       </div>
 
       {/* Довіра / Соціальний доказ */}
-      <div className="mt-8 flex items-center gap-6 text-xs text-slate-400">
+      <div className="mt-6 flex items-center gap-6 text-xs text-slate-400">
         <div className="flex items-center gap-2">
           <Check className="w-4 h-4 text-emerald-400" />
           <span>Без встановлення важких програм</span>
@@ -91,8 +118,11 @@ export function HeroSection({
                     <span>Лляна сорочка (M)</span>
                     <span>1 450 грн</span>
                   </div>
-                  <div className="text-indigo-300 font-mono text-[10px]">
-                    pay.indirect.ua/k9x2w1
+                  <div className="text-indigo-300 font-mono text-[10px] flex items-center justify-between">
+                    <span>pay.indirect.ua/k9x2w1</span>
+                    <span className="text-[9px] bg-indigo-500/30 px-1.5 py-0.5 rounded text-white font-sans">
+                      Натисніть для демо ↗
+                    </span>
                   </div>
                 </a>
               </div>
@@ -132,10 +162,12 @@ export function HeroSection({
 
             <div className="pt-1">
               <a
-                href={dashboardUrl}
+                href={dashboardDemoUrl}
+                target="_blank"
+                rel="noreferrer"
                 className="w-full block text-center py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-200 border border-slate-700 transition-colors"
               >
-                Переглянути кабінет продавця →
+                Переглянути кабінет продавця (Демо) →
               </a>
             </div>
           </div>
