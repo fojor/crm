@@ -1,0 +1,966 @@
+<!DOCTYPE html>
+<html lang="uk" class="h-full bg-slate-950 text-slate-100 antialiased selection:bg-indigo-500 selection:text-white">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>InstaPay Hub — Кабінет продавця</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@600;700&display=swap"
+        rel="stylesheet">
+
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Plus Jakarta Sans"', 'sans-serif'],
+                        display: ['"Space Grotesk"', 'sans-serif'],
+                    },
+                    colors: {
+                        brand: {
+                            50: '#eef2ff',
+                            100: '#e0e7ff',
+                            400: '#818cf8',
+                            500: '#6366f1',
+                            600: '#4f46e5',
+                            700: '#4338ca',
+                        },
+                        np: '#ED1C24',
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        ::-webkit-scrollbar {
+            width: 4px;
+            height: 4px;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.15);
+            border-radius: 9999px;
+        }
+
+        .tap-highlight-transparent {
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .custom-scroll-hidden::-webkit-scrollbar {
+            display: none;
+        }
+    </style>
+</head>
+
+<body class="h-full flex flex-col md:flex-row bg-slate-950 text-slate-100 overflow-hidden font-sans">
+
+    <!-- БІЧНИЙ САЙДБАР (для планшетів і десктопів) -->
+    <aside
+        class="hidden md:flex flex-col justify-between w-64 border-r border-slate-800 bg-slate-900/80 backdrop-blur-xl p-4 flex-shrink-0 z-20">
+        <div class="space-y-6">
+            <!-- Логотип та статус магазину -->
+            <div class="flex items-center gap-3 px-2 py-1">
+                <div
+                    class="w-10 h-10 rounded-xl bg-gradient-to-tr from-amber-500 via-rose-500 to-indigo-600 p-0.5 flex items-center justify-center shadow-lg shadow-indigo-500/20">
+                    <div
+                        class="w-full h-full bg-slate-900 rounded-[10px] flex items-center justify-center font-display font-bold text-lg text-white">
+                        IP
+                    </div>
+                </div>
+                <div>
+                    <h2 class="font-bold text-sm text-white tracking-tight leading-tight">InstaPay Hub</h2>
+                    <div class="flex items-center gap-1.5 mt-0.5">
+                        <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                        <span class="text-[11px] text-slate-400">@linen_mood.ua</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Меню навігації -->
+            <nav class="space-y-1.5">
+                <button type="button" onclick="switchTab('chats')" id="sidebarBtnChats"
+                    class="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl font-medium text-xs transition-all bg-indigo-600/20 text-indigo-300 border border-indigo-500/30">
+                    <div class="flex items-center gap-3">
+                        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
+                        </svg>
+                        <span>Чати Direct</span>
+                    </div>
+                    <span class="px-2 py-0.5 text-[10px] font-bold bg-indigo-500 text-white rounded-full">3</span>
+                </button>
+
+                <button type="button" onclick="switchTab('orders')" id="sidebarBtnOrders"
+                    class="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl font-medium text-xs transition-all text-slate-400 hover:text-slate-200 hover:bg-slate-800/60 border border-transparent">
+                    <div class="flex items-center gap-3">
+                        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01" />
+                        </svg>
+                        <span>Замовлення</span>
+                    </div>
+                    <span class="text-[11px] font-semibold text-slate-400" id="sidebarOrderCount">5</span>
+                </button>
+
+                <button type="button" onclick="switchTab('settings')" id="sidebarBtnSettings"
+                    class="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl font-medium text-xs transition-all text-slate-400 hover:text-slate-200 hover:bg-slate-800/60 border border-transparent">
+                    <div class="flex items-center gap-3">
+                        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                        </svg>
+                        <span>Налаштування</span>
+                    </div>
+                    <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                </button>
+            </nav>
+        </div>
+
+        <!-- Нижня плашка швидкого статусу інтеграцій -->
+        <div class="p-3 bg-slate-800/40 border border-slate-800 rounded-2xl space-y-2 text-xs">
+            <div class="flex items-center justify-between text-slate-400">
+                <span>Nova Poshta API:</span>
+                <span class="text-emerald-400 font-medium">Активно</span>
+            </div>
+            <div class="flex items-center justify-between text-slate-400">
+                <span>Monobank:</span>
+                <span class="text-emerald-400 font-medium">Підключено</span>
+            </div>
+        </div>
+    </aside>
+
+    <!-- ГОЛОВНА РОБОЧА ЗОНА -->
+    <main class="flex-1 flex flex-col h-[calc(100vh-64px)] md:h-screen overflow-hidden relative">
+
+        <!-- 1. РОЗДІЛ: ЧАТИ ТА ГЕНЕРАТОР РАХУНКІВ У ДІАЛОЗІ -->
+        <section id="viewChats" class="flex-1 flex flex-col md:flex-row h-full overflow-hidden">
+
+            <!-- Список діалогів -->
+            <div id="conversationsPanel"
+                class="w-full md:w-80 lg:w-96 border-r border-slate-800 bg-slate-900/60 flex flex-col h-full flex-shrink-0">
+                <!-- Заголовок списку -->
+                <div class="p-4 border-b border-slate-800 flex items-center justify-between">
+                    <div>
+                        <h1 class="font-bold text-base text-white">Діалоги Direct</h1>
+                        <p class="text-xs text-slate-400">Синхронізовано з Instagram</p>
+                    </div>
+                    <button type="button" onclick="showQuickToast('Оновлюємо чати...')"
+                        class="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 transition-colors">
+                        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                        </svg>
+                    </button>
+                </div>
+
+                <!-- Пошук по чатах -->
+                <div class="p-3 border-b border-slate-800/80">
+                    <div class="relative">
+                        <input type="text" id="searchChatInput" oninput="filterChats()"
+                            placeholder="Пошук покупця чи повідомлення..."
+                            class="w-full bg-slate-800/60 border border-slate-700/80 rounded-xl pl-9 pr-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                        <svg class="w-4 h-4 text-slate-500 absolute left-3 top-2.5" fill="none" viewBox="0 0 24 24"
+                            stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                        </svg>
+                    </div>
+                </div>
+
+                <!-- Список контактів -->
+                <div class="flex-1 overflow-y-auto divide-y divide-slate-800/60" id="chatsListContainer">
+                    <!-- Генерується динамічно через JS -->
+                </div>
+            </div>
+
+            <!-- Активне вікно вибраного чату -->
+            <div id="activeChatArea"
+                class="hidden md:flex flex-1 flex-col h-full bg-slate-950/70 overflow-hidden relative">
+
+                <!-- Шапка активного чату -->
+                <div
+                    class="px-4 py-3 border-b border-slate-800 bg-slate-900/80 backdrop-blur-md flex items-center justify-between flex-shrink-0">
+                    <div class="flex items-center gap-3">
+                        <!-- Кнопка повернення на список на мобільних -->
+                        <button type="button" onclick="backToChatList()"
+                            class="md:hidden p-1.5 -ml-1 text-slate-400 hover:text-white rounded-lg">
+                            <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                    d="M15 19l-7-7 7-7" />
+                            </svg>
+                        </button>
+
+                        <div class="relative">
+                            <img id="chatUserAvatar" src="" alt="Avatar"
+                                class="w-10 h-10 rounded-full object-cover border border-slate-700">
+                            <span
+                                class="absolute bottom-0 right-0 w-3 h-3 bg-emerald-500 border-2 border-slate-900 rounded-full"></span>
+                        </div>
+                        <div>
+                            <div class="flex items-center gap-1.5">
+                                <h2 class="font-bold text-sm text-white" id="chatUserName">@olena_koval</h2>
+                                <span
+                                    class="text-[10px] text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-full border border-emerald-500/20">
+                                    24h вікно активне
+                                </span>
+                            </div>
+                            <p class="text-[11px] text-slate-400" id="chatUserSubtitle">Instagram Direct • Олена Коваль
+                            </p>
+                        </div>
+                    </div>
+
+                    <!-- Дії з діалогом -->
+                    <div class="flex items-center gap-2">
+                        <button type="button" onclick="toggleInvoiceDrawer()"
+                            class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-gradient-to-r from-indigo-500 to-indigo-600 hover:from-indigo-600 hover:to-indigo-700 text-white font-medium text-xs shadow-md shadow-indigo-500/20 active:scale-95 transition-all">
+                            <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                    d="M12 4v16m8-8H4" />
+                            </svg>
+                            <span>Створити рахунок</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Стрічка повідомлень діалогу -->
+                <div class="flex-1 overflow-y-auto p-4 space-y-3.5" id="messagesFeed">
+                    <!-- Повідомлення рендеряться динамічно -->
+                </div>
+
+                <!-- ШВИДКА ПАНЕЛЬ СТВОРЕННЯ РАХУНКУ В ЧАТІ (Вбудований Drawer / Bar) -->
+                <div id="inlineInvoiceBar"
+                    class="p-3.5 bg-gradient-to-r from-slate-900 via-indigo-950/40 to-slate-900 border-t border-indigo-500/30 flex-shrink-0 transition-all">
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="text-xs font-semibold text-indigo-300 flex items-center gap-1.5">
+                            <span class="w-2 h-2 rounded-full bg-indigo-400 animate-ping"></span>
+                            Швидкий рахунок для цього клієнта
+                        </span>
+                        <button type="button" onclick="toggleInvoiceDrawer(false)"
+                            class="text-slate-400 hover:text-white text-xs">Приховати</button>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-12 gap-2">
+                        <div class="sm:col-span-3 relative">
+                            <input type="number" id="quickAmount" placeholder="Сума (грн)"
+                                class="w-full bg-slate-800/80 border border-slate-700 rounded-xl px-3 py-2 text-xs font-display font-bold text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                        </div>
+                        <div class="sm:col-span-6 relative">
+                            <input type="text" id="quickDesc" placeholder="Назва речі (напр. Лляна сорочка M)"
+                                class="w-full bg-slate-800/80 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                        </div>
+                        <div class="sm:col-span-3">
+                            <button type="button" onclick="sendInvoiceDirectly()"
+                                class="w-full h-full bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-xs py-2 px-3 rounded-xl flex items-center justify-center gap-1.5 shadow-sm active:scale-95 transition-all">
+                                <span>Надіслати лінк</span>
+                                <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                        d="M14 5l7 7m0 0l-7 7m7-7H3" />
+                                </svg>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Поле звичайного введення тексту в чат -->
+                <div class="p-3 border-t border-slate-800 bg-slate-900/90 flex items-center gap-2 flex-shrink-0">
+                    <input type="text" id="chatTextInput" onkeydown="if(event.key === 'Enter') sendTextMessage()"
+                        placeholder="Напишіть повідомлення в Instagram Direct..."
+                        class="flex-1 bg-slate-800/60 border border-slate-700/80 rounded-xl px-4 py-2.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+
+                    <button type="button" onclick="sendTextMessage()"
+                        class="p-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white transition-all active:scale-95">
+                        <svg class="w-4 h-4 rotate-90" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" />
+                        </svg>
+                    </button>
+                </div>
+
+            </div>
+
+            <!-- Порожній стан, якщо не обрано жодного чату (для великих екранів) -->
+            <div id="noChatSelected"
+                class="hidden flex-1 flex flex-col items-center justify-center p-6 text-center text-slate-500 space-y-3">
+                <div
+                    class="w-16 h-16 rounded-2xl bg-slate-900 border border-slate-800 flex items-center justify-center text-slate-600">
+                    <svg class="w-8 h-8" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
+                    </svg>
+                </div>
+                <div>
+                    <h3 class="font-bold text-sm text-slate-300">Оберіть діалог зі списку</h3>
+                    <p class="text-xs text-slate-500">Щоб переглянути повідомлення або виставити рахунок</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- 2. РОЗДІЛ: СПИСОК ЗАМОВЛЕНЬ (Orders Registry) -->
+        <section id="viewOrders"
+            class="hidden flex-1 flex-col h-full bg-slate-950 p-4 md:p-6 overflow-y-auto space-y-5">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                    <h1 class="font-bold text-lg text-white">Журнал замовлень</h1>
+                    <p class="text-xs text-slate-400">Всі рахунки, оплати та згенеровані ТТН Нової Пошти</p>
+                </div>
+                <div class="flex items-center gap-2">
+                    <span class="text-xs text-slate-400">Всього: <strong class="text-white" id="ordersTotalSum">6 800
+                            грн</strong></span>
+                </div>
+            </div>
+
+            <!-- Фільтри замовлень -->
+            <div class="flex items-center gap-2 overflow-x-auto pb-1 text-xs">
+                <button type="button" onclick="filterOrdersByStatus('ALL')" id="filterBtnALL"
+                    class="px-3 py-1.5 rounded-xl font-medium bg-indigo-600 text-white">Всі (5)</button>
+                <button type="button" onclick="filterOrdersByStatus('PAID')" id="filterBtnPAID"
+                    class="px-3 py-1.5 rounded-xl font-medium bg-slate-900 border border-slate-800 text-slate-300 hover:bg-slate-800">Оплачено
+                    / ТТН (3)</button>
+                <button type="button" onclick="filterOrdersByStatus('DRAFT')" id="filterBtnDRAFT"
+                    class="px-3 py-1.5 rounded-xl font-medium bg-slate-900 border border-slate-800 text-slate-300 hover:bg-slate-800">Очікує
+                    оплати (2)</button>
+            </div>
+
+            <!-- Список карток замовлень -->
+            <div class="space-y-3" id="ordersCardsContainer">
+                <!-- Картки генеруються динамічно JS -->
+            </div>
+        </section>
+
+        <!-- 3. РОЗДІЛ: НАЛАШТУВАННЯ ІНТЕГРАЦІЙ -->
+        <section id="viewSettings"
+            class="hidden flex-1 flex-col h-full bg-slate-950 p-4 md:p-6 overflow-y-auto space-y-6 max-w-3xl">
+            <div>
+                <h1 class="font-bold text-lg text-white">Налаштування системи</h1>
+                <p class="text-xs text-slate-400">Ключі доступу до сервісів Нової Пошти, Monobank та Instagram</p>
+            </div>
+
+            <!-- 1. Інтеграція Instagram -->
+            <div class="bg-slate-900/60 border border-slate-800 rounded-2xl p-4 md:p-5 space-y-3">
+                <div class="flex items-center justify-between">
+                    <div class="flex items-center gap-3">
+                        <div
+                            class="w-10 h-10 rounded-xl bg-gradient-to-tr from-amber-500 via-rose-500 to-purple-600 flex items-center justify-center text-white">
+                            <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
+                                <path
+                                    d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zm0-2.163c-3.259 0-3.667.014-4.947.072-4.358.2-6.78 2.618-6.98 6.98-.059 1.281-.073 1.689-.073 4.948 0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98 1.281.058 1.689.072 4.948.072 3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98-1.281-.059-1.69-.073-4.949-.073zm0 5.838c-3.403 0-6.162 2.759-6.162 6.162s2.759 6.163 6.162 6.163 6.162-2.759 6.162-6.163c0-3.403-2.759-6.162-6.162-6.162zm0 10.162c-2.209 0-4-1.79-4-4 0-2.209 1.791-4 4-4s4 1.791 4 4c0 2.21-1.791 4-4 4zm6.406-11.845c-.796 0-1.441.645-1.441 1.44s.645 1.44 1.441 1.44c.795 0 1.439-.645 1.439-1.44s-.644-1.44-1.439-1.44z" />
+                            </svg>
+                        </div>
+                        <div>
+                            <h3 class="font-bold text-xs text-white">Instagram Direct API</h3>
+                            <p class="text-[11px] text-slate-400">Підключено: @linen_mood.ua</p>
+                        </div>
+                    </div>
+                    <span
+                        class="text-[10px] font-medium text-emerald-400 bg-emerald-500/10 px-2.5 py-1 rounded-full border border-emerald-500/20">
+                        З'єднано
+                    </span>
+                </div>
+                <p class="text-xs text-slate-400">
+                    Вебхук активний. Вхідні повідомлення клієнтів автоматично надходять у вкладку «Чати».
+                </p>
+            </div>
+
+            <!-- 2. Еквайринг Monobank -->
+            <div class="bg-slate-900/60 border border-slate-800 rounded-2xl p-4 md:p-5 space-y-4">
+                <div class="flex items-center justify-between">
+                    <div class="flex items-center gap-3">
+                        <div
+                            class="w-10 h-10 rounded-xl bg-black border border-slate-700 flex items-center justify-center font-bold text-xs text-white">
+                            mono
+                        </div>
+                        <div>
+                            <h3 class="font-bold text-xs text-white">Еквайринг Monobank</h3>
+                            <p class="text-[11px] text-slate-400">Для прийому оплат за рахунками</p>
+                        </div>
+                    </div>
+                    <span
+                        class="text-[10px] font-medium text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-full border border-emerald-500/20">Токен
+                        валідний</span>
+                </div>
+
+                <div class="space-y-1.5">
+                    <label class="block text-xs font-semibold text-slate-300">X-Token інтернет-еквайрингу</label>
+                    <input type="password" value="u_mono_sec_948124912958129581928"
+                        class="w-full bg-slate-800/80 border border-slate-700 rounded-xl px-3.5 py-2.5 text-xs text-white font-mono focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                    <p class="text-[11px] text-slate-500">Отримується в особистому кабінеті ФОП у веб-версії Monobank.
+                    </p>
+                </div>
+            </div>
+
+            <!-- 3. Нова Пошта -->
+            <div class="bg-slate-900/60 border border-slate-800 rounded-2xl p-4 md:p-5 space-y-4">
+                <div class="flex items-center justify-between">
+                    <div class="flex items-center gap-3">
+                        <div
+                            class="w-10 h-10 rounded-xl bg-np/10 border border-np/20 flex items-center justify-center text-np font-bold text-xs">
+                            НП
+                        </div>
+                        <div>
+                            <h3 class="font-bold text-xs text-white">Нова Пошта (Автогенерація ТТН)</h3>
+                            <p class="text-[11px] text-slate-400">Створення накладних без вашої участі</p>
+                        </div>
+                    </div>
+                    <span
+                        class="text-[10px] font-medium text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-full border border-emerald-500/20">Підключено</span>
+                </div>
+
+                <div class="space-y-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-300 mb-1">API Key Нової Пошти</label>
+                        <input type="password" value="np_key_8492049182948192849182"
+                            class="w-full bg-slate-800/80 border border-slate-700 rounded-xl px-3.5 py-2.5 text-xs text-white font-mono focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-[11px] text-slate-400 mb-1">Місто відправника</label>
+                            <input type="text" value="Київ"
+                                class="w-full bg-slate-800/80 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] text-slate-400 mb-1">Відділення відправки</label>
+                            <input type="text" value="Відділення №42 (вул. Саксаганського, 119)"
+                                class="w-full bg-slate-800/80 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <button type="button" onclick="showQuickToast('Налаштування успішно збережено!')"
+                class="w-full sm:w-auto px-6 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-xs transition-all shadow-md active:scale-95">
+                Зберегти зміни
+            </button>
+        </section>
+
+    </main>
+
+    <!-- МОБІЛЬНА НАВІГАЦІЯ (BOTTOM BAR) -->
+    <footer
+        class="md:hidden h-16 border-t border-slate-800 bg-slate-900/95 backdrop-blur-md grid grid-cols-3 z-30 flex-shrink-0">
+        <button type="button" onclick="switchTab('chats')" id="mobileBtnChats"
+            class="flex flex-col items-center justify-center gap-1 text-indigo-400">
+            <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                    d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
+            </svg>
+            <span class="text-[10px] font-semibold">Чати</span>
+        </button>
+
+        <button type="button" onclick="switchTab('orders')" id="mobileBtnOrders"
+            class="flex flex-col items-center justify-center gap-1 text-slate-400 hover:text-slate-200">
+            <div class="relative">
+                <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
+                </svg>
+                <span class="absolute -top-1 -right-1 w-2 h-2 rounded-full bg-emerald-500"></span>
+            </div>
+            <span class="text-[10px] font-semibold">Замовлення</span>
+        </button>
+
+        <button type="button" onclick="switchTab('settings')" id="mobileBtnSettings"
+            class="flex flex-col items-center justify-center gap-1 text-slate-400 hover:text-slate-200">
+            <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                    d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                    d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+            </svg>
+            <span class="text-[10px] font-semibold">Опції</span>
+        </button>
+    </footer>
+
+    <script>
+        // 1. Початкова база мок-даних для чатів та замовлень
+        const mockChats = [
+            {
+                id: 'chat_1',
+                username: 'olena_koval',
+                fullName: 'Олена Коваль',
+                avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100&h=100&fit=crop&crop=faces',
+                unread: 1,
+                lastTime: '14:24',
+                messages: [
+                    { sender: 'customer', text: 'Добрий день! Підкажіть, лляна сорочка в бежевому кольорі розміру L ще є в наявності?', time: '14:20' },
+                    { sender: 'seller', text: 'Вітаю! Так, якраз залишилася одна остання одиниця на складі.', time: '14:22' },
+                    { sender: 'customer', text: 'Чудово! Хочу оформити замовлення.', time: '14:24' }
+                ]
+            },
+            {
+                id: 'chat_2',
+                username: 'yaroslav_m',
+                fullName: 'Ярослав Мельник',
+                avatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=100&h=100&fit=crop&crop=faces',
+                unread: 0,
+                lastTime: '13:10',
+                messages: [
+                    { sender: 'customer', text: 'Дякую, щойно отримав повідомлення з ТТН!', time: '13:10' }
+                ]
+            },
+            {
+                id: 'chat_3',
+                username: 'marta_v',
+                fullName: 'Марта Василенко',
+                avatar: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=100&h=100&fit=crop&crop=faces',
+                unread: 0,
+                lastTime: 'Вчора',
+                messages: [
+                    { sender: 'customer', text: 'А чи буде поставка чорних штанів наступного тижня?', time: 'Вчора' }
+                ]
+            }
+        ];
+
+        let mockOrders = [
+            {
+                id: 'k9x2w1',
+                customerName: 'Олена Коваль',
+                customerPhone: '+380 97 123 45 67',
+                item: 'Лляна сорочка Oversize (Беж, L)',
+                amount: 1450,
+                status: 'PAID', // 'DRAFT' | 'PAID'
+                city: 'Київ',
+                warehouse: 'Відділення №42',
+                ttn: '2045 0912 3456 78',
+                date: 'Сьогодні, 14:26'
+            },
+            {
+                id: 'm8v3b2',
+                customerName: 'Ярослав Мельник',
+                customerPhone: '+380 50 882 11 02',
+                item: 'Штани льон Casual (Хакі, 32)',
+                amount: 1800,
+                status: 'PAID',
+                city: 'Львів',
+                warehouse: 'Відділення №8',
+                ttn: '2045 0819 9921 44',
+                date: 'Сьогодні, 13:08'
+            },
+            {
+                id: 'q1w2e3',
+                customerName: 'Ірина Данилко',
+                customerPhone: '+380 67 334 55 99',
+                item: 'Сукня міді льон (Молочна, S)',
+                amount: 2200,
+                status: 'PAID',
+                city: 'Дніпро',
+                warehouse: 'Поштомат №4401',
+                ttn: '2045 0711 2341 55',
+                date: 'Сьогодні, 11:45'
+            },
+            {
+                id: 'r4t5y6',
+                customerName: 'Марта Василенко',
+                customerPhone: '+380 93 451 90 22',
+                item: 'Лляний топ (Білий, M)',
+                amount: 750,
+                status: 'DRAFT',
+                city: 'Одеса',
+                warehouse: 'Відділення №15',
+                ttn: null,
+                date: 'Вчора, 18:20'
+            },
+            {
+                id: 'z9x8c7',
+                customerName: 'Сергій Воробей',
+                customerPhone: '+380 68 111 22 33',
+                item: 'Шорти літні (Пісочні, L)',
+                amount: 600,
+                status: 'DRAFT',
+                city: 'Харків',
+                warehouse: 'Поштомат №3105',
+                ttn: null,
+                date: 'Вчора, 16:10'
+            }
+        ];
+
+        let currentActiveChatId = 'chat_1';
+        let currentOrderStatusFilter = 'ALL';
+
+        // 2. Ініціалізація інтерфейсу
+        window.addEventListener('DOMContentLoaded', () => {
+            renderChatsList();
+            selectChat(currentActiveChatId);
+            renderOrders();
+        });
+
+        // Перемикання вкладок (Чати, Замовлення, Налаштування)
+        function switchTab(tabId) {
+            const views = ['viewChats', 'viewOrders', 'viewSettings'];
+            views.forEach(v => document.getElementById(v).classList.add('hidden'));
+
+            if (tabId === 'chats') {
+                document.getElementById('viewChats').classList.remove('hidden');
+                document.getElementById('viewChats').classList.add('flex');
+            } else if (tabId === 'orders') {
+                document.getElementById('viewOrders').classList.remove('hidden');
+                document.getElementById('viewOrders').classList.add('flex');
+                renderOrders();
+            } else if (tabId === 'settings') {
+                document.getElementById('viewSettings').classList.remove('hidden');
+                document.getElementById('viewSettings').classList.add('flex');
+            }
+
+            // Оновлення активних кнопок у сайдбарі
+            const sidebarBtns = ['Chats', 'Orders', 'Settings'];
+            sidebarBtns.forEach(btn => {
+                const el = document.getElementById(`sidebarBtn${btn}`);
+                const mobileEl = document.getElementById(`mobileBtn${btn}`);
+                if (btn.toLowerCase() === tabId) {
+                    el.className = "w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl font-medium text-xs transition-all bg-indigo-600/20 text-indigo-300 border border-indigo-500/30";
+                    mobileEl.className = "flex flex-col items-center justify-center gap-1 text-indigo-400";
+                } else {
+                    el.className = "w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl font-medium text-xs transition-all text-slate-400 hover:text-slate-200 hover:bg-slate-800/60 border border-transparent";
+                    mobileEl.className = "flex flex-col items-center justify-center gap-1 text-slate-400 hover:text-slate-200";
+                }
+            });
+        }
+
+        // Рендер списку діалогів
+        function renderChatsList() {
+            const container = document.getElementById('chatsListContainer');
+            container.innerHTML = '';
+
+            mockChats.forEach(chat => {
+                const lastMsg = chat.messages[chat.messages.length - 1];
+                const isActive = chat.id === currentActiveChatId;
+
+                const item = document.createElement('div');
+                item.className = `p-3.5 hover:bg-slate-800/50 cursor-pointer transition-colors flex items-center gap-3 ${isActive ? 'bg-slate-800/70 border-l-2 border-indigo-500' : ''}`;
+                item.onclick = () => selectChat(chat.id);
+
+                item.innerHTML = `
+          <div class="relative flex-shrink-0">
+            <img src="${chat.avatar}" alt="${chat.fullName}" class="w-11 h-11 rounded-full object-cover border border-slate-700">
+            ${chat.unread > 0 ? '<span class="absolute top-0 right-0 w-3 h-3 bg-indigo-500 rounded-full border-2 border-slate-900"></span>' : ''}
+          </div>
+          <div class="flex-1 min-w-0">
+            <div class="flex items-center justify-between mb-0.5">
+              <span class="font-bold text-xs text-white truncate">@${chat.username}</span>
+              <span class="text-[10px] text-slate-500 flex-shrink-0">${chat.lastTime}</span>
+            </div>
+            <p class="text-xs text-slate-400 truncate">${lastMsg ? (lastMsg.type === 'invoice' ? '💳 Рахунок на ' + lastMsg.amount + ' грн' : lastMsg.text) : ''}</p>
+          </div>
+        `;
+                container.appendChild(item);
+            });
+        }
+
+        // Вибір активного діалогу
+        function selectChat(chatId) {
+            currentActiveChatId = chatId;
+            const chat = mockChats.find(c => c.id === chatId);
+            if (!chat) return;
+
+            chat.unread = 0;
+            renderChatsList();
+
+            document.getElementById('chatUserAvatar').src = chat.avatar;
+            document.getElementById('chatUserName').textContent = `@${chat.username}`;
+            document.getElementById('chatUserSubtitle').textContent = `Instagram Direct • ${chat.fullName}`;
+
+            // Перемикання для мобільних
+            document.getElementById('conversationsPanel').classList.add('hidden', 'md:flex');
+            document.getElementById('activeChatArea').classList.remove('hidden');
+            document.getElementById('activeChatArea').classList.add('flex');
+
+            renderActiveMessages();
+        }
+
+        function backToChatList() {
+            document.getElementById('conversationsPanel').classList.remove('hidden');
+            document.getElementById('activeChatArea').classList.add('hidden');
+        }
+
+        // Рендер повідомлень у стрічці
+        function renderActiveMessages() {
+            const chat = mockChats.find(c => c.id === currentActiveChatId);
+            const feed = document.getElementById('messagesFeed');
+            feed.innerHTML = '';
+
+            if (!chat) return;
+
+            chat.messages.forEach(msg => {
+                const isMe = msg.sender === 'seller';
+                const msgDiv = document.createElement('div');
+                msgDiv.className = `flex ${isMe ? 'justify-end' : 'justify-start'} animate-in fade-in duration-200`;
+
+                if (msg.type === 'invoice') {
+                    // Картка згенерованого рахунку
+                    msgDiv.innerHTML = `
+            <div class="max-w-xs sm:max-w-sm rounded-2xl p-4 bg-gradient-to-br from-indigo-900/40 to-slate-900 border border-indigo-500/40 shadow-lg space-y-2.5">
+              <div class="flex items-center justify-between text-xs pb-1.5 border-b border-indigo-500/20">
+                <span class="font-bold text-indigo-300 flex items-center gap-1.5">
+                  <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"/>
+                  </svg>
+                  Рахунок на оплату
+                </span>
+                <span class="text-[10px] text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded-full border border-amber-500/20">Очікує оплати</span>
+              </div>
+              <div>
+                <h4 class="font-bold text-sm text-white">${msg.item}</h4>
+                <div class="text-lg font-display font-bold text-white mt-0.5">${msg.amount} <span class="text-xs font-sans text-slate-400">грн</span></div>
+              </div>
+              <div class="p-2 rounded-xl bg-slate-950/60 border border-slate-800 text-[11px] font-mono text-indigo-300 flex items-center justify-between">
+                <span class="truncate">pay.myservice.ua/${msg.orderId}</span>
+                <button type="button" onclick="copyLink('pay.myservice.ua/${msg.orderId}')" class="text-slate-400 hover:text-white ml-2">📋</button>
+              </div>
+              <div class="flex gap-2">
+                <button type="button" 
+                        onclick="simulateCustomerPaid('${msg.orderId}')" 
+                        class="w-full text-center py-1.5 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/30 text-[11px] font-medium transition-colors">
+                  ⚡ Симулювати успішну оплату
+                </button>
+              </div>
+            </div>
+          `;
+                } else {
+                    // Звичайне повідомлення
+                    msgDiv.innerHTML = `
+            <div class="max-w-[75%] rounded-2xl px-4 py-2.5 text-xs ${isMe ? 'bg-indigo-600 text-white rounded-br-none' : 'bg-slate-800 text-slate-200 rounded-bl-none'} shadow-sm">
+              <p class="leading-relaxed">${msg.text}</p>
+              <span class="block text-[9px] mt-1 text-right ${isMe ? 'text-indigo-200' : 'text-slate-500'}">${msg.time}</span>
+            </div>
+          `;
+                }
+
+                feed.appendChild(msgDiv);
+            });
+
+            feed.scrollTop = feed.scrollHeight;
+        }
+
+        // Відправка простого текстового повідомлення
+        function sendTextMessage() {
+            const input = document.getElementById('chatTextInput');
+            const text = input.value.trim();
+            if (!text) return;
+
+            const chat = mockChats.find(c => c.id === currentActiveChatId);
+            if (!chat) return;
+
+            const now = new Date();
+            const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+
+            chat.messages.push({
+                sender: 'seller',
+                text: text,
+                time: timeStr
+            });
+
+            input.value = '';
+            renderActiveMessages();
+            renderChatsList();
+        }
+
+        // Створення та відправка рахунку в чат
+        function sendInvoiceDirectly() {
+            const amount = document.getElementById('quickAmount').value;
+            const desc = document.getElementById('quickDesc').value.trim();
+
+            if (!amount || amount <= 0) {
+                showQuickToast('Вкажіть коректну суму рахунку');
+                return;
+            }
+            if (!desc) {
+                showQuickToast('Вкажіть назву товару');
+                return;
+            }
+
+            const chat = mockChats.find(c => c.id === currentActiveChatId);
+            if (!chat) return;
+
+            const orderSlug = 'k9' + Math.random().toString(36).substring(2, 6);
+            const now = new Date();
+            const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+
+            // Додаємо в чат спеціальне повідомлення-рахунок
+            chat.messages.push({
+                sender: 'seller',
+                type: 'invoice',
+                amount: Number(amount),
+                item: desc,
+                orderId: orderSlug,
+                time: timeStr
+            });
+
+            // Додаємо в загальний список замовлень як DRAFT
+            mockOrders.unshift({
+                id: orderSlug,
+                customerName: chat.fullName,
+                customerPhone: '+380 97 123 45 67',
+                item: desc,
+                amount: Number(amount),
+                status: 'DRAFT',
+                city: 'Київ',
+                warehouse: 'Відділення №42',
+                ttn: null,
+                date: 'Щойно'
+            });
+
+            // Очищення інпутів
+            document.getElementById('quickAmount').value = '';
+            document.getElementById('quickDesc').value = '';
+
+            renderActiveMessages();
+            renderChatsList();
+            updateOrderCountBadge();
+            showQuickToast('Рахунок створено та надіслано в Direct!');
+        }
+
+        // Симуляція події, коли клієнт оплатив через Monobank
+        function simulateCustomerPaid(orderId) {
+            const order = mockOrders.find(o => o.id === orderId);
+            if (!order) return;
+
+            order.status = 'PAID';
+            order.ttn = `2045 ${Math.floor(1000 + Math.random() * 9000)} ${Math.floor(1000 + Math.random() * 9000)} ${Math.floor(10 + Math.random() * 90)}`;
+
+            const chat = mockChats.find(c => c.id === currentActiveChatId);
+            if (chat) {
+                const now = new Date();
+                const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+
+                chat.messages.push({
+                    sender: 'customer',
+                    text: 'Оплату успішно здійснено через Apple Pay! Дякую.',
+                    time: timeStr
+                });
+
+                chat.messages.push({
+                    sender: 'seller',
+                    text: `🎉 Оплату ${order.amount} грн отримано! Ми створили для вас ТТН Нової Пошти: ${order.ttn}. Відправка сьогодні.`,
+                    time: timeStr
+                });
+            }
+
+            renderActiveMessages();
+            renderChatsList();
+            updateOrderCountBadge();
+            showQuickToast(`Замовлення #${orderId} оплачено! ТТН створено.`);
+        }
+
+        function toggleInvoiceDrawer(force) {
+            const bar = document.getElementById('inlineInvoiceBar');
+            if (force !== undefined) {
+                bar.classList.toggle('hidden', !force);
+            } else {
+                bar.classList.toggle('hidden');
+            }
+        }
+
+        // Рендер списку замовлень
+        function renderOrders() {
+            const container = document.getElementById('ordersCardsContainer');
+            container.innerHTML = '';
+
+            const filtered = currentOrderStatusFilter === 'ALL'
+                ? mockOrders
+                : mockOrders.filter(o => o.status === currentOrderStatusFilter);
+
+            let total = 0;
+            mockOrders.forEach(o => { if (o.status === 'PAID') total += o.amount; });
+            document.getElementById('ordersTotalSum').textContent = `${total.toLocaleString()} грн`;
+
+            filtered.forEach(order => {
+                const isPaid = order.status === 'PAID';
+                const card = document.createElement('div');
+                card.className = "p-4 rounded-2xl bg-slate-900/70 border border-slate-800 hover:border-slate-700/80 transition-all space-y-3";
+
+                card.innerHTML = `
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2.5 border-b border-slate-800/80">
+            <div class="flex items-center gap-2">
+              <span class="font-mono text-xs font-bold text-white bg-slate-800 px-2 py-0.5 rounded-lg border border-slate-700">#${order.id}</span>
+              <span class="text-xs text-slate-400">• ${order.date}</span>
+            </div>
+            <div>
+              ${isPaid
+                        ? '<span class="inline-flex items-center gap-1.5 text-[11px] font-semibold text-emerald-400 bg-emerald-500/10 px-2.5 py-0.5 rounded-full border border-emerald-500/20"><span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> Оплачено • ТТН готова</span>'
+                        : '<span class="inline-flex items-center gap-1.5 text-[11px] font-semibold text-amber-400 bg-amber-500/10 px-2.5 py-0.5 rounded-full border border-amber-500/20"><span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span> Очікує оплати</span>'}
+            </div>
+          </div>
+
+          <div class="flex flex-col sm:flex-row justify-between sm:items-center gap-3">
+            <div>
+              <h3 class="font-bold text-sm text-white">${order.item}</h3>
+              <p class="text-xs text-slate-400 mt-0.5">Отримувач: <strong class="text-slate-200">${order.customerName}</strong> (${order.customerPhone})</p>
+              <p class="text-xs text-slate-400">Куди: ${order.city}, ${order.warehouse}</p>
+            </div>
+            <div class="text-right flex-shrink-0">
+              <div class="text-lg font-display font-bold text-white">${order.amount} <span class="text-xs font-sans text-slate-400">грн</span></div>
+            </div>
+          </div>
+
+          ${isPaid ? `
+            <div class="pt-2 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 bg-slate-950/60 p-2.5 rounded-xl border border-slate-800/80 text-xs">
+              <div class="flex items-center gap-2">
+                <span class="w-2 h-2 rounded-full bg-np"></span>
+                <span class="text-slate-400">ТТН Нової Пошти:</span>
+                <span class="font-mono font-bold text-white">${order.ttn}</span>
+              </div>
+              <div class="flex items-center gap-2">
+                <button type="button" onclick="copyLink('${order.ttn}')" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-[11px]">Копіювати</button>
+                <button type="button" onclick="showQuickToast('Завантаження PDF-стікера для термопринтера...')" class="px-2 py-1 rounded-lg bg-indigo-600/30 hover:bg-indigo-600/50 text-indigo-300 text-[11px] font-medium border border-indigo-500/30">Друк маркування</button>
+              </div>
+            </div>
+          ` : `
+            <div class="pt-1 flex items-center justify-between text-xs text-slate-500">
+              <span>Посилання для клієнта: pay.myservice.ua/${order.id}</span>
+              <button type="button" onclick="copyLink('pay.myservice.ua/${order.id}')" class="text-indigo-400 hover:underline">Скопіювати лінк</button>
+            </div>
+          `}
+        `;
+
+                container.appendChild(card);
+            });
+        }
+
+        function filterOrdersByStatus(status) {
+            currentOrderStatusFilter = status;
+            ['ALL', 'PAID', 'DRAFT'].forEach(s => {
+                const btn = document.getElementById(`filterBtn${s}`);
+                if (s === status) {
+                    btn.className = "px-3 py-1.5 rounded-xl font-medium bg-indigo-600 text-white";
+                } else {
+                    btn.className = "px-3 py-1.5 rounded-xl font-medium bg-slate-900 border border-slate-800 text-slate-300 hover:bg-slate-800";
+                }
+            });
+            renderOrders();
+        }
+
+        function updateOrderCountBadge() {
+            document.getElementById('sidebarOrderCount').textContent = mockOrders.length;
+        }
+
+        // Утиліти копіювання та повідомлень
+        function copyLink(text) {
+            const temp = document.createElement("input");
+            temp.value = text;
+            document.body.appendChild(temp);
+            temp.select();
+            document.execCommand("copy");
+            document.body.removeChild(temp);
+            showQuickToast('Скопійовано в буфер обміну!');
+        }
+
+        function showQuickToast(msg) {
+            const toast = document.createElement('div');
+            toast.className = "fixed bottom-20 md:bottom-6 right-6 z-50 bg-indigo-600 text-white px-4 py-2.5 rounded-xl shadow-2xl text-xs font-medium border border-indigo-400/40 animate-in fade-in slide-in-from-bottom duration-200";
+            toast.textContent = msg;
+            document.body.appendChild(toast);
+            setTimeout(() => toast.remove(), 2600);
+        }
+    </script>
+</body>
+
+</html>

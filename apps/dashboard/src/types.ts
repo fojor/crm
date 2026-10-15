@@ -1,0 +1,53 @@
+export type TabId = 'chats' | 'orders' | 'settings';
+
+export type OrderStatusFilter = 'ALL' | 'PAID' | 'DRAFT';
+
+export interface Message {
+  id: string;
+  sender: 'seller' | 'customer';
+  text: string;
+  time: string;
+  type: 'text' | 'invoice';
+  orderId?: string;
+  amount?: number;
+  item?: string;
+  orderStatus?: 'DRAFT' | 'PAID' | 'PROCESSING' | 'FAILED';
+}
+
+export interface Conversation {
+  id: string;
+  username: string;
+  fullName: string;
+  avatar: string;
+  unread: number;
+  lastTime: string;
+  lastMessageText: string;
+  isWithin24hWindow: boolean;
+  isAutopilotEnabled: boolean;
+}
+
+export interface Order {
+  id: string;
+  customerName: string;
+  customerPhone: string;
+  item: string;
+  amount: number;
+  status: 'PAID' | 'DRAFT' | 'PROCESSING' | 'FAILED';
+  city: string;
+  warehouse: string;
+  ttn: string | null;
+  date: string;
+}
+
+export interface SellerSettings {
+  igUsername: string;
+  igConnected: boolean;
+  monoConnected: boolean;
+  monoTokenMasked: string;
+  monoToken?: string;
+  npConnected: boolean;
+  npApiKeyMasked: string;
+  npApiKey?: string;
+  senderCity: string;
+  senderWarehouse: string;
+}

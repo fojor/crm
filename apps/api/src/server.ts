@@ -10,6 +10,9 @@ import { healthRoutes } from './routes/health';
 import { deliveryRoutes } from './routes/delivery';
 import { webhookRoutes } from './routes/webhooks';
 import { checkoutRoutes } from './routes/checkout';
+import { conversationRoutes } from './routes/conversations';
+import { orderRoutes } from './routes/orders';
+import { sellerRoutes } from './routes/seller';
 import { env } from './config/env';
 
 export async function buildServer() {
@@ -69,6 +72,9 @@ export async function buildServer() {
   await server.register(deliveryRoutes, { prefix: '/api/delivery' });
   await server.register(webhookRoutes, { prefix: '/api/webhooks' });
   await server.register(checkoutRoutes, { prefix: '/api/checkout' });
+  await server.register(conversationRoutes, { prefix: '/api/conversations' });
+  await server.register(orderRoutes, { prefix: '/api/orders' });
+  await server.register(sellerRoutes, { prefix: '/api/seller' });
 
   return server;
 }
