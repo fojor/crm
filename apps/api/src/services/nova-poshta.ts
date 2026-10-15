@@ -139,7 +139,7 @@ export class NovaPoshtaService {
    */
   async getWarehouses(
     cityRef: string,
-    filterType?: 'branch' | 'postomat',
+    filterType?: 'branch' | 'postomat' | 'all',
     customApiKey?: string
   ): Promise<WarehouseOption[]> {
     if (!cityRef) {
@@ -169,7 +169,7 @@ export class NovaPoshtaService {
         { ref: `pm-1-${cityRef}`, name: 'Поштомат №501: вул. Шевченка, 10', number: '501', type: 'postomat' },
       ];
 
-      const results = filterType ? warehouses.filter((w) => w.type === filterType) : warehouses;
+      const results = filterType && filterType !== 'all' ? warehouses.filter((w) => w.type === filterType) : warehouses;
       if (this.redis && results.length > 0) {
         await this.redis.set(cacheKey, JSON.stringify(results), 'EX', 60 * 60 * 6);
       }
@@ -186,15 +186,38 @@ export class NovaPoshtaService {
           calledMethod: 'getWarehouses',
           methodProperties: {
             CityRef: cityRef,
-            Limit: '500',
+            Limit: '250',
             Page: '1',
           },
         }),
       });
 
-      const json = await response.json() as any;
+      let json = (await response.json()) as any;
+
+      // Якщо Nova Poshta повертає "To many requests", робимо паузу 600мс і одну повторну спробу
+      if (!json.success && json.errors?.some((e: string) => e.toLowerCase().includes('many requests'))) {
+        await new Promise((resolve) => setTimeout(resolve, 600));
+        const retryRes = await fetch(NP_API_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            apiKey,
+            modelName: 'Address',
+            calledMethod: 'getWarehouses',
+            methodProperties: {
+              CityRef: cityRef,
+              Limit: '250',
+              Page: '1',
+            },
+          }),
+        });
+        json = (await retryRes.json()) as any;
+      }
 
       if (!json.success || !json.data) {
+        if (json.errors?.length) {
+          console.warn('[NovaPoshta] getWarehouses API errors:', json.errors);
+        }
         return [];
       }
 
@@ -212,7 +235,7 @@ export class NovaPoshtaService {
         };
       });
 
-      if (filterType) {
+      if (filterType && filterType !== 'all') {
         results = results.filter((w) => w.type === filterType);
       }
 
