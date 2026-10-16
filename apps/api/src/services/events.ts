@@ -8,7 +8,7 @@ export interface ClientSocket {
 }
 
 export interface SellerEvent {
-  type: 'NEW_MESSAGE' | 'CONVERSATION_UPDATED' | 'ORDER_UPDATED';
+  type: 'NEW_MESSAGE' | 'CONVERSATION_UPDATED' | 'ORDER_UPDATED' | 'MESSAGE_REACTION_UPDATED';
   sellerId: string;
   data: any;
 }

@@ -19,6 +19,12 @@ export interface MetaWebhookEntryMessagingItem {
       payload: { url?: string };
     }>;
   };
+  reaction?: {
+    reaction?: string;
+    emoji?: string;
+    action?: 'react' | 'unreact';
+    mid?: string;
+  };
   delivery?: unknown;
   read?: unknown;
 }
@@ -133,4 +139,60 @@ export class MetaService {
       messageId: data.message_id,
     };
   }
+
+  /**
+   * Надсилання або скасування реакції на повідомлення в Instagram Direct
+   */
+  async sendReaction(
+    pageAccessToken: string,
+    recipientId: string,
+    messageId: string,
+    reaction?: string
+  ): Promise<boolean> {
+    if (!pageAccessToken || pageAccessToken.startsWith('mock-')) {
+      console.log(`[MetaService (Mock)] ${reaction ? `Reacted "${reaction}"` : 'Unreacted'} to message ${messageId} for ${recipientId}`);
+      return true;
+    }
+
+    const baseHost = pageAccessToken.startsWith('IG')
+      ? 'https://graph.instagram.com'
+      : 'https://graph.facebook.com';
+    const url = `${baseHost}/${this.apiVersion}/me/messages`;
+
+    const body: Record<string, unknown> = {
+      recipient: { id: recipientId },
+      sender_action: reaction ? 'react' : 'unreact',
+      payload: {
+        message_id: messageId,
+        ...(reaction ? { reaction } : {}),
+      },
+    };
+
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${pageAccessToken}`,
+      },
+      body: JSON.stringify(body),
+    });
+
+    if (!response.ok) {
+      const errorBody = await response.text();
+      let errorMessage = `Meta Reaction API error (${response.status}): ${errorBody}`;
+      try {
+        const errorJson = JSON.parse(errorBody);
+        if (errorJson.error?.message) {
+          errorMessage = `Meta Reaction API error: ${errorJson.error.message} (code: ${errorJson.error.code})`;
+        }
+      } catch {
+        // ignore
+      }
+      console.warn(`[MetaService] sendReaction warning: ${errorMessage}`);
+      return false;
+    }
+
+    return true;
+  }
 }
+

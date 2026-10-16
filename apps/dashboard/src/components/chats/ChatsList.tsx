@@ -96,15 +96,30 @@ export const ChatsList: React.FC<ChatsListProps> = ({
                     className="w-11 h-11 rounded-full object-cover border border-slate-700"
                   />
                   {chat.unread > 0 && (
-                    <span className="absolute top-0 right-0 w-3 h-3 bg-indigo-500 rounded-full border-2 border-slate-900"></span>
+                    <span className="absolute -top-1 -right-1 flex h-4 min-w-[16px] px-1 items-center justify-center rounded-full bg-indigo-500 text-[9px] font-bold text-white ring-2 ring-slate-900 shadow-sm">
+                      {chat.unread > 99 ? '99+' : chat.unread}
+                    </span>
                   )}
                 </div>
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center justify-between mb-0.5">
-                    <span className="font-bold text-xs text-white truncate">@{chat.username}</span>
-                    <span className="text-[10px] text-slate-500 flex-shrink-0">{chat.lastTime}</span>
+                    <span className={`font-bold text-xs truncate ${chat.unread > 0 ? 'text-white' : 'text-slate-200'}`}>
+                      @{chat.username}
+                    </span>
+                    <span className={`text-[10px] flex-shrink-0 ${chat.unread > 0 ? 'text-indigo-400 font-medium' : 'text-slate-500'}`}>
+                      {chat.lastTime}
+                    </span>
                   </div>
-                  <p className="text-xs text-slate-400 truncate">{chat.lastMessageText}</p>
+                  <div className="flex items-center justify-between gap-1.5">
+                    <p className={`text-xs truncate ${chat.unread > 0 ? 'text-white font-medium' : 'text-slate-400'}`}>
+                      {chat.lastMessageText || 'Немає повідомлень'}
+                    </p>
+                    {chat.unread > 0 && (
+                      <span className="flex-shrink-0 px-1.5 py-0.2 rounded-full bg-indigo-500/20 border border-indigo-500/40 text-[10px] font-bold text-indigo-300">
+                        {chat.unread}
+                      </span>
+                    )}
+                  </div>
                 </div>
               </div>
             );

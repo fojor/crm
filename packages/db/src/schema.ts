@@ -46,7 +46,8 @@ export const conversations = pgTable('conversations', {
   lastMessageText: text('last_message_text'),
   lastMessageAt: timestamp('last_message_at').defaultNow().notNull(),
   isWithin24hWindow: boolean('is_within_24h_window').default(true).notNull(),
-  isAutopilotEnabled: boolean('is_autopilot_enabled').default(false).notNull() // Перемикач режиму ШІ-автопілоту для діалогу
+  isAutopilotEnabled: boolean('is_autopilot_enabled').default(false).notNull(), // Перемикач режиму ШІ-автопілоту для діалогу
+  unreadCount: integer('unread_count').default(0).notNull()
 });
 
 // 5. Повідомлення чату (Messages)
@@ -55,6 +56,7 @@ export const messages = pgTable('messages', {
   conversationId: text('conversation_id').notNull().references(() => conversations.id, { onDelete: 'cascade' }),
   senderType: messageSenderEnum('sender_type').notNull(),
   text: text('text'),
+  reaction: text('reaction'), // Emoji реакція (❤️, 👍, 😂, 🔥, 🙏 тощо)
   orderId: text('order_id'), // Посилання на order, якщо це картка рахунку
   createdAt: timestamp('created_at').defaultNow().notNull()
 });

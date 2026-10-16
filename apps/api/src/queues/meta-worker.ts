@@ -1,5 +1,5 @@
 import { Worker, Job } from 'bullmq';
-import { eq, DbClient, sellers, conversations, messages } from '@crm/db';
+import { eq, and, desc, DbClient, sellers, conversations, messages } from '@crm/db';
 import { MetaWebhookPayload } from '../services/meta';
 import { broadcastSellerEvent } from '../services/events';
 import { env } from '../config/env';
@@ -29,6 +29,54 @@ export function createMetaWorker(db: DbClient): Worker<MetaWebhookPayload> {
         }
 
         for (const item of messagingList) {
+          // Обробка реакцій на повідомлення
+          if (item.reaction) {
+            const reactionMid = item.reaction.mid;
+            const action = item.reaction.action;
+            const emoji = action === 'unreact' ? null : (item.reaction.emoji || item.reaction.reaction || '❤️');
+            const senderId = item.sender?.id;
+            const recipientId = item.recipient?.id || entry.id;
+
+            let [seller] = await db
+              .select()
+              .from(sellers)
+              .where(eq(sellers.igUserId, recipientId))
+              .limit(1);
+
+            if (!seller && senderId) {
+              const [sellerBySender] = await db
+                .select()
+                .from(sellers)
+                .where(eq(sellers.igUserId, senderId))
+                .limit(1);
+              seller = sellerBySender;
+            }
+
+            if (!seller) {
+              const fallback = await db.select().from(sellers).limit(1);
+              seller = fallback[0];
+            }
+
+            if (seller && reactionMid) {
+              await db
+                .update(messages)
+                .set({ reaction: emoji })
+                .where(eq(messages.id, reactionMid));
+
+              await broadcastSellerEvent({
+                type: 'MESSAGE_REACTION_UPDATED',
+                sellerId: seller.id,
+                data: {
+                  messageId: reactionMid,
+                  reaction: emoji,
+                },
+              });
+              console.log(`[BullMQ:meta-worker] Updated reaction for message ${reactionMid}: ${emoji}`);
+              processedCount++;
+            }
+            continue;
+          }
+
           if (!item.message) {
             // Пропускаємо звіти про доставку або прочитання
             continue;
@@ -121,6 +169,10 @@ export function createMetaWorker(db: DbClient): Worker<MetaWebhookPayload> {
             .where(eq(conversations.id, conversationId))
             .limit(1);
 
+          const newUnreadCount = isEcho
+            ? (existingConv?.unreadCount || 0)
+            : ((existingConv?.unreadCount || 0) + 1);
+
           if (!existingConv) {
             await db.insert(conversations).values({
               id: conversationId,
@@ -132,6 +184,7 @@ export function createMetaWorker(db: DbClient): Worker<MetaWebhookPayload> {
               lastMessageAt: messageTime,
               isWithin24hWindow: true,
               isAutopilotEnabled: false,
+              unreadCount: newUnreadCount,
             });
             console.log(`[BullMQ:meta-worker] Created new conversation ${conversationId}`);
           } else {
@@ -143,6 +196,7 @@ export function createMetaWorker(db: DbClient): Worker<MetaWebhookPayload> {
                 lastMessageText: text,
                 lastMessageAt: messageTime,
                 isWithin24hWindow: true,
+                unreadCount: newUnreadCount,
               })
               .where(eq(conversations.id, conversationId));
           }
@@ -154,52 +208,89 @@ export function createMetaWorker(db: DbClient): Worker<MetaWebhookPayload> {
             .where(eq(messages.id, mid))
             .limit(1);
 
+          if (existingMsg) {
+            console.log(`[BullMQ:meta-worker] Message ${mid} already exists, skipping duplicate`);
+            continue;
+          }
+
+          // Якщо це echo повідомлення (відправлене від імені продавця/сторінки),
+          // перевіряємо, чи ми вже зберегли його з кабінету за останні 60 секунд
+          if (isEcho) {
+            const [recentSellerMsg] = await db
+              .select()
+              .from(messages)
+              .where(
+                and(
+                  eq(messages.conversationId, conversationId),
+                  eq(messages.senderType, 'SELLER'),
+                  eq(messages.text, text)
+                )
+              )
+              .orderBy(desc(messages.createdAt))
+              .limit(1);
+
+            const isRecentMatch =
+              recentSellerMsg &&
+              Date.now() - new Date(recentSellerMsg.createdAt).getTime() < 60_000;
+
+            if (isRecentMatch) {
+              console.log(
+                `[BullMQ:meta-worker] Echo matched recent CRM seller message ${recentSellerMsg.id}, syncing to MID ${mid}`
+              );
+              if (recentSellerMsg.id !== mid) {
+                await db
+                  .update(messages)
+                  .set({ id: mid })
+                  .where(eq(messages.id, recentSellerMsg.id));
+              }
+              // Повідомлення вже є в чаті продавця, не створюємо дубль і не бродкастимо повторно
+              continue;
+            }
+          }
+
           const timeStr = messageTime.toLocaleTimeString('uk-UA', {
             hour: '2-digit',
             minute: '2-digit',
           });
 
-          if (!existingMsg) {
-            await db.insert(messages).values({
-              id: mid,
+          await db.insert(messages).values({
+            id: mid,
+            conversationId,
+            senderType: isEcho ? 'SELLER' : 'CUSTOMER',
+            text,
+            createdAt: messageTime,
+          });
+          console.log(`[BullMQ:meta-worker] Saved message ${mid} in conversation ${conversationId}`);
+          processedCount++;
+
+          // Надсилаємо оновлення через WebSocket у дашборд продавця
+          await broadcastSellerEvent({
+            type: 'NEW_MESSAGE',
+            sellerId: seller.id,
+            data: {
               conversationId,
-              senderType: isEcho ? 'SELLER' : 'CUSTOMER',
-              text,
-              createdAt: messageTime,
-            });
-            console.log(`[BullMQ:meta-worker] Saved message ${mid} in conversation ${conversationId}`);
-            processedCount++;
-
-            // Надсилаємо оновлення через WebSocket у дашборд продавця
-            await broadcastSellerEvent({
-              type: 'NEW_MESSAGE',
-              sellerId: seller.id,
-              data: {
-                conversationId,
-                message: {
-                  id: mid,
-                  sender: isEcho ? 'seller' : 'customer',
-                  text,
-                  time: timeStr,
-                  type: 'text',
-                },
+              message: {
+                id: mid,
+                sender: isEcho ? 'seller' : 'customer',
+                text,
+                time: timeStr,
+                type: 'text',
               },
-            });
+            },
+          });
 
-            await broadcastSellerEvent({
-              type: 'CONVERSATION_UPDATED',
-              sellerId: seller.id,
-              data: {
-                conversationId,
-                lastMessageText: text,
-                lastTime: timeStr,
-                username: resolvedUsername || existingConv?.customerUsername,
-                avatar: resolvedAvatar || existingConv?.customerAvatar,
-              },
-            });
-          } else {
-            console.log(`[BullMQ:meta-worker] Message ${mid} already exists, skipping duplicate`);
-          }
+          await broadcastSellerEvent({
+            type: 'CONVERSATION_UPDATED',
+            sellerId: seller.id,
+            data: {
+              conversationId,
+              lastMessageText: text,
+              lastTime: timeStr,
+              unread: newUnreadCount,
+              username: resolvedUsername || existingConv?.customerUsername,
+              avatar: resolvedAvatar || existingConv?.customerAvatar,
+            },
+          });
         }
       }
 

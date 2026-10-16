@@ -76,7 +76,7 @@ export const conversationRoutes: FastifyPluginAsync = async (fastify) => {
           username: c.customerUsername || 'buyer',
           fullName: c.customerUsername || 'Покупець Instagram',
           avatar: avatar || fallback,
-          unread: 0,
+          unread: c.unreadCount || 0,
           lastTime: new Date(c.lastMessageAt).toLocaleTimeString('uk-UA', {
             hour: '2-digit',
             minute: '2-digit',
@@ -116,6 +116,14 @@ export const conversationRoutes: FastifyPluginAsync = async (fastify) => {
       return reply.notFound('Діалог не знайдено');
     }
 
+    // Скидаємо лічильник непрочитаних для відкритого діалогу
+    if (conv.unreadCount > 0) {
+      await fastify.db
+        .update(conversations)
+        .set({ unreadCount: 0 })
+        .where(eq(conversations.id, id));
+    }
+
     const dbMessages = await fastify.db
       .select()
       .from(messages)
@@ -145,6 +153,7 @@ export const conversationRoutes: FastifyPluginAsync = async (fastify) => {
           id: m.id,
           sender: m.senderType === 'SELLER' ? 'seller' : 'customer',
           text: m.text,
+          reaction: m.reaction || undefined,
           time: new Date(m.createdAt).toLocaleTimeString('uk-UA', {
             hour: '2-digit',
             minute: '2-digit',
@@ -180,7 +189,6 @@ export const conversationRoutes: FastifyPluginAsync = async (fastify) => {
 
     const { text } = parseResult.data;
     const now = new Date();
-    const messageId = `msg_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
 
     const [conv] = await fastify.db
       .select()
@@ -198,7 +206,20 @@ export const conversationRoutes: FastifyPluginAsync = async (fastify) => {
       .where(eq(sellers.id, authSeller.sellerId))
       .limit(1);
 
-    // Зберігаємо повідомлення в БД
+    // Спершу відправляємо в Instagram Direct для отримання офіційного MID від Meta
+    const token = seller?.igAccessToken || 'mock-token';
+    let messageId = `msg_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+
+    try {
+      const metaRes = await metaService.sendDirectMessage(token, conv.customerIgId, text);
+      if (metaRes?.messageId) {
+        messageId = metaRes.messageId;
+      }
+    } catch (err: any) {
+      fastify.log.warn({ err: err.message }, 'Failed to send Meta Direct message');
+    }
+
+    // Зберігаємо повідомлення в БД з офіційним MID (або надійним fallback ID)
     await fastify.db.insert(messages).values({
       id: messageId,
       conversationId: conv.id,
@@ -214,12 +235,6 @@ export const conversationRoutes: FastifyPluginAsync = async (fastify) => {
         lastMessageAt: now,
       })
       .where(eq(conversations.id, conv.id));
-
-    // Відправка через Meta Graph API
-    const token = seller?.igAccessToken || 'mock-token';
-    await metaService.sendDirectMessage(token, conv.customerIgId, text).catch((err) => {
-      fastify.log.warn({ err: err.message }, 'Failed to send Meta Direct message');
-    });
 
     const timeStr = now.toLocaleTimeString('uk-UA', { hour: '2-digit', minute: '2-digit' });
 
@@ -256,6 +271,72 @@ export const conversationRoutes: FastifyPluginAsync = async (fastify) => {
       time: timeStr,
       type: 'text',
     };
+  });
+
+  /**
+   * POST /api/conversations/:id/messages/:messageId/reaction
+   * Встановлення або скасування emoji-реакції на повідомлення
+   */
+  fastify.post('/:id/messages/:messageId/reaction', async (request, reply) => {
+    const authSeller = extractSellerFromRequest(request);
+    if (!authSeller) {
+      return reply.unauthorized('Необхідна авторизація через Instagram');
+    }
+
+    const { id, messageId } = request.params as { id: string; messageId: string };
+    const { reaction } = (request.body as { reaction?: string }) || {};
+
+    const [conv] = await fastify.db
+      .select()
+      .from(conversations)
+      .where(and(eq(conversations.id, id), eq(conversations.sellerId, authSeller.sellerId)))
+      .limit(1);
+
+    if (!conv) {
+      return reply.notFound('Діалог не знайдено');
+    }
+
+    const [msg] = await fastify.db
+      .select()
+      .from(messages)
+      .where(and(eq(messages.id, messageId), eq(messages.conversationId, id)))
+      .limit(1);
+
+    if (!msg) {
+      return reply.notFound('Повідомлення не знайдено');
+    }
+
+    const [seller] = await fastify.db
+      .select()
+      .from(sellers)
+      .where(eq(sellers.id, authSeller.sellerId))
+      .limit(1);
+
+    const emojiReaction = reaction && reaction.trim().length > 0 ? reaction.trim() : null;
+
+    await fastify.db
+      .update(messages)
+      .set({ reaction: emojiReaction })
+      .where(eq(messages.id, messageId));
+
+    const token = seller?.igAccessToken || 'mock-token';
+    await metaService
+      .sendReaction(token, conv.customerIgId, messageId, emojiReaction || undefined)
+      .catch((err) => {
+        fastify.log.warn({ err: err.message }, 'Failed to send Meta reaction');
+      });
+
+    await broadcastSellerEvent({
+      type: 'MESSAGE_REACTION_UPDATED',
+      sellerId: authSeller.sellerId,
+      data: {
+        conversationId: id,
+        messageId,
+        reaction: emojiReaction,
+      },
+    });
+
+    return { success: true, messageId, reaction: emojiReaction };
   });
 
   /**

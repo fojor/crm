@@ -6,6 +6,7 @@ export interface Message {
   id: string;
   sender: 'seller' | 'customer';
   text: string;
+  reaction?: string;
   time: string;
   type: 'text' | 'invoice';
   orderId?: string;

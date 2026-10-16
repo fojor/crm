@@ -13,6 +13,7 @@ import {
   fetchMessages,
   sendMessage,
   createInvoice,
+  sendReaction,
   fetchOrders,
   simulateOrderPaid,
   fetchSettings,
@@ -166,14 +167,40 @@ export const App: React.FC = () => {
         const { conversationId, message } = event.data;
         setMessagesMap((prev) => {
           const current = prev[conversationId] || [];
-          if (current.some((m) => m.id === message.id)) return prev;
+          if (
+            current.some(
+              (m) =>
+                m.id === message.id ||
+                (m.sender === message.sender && m.text === message.text)
+            )
+          ) {
+            return {
+              ...prev,
+              [conversationId]: current.map((m) =>
+                m.sender === message.sender && m.text === message.text
+                  ? { ...m, id: message.id, time: message.time || m.time }
+                  : m
+              ),
+            };
+          }
           return {
             ...prev,
             [conversationId]: [...current, message],
           };
         });
+      } else if (event.type === 'MESSAGE_REACTION_UPDATED') {
+        const { conversationId, messageId, reaction } = event.data;
+        setMessagesMap((prev) => {
+          const current = prev[conversationId] || [];
+          return {
+            ...prev,
+            [conversationId]: current.map((m) =>
+              m.id === messageId ? { ...m, reaction } : m
+            ),
+          };
+        });
       } else if (event.type === 'CONVERSATION_UPDATED') {
-        const { conversationId, lastMessageText, lastTime, username, avatar } = event.data;
+        const { conversationId, lastMessageText, lastTime, username, avatar, unread } = event.data;
         setConversations((prev) =>
           prev.map((c) =>
             c.id === conversationId
@@ -181,6 +208,7 @@ export const App: React.FC = () => {
                   ...c,
                   lastMessageText: lastMessageText || c.lastMessageText,
                   lastTime: lastTime || c.lastTime,
+                  ...(typeof unread === 'number' ? { unread } : {}),
                   ...(username ? { username, fullName: username } : {}),
                   ...(avatar ? { avatar } : {}),
                 }
@@ -264,10 +292,22 @@ export const App: React.FC = () => {
 
     const newMsg = await sendMessage(activeChatId, text);
 
-    setMessagesMap((prev) => ({
-      ...prev,
-      [activeChatId]: [...(prev[activeChatId] || []), newMsg],
-    }));
+    setMessagesMap((prev) => {
+      const current = prev[activeChatId] || [];
+      if (
+        current.some(
+          (m) =>
+            m.id === newMsg.id ||
+            (m.sender === 'seller' && m.text === newMsg.text)
+        )
+      ) {
+        return prev;
+      }
+      return {
+        ...prev,
+        [activeChatId]: [...current, newMsg],
+      };
+    });
 
     setConversations((prev) =>
       prev.map((c) =>
@@ -280,6 +320,23 @@ export const App: React.FC = () => {
           : c
       )
     );
+  };
+
+  // Встановлення реакції на повідомлення
+  const handleReactMessage = async (messageId: string, reaction?: string) => {
+    if (!activeChatId) return;
+
+    setMessagesMap((prev) => {
+      const current = prev[activeChatId] || [];
+      return {
+        ...prev,
+        [activeChatId]: current.map((m) =>
+          m.id === messageId ? { ...m, reaction } : m
+        ),
+      };
+    });
+
+    await sendReaction(activeChatId, messageId, reaction);
   };
 
   // Створення та надсилання рахунку на оплату в чат
@@ -477,6 +534,7 @@ export const App: React.FC = () => {
                   onCreateInvoice={handleCreateInvoice}
                   onSimulatePaid={handleSimulatePaid}
                   onCopyLink={handleCopyText}
+                  onReactMessage={handleReactMessage}
                 />
               ) : (
                 <div className="flex-1 flex flex-col items-center justify-center p-6 text-center text-slate-500 space-y-3">

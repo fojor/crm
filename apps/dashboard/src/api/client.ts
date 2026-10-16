@@ -502,3 +502,24 @@ export function connectDashboardWebSocket(
     socket?.close();
   };
 }
+
+export async function sendReaction(
+  chatId: string,
+  messageId: string,
+  reaction?: string
+): Promise<boolean> {
+  if (!isDemoMode()) {
+    try {
+      const res = await fetch(`${API_BASE}/conversations/${chatId}/messages/${messageId}/reaction`, {
+        method: 'POST',
+        headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({ reaction }),
+      });
+      return res.ok;
+    } catch {
+      return false;
+    }
+  }
+  return true;
+}
+
