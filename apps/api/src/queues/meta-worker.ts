@@ -56,8 +56,8 @@ export function createMetaWorker(db: DbClient): Worker<MetaWebhookPayload> {
           if (!seller) {
             // Якщо продавець ще не прив'язав точний ID, використовуємо першого продавця як фолбек
             const fallbackSellers = await db.select().from(sellers).limit(1);
-            seller = fallbackSellers[0];
-            if (!seller) {
+            const candidate = fallbackSellers[0];
+            if (!candidate) {
               const [newSeller] = await db
                 .insert(sellers)
                 .values({
@@ -69,12 +69,41 @@ export function createMetaWorker(db: DbClient): Worker<MetaWebhookPayload> {
                 .returning();
               seller = newSeller;
               console.log(`[BullMQ:meta-worker] Auto-created default seller for IG ID ${sellerIgId}`);
-            } else if (!seller.igUserId) {
-              await db
-                .update(sellers)
-                .set({ igUserId: sellerIgId })
-                .where(eq(sellers.id, seller.id));
-              seller.igUserId = sellerIgId;
+            } else if (!candidate.igUserId || candidate.igUserId === sellerIgId) {
+              seller = candidate;
+              if (!seller.igUserId) {
+                await db
+                  .update(sellers)
+                  .set({ igUserId: sellerIgId })
+                  .where(eq(sellers.id, seller.id));
+                seller.igUserId = sellerIgId;
+              }
+            } else {
+              console.log(
+                `[BullMQ:meta-worker] Ignoring event for IG ID ${sellerIgId} (active store IG ID is ${candidate.igUserId})`
+              );
+              continue;
+            }
+          }
+
+          // Спроба отримати реальний нікнейм покупця через Graph API
+          let resolvedUsername: string | undefined;
+          if (seller.igAccessToken && !seller.igAccessToken.startsWith('mock-')) {
+            try {
+              const baseHost = seller.igAccessToken.startsWith('IG')
+                ? 'https://graph.instagram.com'
+                : 'https://graph.facebook.com';
+              const profileRes = await fetch(
+                `${baseHost}/v21.0/${customerIgId}?fields=username,name&access_token=${seller.igAccessToken}`
+              );
+              if (profileRes.ok) {
+                const profile = (await profileRes.json()) as { username?: string; name?: string };
+                if (profile.username) {
+                  resolvedUsername = profile.username;
+                }
+              }
+            } catch {
+              // ignore profile fetch errors
             }
           }
 
@@ -91,7 +120,7 @@ export function createMetaWorker(db: DbClient): Worker<MetaWebhookPayload> {
               id: conversationId,
               sellerId: seller.id,
               customerIgId,
-              customerUsername: `user_${customerIgId.slice(-4)}`,
+              customerUsername: resolvedUsername || `user_${customerIgId.slice(-4)}`,
               lastMessageText: text,
               lastMessageAt: messageTime,
               isWithin24hWindow: true,
@@ -102,6 +131,7 @@ export function createMetaWorker(db: DbClient): Worker<MetaWebhookPayload> {
             await db
               .update(conversations)
               .set({
+                ...(resolvedUsername ? { customerUsername: resolvedUsername } : {}),
                 lastMessageText: text,
                 lastMessageAt: messageTime,
                 isWithin24hWindow: true,

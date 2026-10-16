@@ -1,6 +1,12 @@
 import { Conversation, Message, Order, SellerSettings, OrderStatusFilter } from '../types';
 
-const RAW_API_URL = (import.meta as any).env?.VITE_API_URL || '';
+const DEFAULT_PROD_API =
+  typeof window !== 'undefined' &&
+  window.location.hostname !== 'localhost' &&
+  window.location.hostname !== '127.0.0.1'
+    ? 'https://api.indirect.biz'
+    : '';
+const RAW_API_URL = (import.meta as any).env?.VITE_API_URL || DEFAULT_PROD_API;
 const API_BASE = RAW_API_URL ? `${RAW_API_URL.replace(/\/$/, '')}/api` : '/api';
 
 export const INITIAL_MOCK_CHATS: Conversation[] = [
