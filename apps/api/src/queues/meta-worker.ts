@@ -47,10 +47,23 @@ export function createMetaWorker(db: DbClient): Worker<MetaWebhookPayload> {
             const fallbackSellers = await db.select().from(sellers).limit(1);
             seller = fallbackSellers[0];
             if (!seller) {
-              console.warn(
-                `[BullMQ:meta-worker] No seller found for IG ID ${sellerIgId} and no fallback seller available`
-              );
-              continue;
+              const [newSeller] = await db
+                .insert(sellers)
+                .values({
+                  id: 'seller_default_1',
+                  email: 'shop@indirect.biz',
+                  igUserId: sellerIgId,
+                  igUsername: 'indirect.demo.shop',
+                })
+                .returning();
+              seller = newSeller;
+              console.log(`[BullMQ:meta-worker] Auto-created default seller for IG ID ${sellerIgId}`);
+            } else if (!seller.igUserId) {
+              await db
+                .update(sellers)
+                .set({ igUserId: sellerIgId })
+                .where(eq(sellers.id, seller.id));
+              seller.igUserId = sellerIgId;
             }
           }
 
