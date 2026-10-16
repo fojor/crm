@@ -25,6 +25,8 @@ import {
   AuthSeller,
 } from './api/client';
 
+let processedOAuthCode: string | null = null;
+
 export const App: React.FC = () => {
   const [authSeller, setAuthSeller] = useState<AuthSeller | null>(() => getStoredSeller());
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(
@@ -99,7 +101,8 @@ export const App: React.FC = () => {
   // Обробка редіректу з Instagram OAuth (?code=...)
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    const params = new URLSearchParams(window.location.search);
+    const rawSearch = window.location.search;
+    const params = new URLSearchParams(rawSearch);
     const code = params.get('code');
     const oauthError = params.get('error_description') || params.get('error');
 
@@ -109,12 +112,13 @@ export const App: React.FC = () => {
       return;
     }
 
-    if (code) {
+    if (code && processedOAuthCode !== code) {
+      processedOAuthCode = code;
       setIsExchangingCode(true);
       setAuthError(null);
       window.history.replaceState({}, '', window.location.pathname);
 
-      exchangeInstagramCode(code)
+      exchangeInstagramCode(code, rawSearch)
         .then(({ seller }) => {
           setAuthSeller(seller);
           setIsAuthenticated(true);

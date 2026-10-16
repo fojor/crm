@@ -9,6 +9,7 @@ const DEFAULT_IG_APP_ID = '28993465816942067';
 const callbackSchema = z.object({
   code: z.string().trim().optional(),
   redirectUri: z.string().trim().optional(),
+  callbackSearch: z.string().trim().optional(),
   accessToken: z.string().trim().optional(),
 });
 
@@ -20,7 +21,7 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get('/instagram/url', async (request) => {
     const query = request.query as { redirectUri?: string };
     const clientId = env.META_APP_ID || DEFAULT_IG_APP_ID;
-    const redirectUri = query.redirectUri || 'https://app.indirect.biz';
+    const redirectUri = (query.redirectUri || 'https://app.indirect.biz').replace(/\/$/, '');
     const scopes = [
       'instagram_business_basic',
       'instagram_business_manage_messages',
@@ -29,12 +30,10 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
 
     const authUrl =
       `https://api.instagram.com/oauth/authorize` +
-      `?enable_fb_login=0` +
-      `&force_authentication=1` +
-      `&client_id=${encodeURIComponent(clientId)}` +
+      `?client_id=${encodeURIComponent(clientId)}` +
       `&redirect_uri=${encodeURIComponent(redirectUri)}` +
       `&response_type=code` +
-      `&scope=${encodeURIComponent(scopes)}#weblink`;
+      `&scope=${encodeURIComponent(scopes)}`;
 
     return { url: authUrl, clientId, redirectUri };
   });
@@ -49,7 +48,12 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
       return reply.badRequest('Некоректні параметри авторизації');
     }
 
-    const { code, redirectUri = 'https://app.indirect.biz', accessToken: directToken } = parsed.data;
+    const {
+      code,
+      redirectUri = 'https://app.indirect.biz',
+      callbackSearch = '',
+      accessToken: directToken,
+    } = parsed.data;
     const clientId = env.META_APP_ID || DEFAULT_IG_APP_ID;
     const clientSecret = env.META_APP_SECRET || '';
 
@@ -66,11 +70,60 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
         );
       }
 
+      // Відновлюємо точний redirect_uri, який Instagram зберіг під час діалогу авторизації
+      const baseRedirectUri = redirectUri.replace(/\/$/, '');
+      let extraQuery = '';
+      if (callbackSearch) {
+        const rawSearch = callbackSearch.replace(/^\?/, '');
+        const keptParts = rawSearch
+          .split('&')
+          .filter((part) => part && !part.startsWith('code='));
+        if (keptParts.length > 0) {
+          extraQuery = keptParts.join('&');
+        }
+      }
+
+      let finalRedirectUri = extraQuery ? `${baseRedirectUri}?${extraQuery}` : baseRedirectUri;
+
+      // Перевіряємо через 302-заголовок api.instagram.com, як саме він форматує redirect_uri
+      try {
+        const scopes = [
+          'instagram_business_basic',
+          'instagram_business_manage_messages',
+          'instagram_business_manage_comments',
+        ].join(',');
+        const probeUrl =
+          `https://api.instagram.com/oauth/authorize` +
+          (extraQuery ? `?${extraQuery}&` : '?') +
+          `client_id=${encodeURIComponent(clientId)}` +
+          `&redirect_uri=${encodeURIComponent(baseRedirectUri)}` +
+          `&response_type=code` +
+          `&scope=${encodeURIComponent(scopes)}`;
+
+        const probeRes = await fetch(probeUrl, { redirect: 'manual' });
+        const locationHeader = probeRes.headers.get('location');
+        if (locationHeader) {
+          const locUrl = new URL(locationHeader, 'https://api.instagram.com');
+          const rewritten = locUrl.searchParams.get('redirect_uri');
+          if (rewritten) {
+            // Якщо api.instagram.com додав чи не додав слеш перед query-параметрами, зберігаємо його точний формат
+            if (!extraQuery) {
+              finalRedirectUri = rewritten;
+            } else {
+              const rewrittenBase = rewritten.split('?')[0];
+              finalRedirectUri = `${rewrittenBase}?${extraQuery}`;
+            }
+          }
+        }
+      } catch (probeErr) {
+        fastify.log.warn({ probeErr }, 'Could not probe api.instagram.com redirect_uri format');
+      }
+
       const formData = new URLSearchParams();
       formData.append('client_id', clientId);
       formData.append('client_secret', clientSecret);
       formData.append('grant_type', 'authorization_code');
-      formData.append('redirect_uri', redirectUri);
+      formData.append('redirect_uri', finalRedirectUri);
       formData.append('code', cleanCode);
 
       const tokenRes = await fetch('https://api.instagram.com/oauth/access_token', {
@@ -81,7 +134,10 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
 
       const tokenText = await tokenRes.text();
       if (!tokenRes.ok) {
-        fastify.log.error({ status: tokenRes.status, body: tokenText }, 'Instagram OAuth token exchange failed');
+        fastify.log.error(
+          { status: tokenRes.status, body: tokenText, finalRedirectUri },
+          'Instagram OAuth token exchange failed'
+        );
         let errMsg = 'Не вдалося обміняти код авторизації Instagram';
         try {
           const errJson = JSON.parse(tokenText);
@@ -89,7 +145,7 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
         } catch {
           // ignore
         }
-        return reply.badRequest(errMsg);
+        return reply.badRequest(`${errMsg} [redirect_uri: ${finalRedirectUri}]`);
       }
 
       const tokenJson = JSON.parse(tokenText) as {
