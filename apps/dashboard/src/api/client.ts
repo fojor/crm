@@ -444,3 +444,61 @@ export async function updateSettings(
 
   return { success: true, message: 'Налаштування успішно збережено!' };
 }
+
+export function connectDashboardWebSocket(
+  onEvent: (event: any) => void
+): () => void {
+  const token = getAuthToken();
+  if (!token || typeof window === 'undefined') return () => {};
+
+  const wsProto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+  const host =
+    window.location.hostname !== 'localhost' && window.location.hostname !== '127.0.0.1'
+      ? 'api.indirect.biz'
+      : window.location.host;
+
+  const wsUrl = `${wsProto}//${host}/api/ws?token=${encodeURIComponent(token)}`;
+  let socket: WebSocket | null = null;
+  let isClosedExplicitly = false;
+  let reconnectTimer: any = null;
+
+  function connect() {
+    if (isClosedExplicitly) return;
+    try {
+      socket = new WebSocket(wsUrl);
+
+      socket.onopen = () => {
+        // Send heartbeat ping every 25s
+      };
+
+      socket.onmessage = (event) => {
+        try {
+          const parsed = JSON.parse(event.data);
+          onEvent(parsed);
+        } catch {
+          // ignore
+        }
+      };
+
+      socket.onclose = () => {
+        if (!isClosedExplicitly) {
+          reconnectTimer = setTimeout(connect, 3000);
+        }
+      };
+
+      socket.onerror = () => {
+        socket?.close();
+      };
+    } catch {
+      reconnectTimer = setTimeout(connect, 4000);
+    }
+  }
+
+  connect();
+
+  return () => {
+    isClosedExplicitly = true;
+    clearTimeout(reconnectTimer);
+    socket?.close();
+  };
+}

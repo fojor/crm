@@ -42,6 +42,7 @@ export const conversations = pgTable('conversations', {
   sellerId: text('seller_id').notNull().references(() => sellers.id, { onDelete: 'cascade' }),
   customerIgId: text('customer_ig_id').notNull(),
   customerUsername: text('customer_username'),
+  customerAvatar: text('customer_avatar'),
   lastMessageText: text('last_message_text'),
   lastMessageAt: timestamp('last_message_at').defaultNow().notNull(),
   isWithin24hWindow: boolean('is_within_24h_window').default(true).notNull(),

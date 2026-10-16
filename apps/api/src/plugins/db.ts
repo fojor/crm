@@ -1,6 +1,6 @@
 import { FastifyPluginAsync } from 'fastify';
 import fp from 'fastify-plugin';
-import { getDb, DbClient } from '@crm/db';
+import { getDb, DbClient, sql } from '@crm/db';
 import { env } from '../config/env';
 
 declare module 'fastify' {
@@ -11,6 +11,11 @@ declare module 'fastify' {
 
 const dbPlugin: FastifyPluginAsync = async (fastify) => {
   const db = getDb(env.DATABASE_URL);
+  try {
+    await db.execute(sql`ALTER TABLE conversations ADD COLUMN IF NOT EXISTS customer_avatar text;`);
+  } catch (err) {
+    fastify.log.warn(`Could not run schema auto-migration: ${(err as Error).message}`);
+  }
   fastify.decorate('db', db);
 };
 

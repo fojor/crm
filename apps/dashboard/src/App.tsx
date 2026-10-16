@@ -21,6 +21,7 @@ import {
   getStoredSeller,
   clearAuthSession,
   exchangeInstagramCode,
+  connectDashboardWebSocket,
   isDemoMode,
   AuthSeller,
 } from './api/client';
@@ -156,6 +157,76 @@ export const App: React.FC = () => {
     });
   }, [isAuthenticated, activeChatId]);
 
+  // WebSocket підключення для отримання подій у реальному часі
+  useEffect(() => {
+    if (!isAuthenticated || isDemoMode()) return;
+
+    const disconnect = connectDashboardWebSocket((event) => {
+      if (event.type === 'NEW_MESSAGE') {
+        const { conversationId, message } = event.data;
+        setMessagesMap((prev) => {
+          const current = prev[conversationId] || [];
+          if (current.some((m) => m.id === message.id)) return prev;
+          return {
+            ...prev,
+            [conversationId]: [...current, message],
+          };
+        });
+      } else if (event.type === 'CONVERSATION_UPDATED') {
+        const { conversationId, lastMessageText, lastTime, username, avatar } = event.data;
+        setConversations((prev) =>
+          prev.map((c) =>
+            c.id === conversationId
+              ? {
+                  ...c,
+                  lastMessageText: lastMessageText || c.lastMessageText,
+                  lastTime: lastTime || c.lastTime,
+                  ...(username ? { username, fullName: username } : {}),
+                  ...(avatar ? { avatar } : {}),
+                }
+              : c
+          )
+        );
+      } else if (event.type === 'ORDER_UPDATED') {
+        fetchOrders('ALL').then((res) => {
+          setOrders(res.data);
+          setOrderStats({
+            totalCount: res.totalCount,
+            paidCount: res.paidCount,
+            draftCount: res.draftCount,
+            totalPaidAmount: res.totalPaidAmount,
+          });
+        });
+      }
+    });
+
+    return () => {
+      disconnect();
+    };
+  }, [isAuthenticated]);
+
+  // Фоновий авто-полінг раз на 5 секунд як надійна страховка
+  useEffect(() => {
+    if (!isAuthenticated || isDemoMode()) return;
+
+    const interval = setInterval(() => {
+      fetchConversations().then((data) => {
+        if (data && data.length > 0) {
+          setConversations(data);
+        }
+      });
+      if (activeChatId) {
+        fetchMessages(activeChatId).then((msgs) => {
+          if (msgs && msgs.length > 0) {
+            setMessagesMap((prev) => ({ ...prev, [activeChatId]: msgs }));
+          }
+        });
+      }
+    }, 5000);
+
+    return () => clearInterval(interval);
+  }, [isAuthenticated, activeChatId]);
+
   const handleLoginSuccess = (seller: AuthSeller) => {
     setAuthSeller(seller);
     setIsAuthenticated(true);
@@ -173,10 +244,14 @@ export const App: React.FC = () => {
     setActiveChatId(null);
   };
 
-  // Вибір діалогу
+  // Вибір діалогу: негайно завантажуємо повну історію
   const handleSelectChat = (chatId: string) => {
     setActiveChatId(chatId);
     setIsMobileChatOpen(true);
+
+    fetchMessages(chatId).then((msgs) => {
+      setMessagesMap((prev) => ({ ...prev, [chatId]: msgs }));
+    });
 
     setConversations((prev) =>
       prev.map((c) => (c.id === chatId ? { ...c, unread: 0 } : c))
@@ -381,6 +456,11 @@ export const App: React.FC = () => {
                       setActiveChatId(data[0].id);
                     }
                   });
+                  if (activeChatId) {
+                    fetchMessages(activeChatId).then((msgs) => {
+                      setMessagesMap((prev) => ({ ...prev, [activeChatId]: msgs }));
+                    });
+                  }
                   showToast('Оновлюємо чати...');
                 }}
               />

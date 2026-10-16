@@ -14,6 +14,7 @@ import { conversationRoutes } from './routes/conversations';
 import { orderRoutes } from './routes/orders';
 import { sellerRoutes } from './routes/seller';
 import { authRoutes } from './routes/auth';
+import { wsRoutes } from './routes/ws';
 import { env } from './config/env';
 
 export async function buildServer() {
@@ -77,6 +78,7 @@ export async function buildServer() {
   await server.register(orderRoutes, { prefix: '/api/orders' });
   await server.register(sellerRoutes, { prefix: '/api/seller' });
   await server.register(authRoutes, { prefix: '/api/auth' });
+  await server.register(wsRoutes, { prefix: '/api' });
 
   return server;
 }

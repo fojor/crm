@@ -1,6 +1,7 @@
 import { Worker, Job } from 'bullmq';
 import { eq, DbClient, sellers, conversations, messages } from '@crm/db';
 import { MetaWebhookPayload } from '../services/meta';
+import { broadcastSellerEvent } from '../services/events';
 import { env } from '../config/env';
 
 export function createMetaWorker(db: DbClient): Worker<MetaWebhookPayload> {
@@ -86,21 +87,26 @@ export function createMetaWorker(db: DbClient): Worker<MetaWebhookPayload> {
             }
           }
 
-          // Спроба отримати реальний нікнейм покупця через Graph API
+          // Спроба отримати реальний нікнейм та аватарку покупця через Graph API
           let resolvedUsername: string | undefined;
+          let resolvedAvatar: string | undefined;
+
           if (seller.igAccessToken && !seller.igAccessToken.startsWith('mock-')) {
             try {
               const baseHost = seller.igAccessToken.startsWith('IG')
                 ? 'https://graph.instagram.com'
                 : 'https://graph.facebook.com';
               const profileRes = await fetch(
-                `${baseHost}/v21.0/${customerIgId}?fields=username,name&access_token=${seller.igAccessToken}`
+                `${baseHost}/v21.0/${customerIgId}?fields=username,name,profile_pic&access_token=${seller.igAccessToken}`
               );
               if (profileRes.ok) {
-                const profile = (await profileRes.json()) as { username?: string; name?: string };
-                if (profile.username) {
-                  resolvedUsername = profile.username;
-                }
+                const profile = (await profileRes.json()) as {
+                  username?: string;
+                  name?: string;
+                  profile_pic?: string;
+                };
+                if (profile.username) resolvedUsername = profile.username;
+                if (profile.profile_pic) resolvedAvatar = profile.profile_pic;
               }
             } catch {
               // ignore profile fetch errors
@@ -121,6 +127,7 @@ export function createMetaWorker(db: DbClient): Worker<MetaWebhookPayload> {
               sellerId: seller.id,
               customerIgId,
               customerUsername: resolvedUsername || `user_${customerIgId.slice(-4)}`,
+              customerAvatar: resolvedAvatar,
               lastMessageText: text,
               lastMessageAt: messageTime,
               isWithin24hWindow: true,
@@ -132,6 +139,7 @@ export function createMetaWorker(db: DbClient): Worker<MetaWebhookPayload> {
               .update(conversations)
               .set({
                 ...(resolvedUsername ? { customerUsername: resolvedUsername } : {}),
+                ...(resolvedAvatar ? { customerAvatar: resolvedAvatar } : {}),
                 lastMessageText: text,
                 lastMessageAt: messageTime,
                 isWithin24hWindow: true,
@@ -146,6 +154,11 @@ export function createMetaWorker(db: DbClient): Worker<MetaWebhookPayload> {
             .where(eq(messages.id, mid))
             .limit(1);
 
+          const timeStr = messageTime.toLocaleTimeString('uk-UA', {
+            hour: '2-digit',
+            minute: '2-digit',
+          });
+
           if (!existingMsg) {
             await db.insert(messages).values({
               id: mid,
@@ -156,6 +169,34 @@ export function createMetaWorker(db: DbClient): Worker<MetaWebhookPayload> {
             });
             console.log(`[BullMQ:meta-worker] Saved message ${mid} in conversation ${conversationId}`);
             processedCount++;
+
+            // Надсилаємо оновлення через WebSocket у дашборд продавця
+            await broadcastSellerEvent({
+              type: 'NEW_MESSAGE',
+              sellerId: seller.id,
+              data: {
+                conversationId,
+                message: {
+                  id: mid,
+                  sender: isEcho ? 'seller' : 'customer',
+                  text,
+                  time: timeStr,
+                  type: 'text',
+                },
+              },
+            });
+
+            await broadcastSellerEvent({
+              type: 'CONVERSATION_UPDATED',
+              sellerId: seller.id,
+              data: {
+                conversationId,
+                lastMessageText: text,
+                lastTime: timeStr,
+                username: resolvedUsername || existingConv?.customerUsername,
+                avatar: resolvedAvatar || existingConv?.customerAvatar,
+              },
+            });
           } else {
             console.log(`[BullMQ:meta-worker] Message ${mid} already exists, skipping duplicate`);
           }

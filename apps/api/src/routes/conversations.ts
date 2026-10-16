@@ -2,6 +2,7 @@ import { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 import { eq, and, desc, asc, conversations, messages, orders, sellers } from '@crm/db';
 import { MetaService } from '../services/meta';
+import { broadcastSellerEvent } from '../services/events';
 import { env } from '../config/env';
 import { extractSellerFromRequest } from '../utils/jwt';
 
@@ -27,27 +28,68 @@ export const conversationRoutes: FastifyPluginAsync = async (fastify) => {
       return reply.unauthorized('Необхідна авторизація через Instagram');
     }
 
+    const [seller] = await fastify.db
+      .select()
+      .from(sellers)
+      .where(eq(sellers.id, authSeller.sellerId))
+      .limit(1);
+
     const dbConversations = await fastify.db
       .select()
       .from(conversations)
       .where(eq(conversations.sellerId, authSeller.sellerId))
       .orderBy(desc(conversations.lastMessageAt));
 
+    const conversationsWithAvatars = await Promise.all(
+      dbConversations.map(async (c) => {
+        let avatar = c.customerAvatar;
+        if (!avatar && seller?.igAccessToken && !seller.igAccessToken.startsWith('mock-')) {
+          try {
+            const baseHost = seller.igAccessToken.startsWith('IG')
+              ? 'https://graph.instagram.com'
+              : 'https://graph.facebook.com';
+            const res = await fetch(
+              `${baseHost}/v21.0/${c.customerIgId}?fields=username,name,profile_pic&access_token=${seller.igAccessToken}`
+            );
+            if (res.ok) {
+              const data = (await res.json()) as { username?: string; profile_pic?: string };
+              if (data.profile_pic) {
+                avatar = data.profile_pic;
+                await fastify.db
+                  .update(conversations)
+                  .set({
+                    customerAvatar: avatar,
+                    ...(data.username ? { customerUsername: data.username } : {}),
+                  })
+                  .where(eq(conversations.id, c.id));
+              }
+            }
+          } catch {
+            // ignore
+          }
+        }
+
+        const fallback = `https://ui-avatars.com/api/?name=${encodeURIComponent(c.customerUsername || 'IG')}&background=312e81&color=fff&bold=true`;
+
+        return {
+          id: c.id,
+          username: c.customerUsername || 'buyer',
+          fullName: c.customerUsername || 'Покупець Instagram',
+          avatar: avatar || fallback,
+          unread: 0,
+          lastTime: new Date(c.lastMessageAt).toLocaleTimeString('uk-UA', {
+            hour: '2-digit',
+            minute: '2-digit',
+          }),
+          lastMessageText: c.lastMessageText || '',
+          isWithin24hWindow: c.isWithin24hWindow,
+          isAutopilotEnabled: c.isAutopilotEnabled,
+        };
+      })
+    );
+
     return {
-      data: dbConversations.map((c) => ({
-        id: c.id,
-        username: c.customerUsername || 'buyer',
-        fullName: c.customerUsername || 'Покупець Instagram',
-        avatar: `https://ui-avatars.com/api/?name=${encodeURIComponent(c.customerUsername || 'IG')}&background=312e81&color=fff&bold=true`,
-        unread: 0,
-        lastTime: new Date(c.lastMessageAt).toLocaleTimeString('uk-UA', {
-          hour: '2-digit',
-          minute: '2-digit',
-        }),
-        lastMessageText: c.lastMessageText || '',
-        isWithin24hWindow: c.isWithin24hWindow,
-        isAutopilotEnabled: c.isAutopilotEnabled,
-      })),
+      data: conversationsWithAvatars,
     };
   });
 
@@ -179,11 +221,39 @@ export const conversationRoutes: FastifyPluginAsync = async (fastify) => {
       fastify.log.warn({ err: err.message }, 'Failed to send Meta Direct message');
     });
 
+    const timeStr = now.toLocaleTimeString('uk-UA', { hour: '2-digit', minute: '2-digit' });
+
+    // Оповіщаємо всі підключені сесії продавця через WebSocket
+    await broadcastSellerEvent({
+      type: 'NEW_MESSAGE',
+      sellerId: authSeller.sellerId,
+      data: {
+        conversationId: conv.id,
+        message: {
+          id: messageId,
+          sender: 'seller',
+          text,
+          time: timeStr,
+          type: 'text',
+        },
+      },
+    });
+
+    await broadcastSellerEvent({
+      type: 'CONVERSATION_UPDATED',
+      sellerId: authSeller.sellerId,
+      data: {
+        conversationId: conv.id,
+        lastMessageText: text,
+        lastTime: timeStr,
+      },
+    });
+
     return {
       id: messageId,
       sender: 'seller',
       text,
-      time: now.toLocaleTimeString('uk-UA', { hour: '2-digit', minute: '2-digit' }),
+      time: timeStr,
       type: 'text',
     };
   });
@@ -266,6 +336,46 @@ export const conversationRoutes: FastifyPluginAsync = async (fastify) => {
       fastify.log.warn({ err: err.message }, 'Failed to send Meta Direct invoice message');
     });
 
+    const timeStr = now.toLocaleTimeString('uk-UA', { hour: '2-digit', minute: '2-digit' });
+
+    await broadcastSellerEvent({
+      type: 'NEW_MESSAGE',
+      sellerId: authSeller.sellerId,
+      data: {
+        conversationId: conv.id,
+        message: {
+          id: messageId,
+          sender: 'seller',
+          type: 'invoice',
+          orderId: orderSlug,
+          amount,
+          item: description,
+          orderStatus: 'DRAFT',
+          time: timeStr,
+          text: `Рахунок на оплату: ${description} (${amount} грн)`,
+        },
+      },
+    });
+
+    await broadcastSellerEvent({
+      type: 'CONVERSATION_UPDATED',
+      sellerId: authSeller.sellerId,
+      data: {
+        conversationId: conv.id,
+        lastMessageText: `💳 Рахунок на ${amount} грн`,
+        lastTime: timeStr,
+      },
+    });
+
+    await broadcastSellerEvent({
+      type: 'ORDER_UPDATED',
+      sellerId: authSeller.sellerId,
+      data: {
+        orderId: orderSlug,
+        status: 'DRAFT',
+      },
+    });
+
     return {
       id: messageId,
       sender: 'seller',
@@ -274,7 +384,7 @@ export const conversationRoutes: FastifyPluginAsync = async (fastify) => {
       amount,
       item: description,
       orderStatus: 'DRAFT',
-      time: now.toLocaleTimeString('uk-UA', { hour: '2-digit', minute: '2-digit' }),
+      time: timeStr,
     };
   });
 };
