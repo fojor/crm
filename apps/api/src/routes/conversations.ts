@@ -116,14 +116,6 @@ export const conversationRoutes: FastifyPluginAsync = async (fastify) => {
       return reply.notFound('Діалог не знайдено');
     }
 
-    // Скидаємо лічильник непрочитаних для відкритого діалогу
-    if (conv.unreadCount > 0) {
-      await fastify.db
-        .update(conversations)
-        .set({ unreadCount: 0 })
-        .where(eq(conversations.id, id));
-    }
-
     const dbMessages = await fastify.db
       .select()
       .from(messages)
@@ -274,8 +266,99 @@ export const conversationRoutes: FastifyPluginAsync = async (fastify) => {
   });
 
   /**
+   * POST /api/conversations/:id/read
+   * Позначення діалогу як прочитаного
+   */
+  fastify.post('/:id/read', async (request, reply) => {
+    const authSeller = extractSellerFromRequest(request);
+    if (!authSeller) {
+      return reply.unauthorized('Необхідна авторизація через Instagram');
+    }
+
+    const { id } = request.params as { id: string };
+
+    await fastify.db
+      .update(conversations)
+      .set({ unreadCount: 0 })
+      .where(and(eq(conversations.id, id), eq(conversations.sellerId, authSeller.sellerId)));
+
+    await broadcastSellerEvent({
+      type: 'CONVERSATION_UPDATED',
+      sellerId: authSeller.sellerId,
+      data: {
+        conversationId: id,
+        unread: 0,
+      },
+    });
+
+    return { success: true, conversationId: id, unread: 0 };
+  });
+
+  /**
+   * POST /api/conversations/:id/reactions
+   * Встановлення або скасування emoji-реакції на повідомлення через JSON body
+   */
+  fastify.post('/:id/reactions', async (request, reply) => {
+    const authSeller = extractSellerFromRequest(request);
+    if (!authSeller) {
+      return reply.unauthorized('Необхідна авторизація через Instagram');
+    }
+
+    const { id } = request.params as { id: string };
+    const { messageId, reaction } = (request.body as { messageId?: string; reaction?: string }) || {};
+
+    if (!messageId) {
+      return reply.badRequest('Поле messageId обов’язкове');
+    }
+
+    const [conv] = await fastify.db
+      .select()
+      .from(conversations)
+      .where(and(eq(conversations.id, id), eq(conversations.sellerId, authSeller.sellerId)))
+      .limit(1);
+
+    if (!conv) {
+      return reply.notFound('Діалог не знайдено');
+    }
+
+    const [seller] = await fastify.db
+      .select()
+      .from(sellers)
+      .where(eq(sellers.id, authSeller.sellerId))
+      .limit(1);
+
+    const emojiReaction = reaction && reaction.trim().length > 0 ? reaction.trim() : null;
+
+    // Оновлюємо в базі даних
+    await fastify.db
+      .update(messages)
+      .set({ reaction: emojiReaction })
+      .where(eq(messages.id, messageId));
+
+    // Відправляємо в Instagram Send API
+    const token = seller?.igAccessToken || 'mock-token';
+    await metaService
+      .sendReaction(token, conv.customerIgId, messageId, emojiReaction || undefined)
+      .catch((err) => {
+        fastify.log.warn({ err: err.message }, 'Failed to send Meta reaction');
+      });
+
+    await broadcastSellerEvent({
+      type: 'MESSAGE_REACTION_UPDATED',
+      sellerId: authSeller.sellerId,
+      data: {
+        conversationId: id,
+        messageId,
+        reaction: emojiReaction,
+      },
+    });
+
+    return { success: true, messageId, reaction: emojiReaction };
+  });
+
+  /**
    * POST /api/conversations/:id/messages/:messageId/reaction
-   * Встановлення або скасування emoji-реакції на повідомлення
+   * Встановлення або скасування emoji-реакції на повідомлення (застарілий шлях для сумісності)
    */
   fastify.post('/:id/messages/:messageId/reaction', async (request, reply) => {
     const authSeller = extractSellerFromRequest(request);
@@ -294,16 +377,6 @@ export const conversationRoutes: FastifyPluginAsync = async (fastify) => {
 
     if (!conv) {
       return reply.notFound('Діалог не знайдено');
-    }
-
-    const [msg] = await fastify.db
-      .select()
-      .from(messages)
-      .where(and(eq(messages.id, messageId), eq(messages.conversationId, id)))
-      .limit(1);
-
-    if (!msg) {
-      return reply.notFound('Повідомлення не знайдено');
     }
 
     const [seller] = await fastify.db

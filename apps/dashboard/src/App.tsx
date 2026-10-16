@@ -14,6 +14,7 @@ import {
   sendMessage,
   createInvoice,
   sendReaction,
+  markConversationAsRead,
   fetchOrders,
   simulateOrderPaid,
   fetchSettings,
@@ -188,6 +189,11 @@ export const App: React.FC = () => {
             [conversationId]: [...current, message],
           };
         });
+
+        // Якщо користувач прямо зараз дивиться цей чат, скидаємо unread на сервері
+        if (activeChatId === conversationId && isMobileChatOpen) {
+          markConversationAsRead(conversationId);
+        }
       } else if (event.type === 'MESSAGE_REACTION_UPDATED') {
         const { conversationId, messageId, reaction } = event.data;
         setMessagesMap((prev) => {
@@ -208,7 +214,9 @@ export const App: React.FC = () => {
                   ...c,
                   lastMessageText: lastMessageText || c.lastMessageText,
                   lastTime: lastTime || c.lastTime,
-                  ...(typeof unread === 'number' ? { unread } : {}),
+                  ...(typeof unread === 'number'
+                    ? { unread: (c.id === activeChatId && isMobileChatOpen) ? 0 : unread }
+                    : {}),
                   ...(username ? { username, fullName: username } : {}),
                   ...(avatar ? { avatar } : {}),
                 }
@@ -231,7 +239,7 @@ export const App: React.FC = () => {
     return () => {
       disconnect();
     };
-  }, [isAuthenticated]);
+  }, [isAuthenticated, activeChatId, isMobileChatOpen]);
 
   // Фоновий авто-полінг раз на 5 секунд як надійна страховка
   useEffect(() => {
@@ -240,10 +248,18 @@ export const App: React.FC = () => {
     const interval = setInterval(() => {
       fetchConversations().then((data) => {
         if (data && data.length > 0) {
-          setConversations(data);
+          setConversations((prev) =>
+            data.map((fresh) => {
+              // Якщо чат зараз відкрито перед очима продавця, тримаємо unread = 0
+              if (fresh.id === activeChatId && isMobileChatOpen) {
+                return { ...fresh, unread: 0 };
+              }
+              return fresh;
+            })
+          );
         }
       });
-      if (activeChatId) {
+      if (activeChatId && isMobileChatOpen) {
         fetchMessages(activeChatId).then((msgs) => {
           if (msgs && msgs.length > 0) {
             setMessagesMap((prev) => ({ ...prev, [activeChatId]: msgs }));
@@ -253,7 +269,7 @@ export const App: React.FC = () => {
     }, 5000);
 
     return () => clearInterval(interval);
-  }, [isAuthenticated, activeChatId]);
+  }, [isAuthenticated, activeChatId, isMobileChatOpen]);
 
   const handleLoginSuccess = (seller: AuthSeller) => {
     setAuthSeller(seller);
@@ -284,6 +300,8 @@ export const App: React.FC = () => {
     setConversations((prev) =>
       prev.map((c) => (c.id === chatId ? { ...c, unread: 0 } : c))
     );
+
+    markConversationAsRead(chatId);
   };
 
   // Відправка звичайного повідомлення

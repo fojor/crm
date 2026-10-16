@@ -510,10 +510,25 @@ export async function sendReaction(
 ): Promise<boolean> {
   if (!isDemoMode()) {
     try {
-      const res = await fetch(`${API_BASE}/conversations/${chatId}/messages/${messageId}/reaction`, {
+      const res = await fetch(`${API_BASE}/conversations/${chatId}/reactions`, {
         method: 'POST',
         headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
-        body: JSON.stringify({ reaction }),
+        body: JSON.stringify({ messageId, reaction }),
+      });
+      return res.ok;
+    } catch {
+      return false;
+    }
+  }
+  return true;
+}
+
+export async function markConversationAsRead(chatId: string): Promise<boolean> {
+  if (!isDemoMode()) {
+    try {
+      const res = await fetch(`${API_BASE}/conversations/${chatId}/read`, {
+        method: 'POST',
+        headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
       });
       return res.ok;
     } catch {

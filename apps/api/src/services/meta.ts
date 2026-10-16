@@ -154,10 +154,10 @@ export class MetaService {
       return true;
     }
 
-    const baseHost = pageAccessToken.startsWith('IG')
-      ? 'https://graph.instagram.com'
-      : 'https://graph.facebook.com';
-    const url = `${baseHost}/${this.apiVersion}/me/messages`;
+    if (messageId.startsWith('msg_')) {
+      console.log(`[MetaService] Skipping Meta API reaction for internal CRM message ID ${messageId}`);
+      return true;
+    }
 
     const body: Record<string, unknown> = {
       recipient: { id: recipientId },
@@ -168,31 +168,33 @@ export class MetaService {
       },
     };
 
-    const response = await fetch(url, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${pageAccessToken}`,
-      },
-      body: JSON.stringify(body),
-    });
-
-    if (!response.ok) {
-      const errorBody = await response.text();
-      let errorMessage = `Meta Reaction API error (${response.status}): ${errorBody}`;
+    // Спершу пробуємо graph.facebook.com (офіційний хост Messenger/IG Send API)
+    const hosts = ['https://graph.facebook.com', 'https://graph.instagram.com'];
+    for (const host of hosts) {
+      const url = `${host}/${this.apiVersion}/me/messages`;
       try {
-        const errorJson = JSON.parse(errorBody);
-        if (errorJson.error?.message) {
-          errorMessage = `Meta Reaction API error: ${errorJson.error.message} (code: ${errorJson.error.code})`;
+        const response = await fetch(url, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${pageAccessToken}`,
+          },
+          body: JSON.stringify(body),
+        });
+
+        if (response.ok) {
+          console.log(`[MetaService] Successfully sent reaction to ${host}: ${reaction || 'unreact'} for ${messageId}`);
+          return true;
         }
-      } catch {
-        // ignore
+
+        const errorBody = await response.text();
+        console.warn(`[MetaService] Reaction attempt on ${host} returned ${response.status}: ${errorBody}`);
+      } catch (err: any) {
+        console.warn(`[MetaService] Reaction fetch error on ${host}: ${err?.message}`);
       }
-      console.warn(`[MetaService] sendReaction warning: ${errorMessage}`);
-      return false;
     }
 
-    return true;
+    return false;
   }
 }
 
