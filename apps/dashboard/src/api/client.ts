@@ -59,10 +59,9 @@ function getAuthHeaders(extra: Record<string, string> = {}): Record<string, stri
   };
 }
 
+export const OAUTH_REDIRECT_URI = 'https://app.indirect.biz';
+
 export async function getInstagramOAuthUrl(): Promise<string> {
-  const redirectUri = (
-    typeof window !== 'undefined' ? window.location.origin : 'https://app.indirect.biz'
-  ).replace(/\/$/, '');
   const scopes = [
     'instagram_business_basic',
     'instagram_business_manage_messages',
@@ -71,24 +70,23 @@ export async function getInstagramOAuthUrl(): Promise<string> {
 
   return (
     `https://api.instagram.com/oauth/authorize` +
-    `?client_id=${DEFAULT_IG_APP_ID}` +
-    `&redirect_uri=${encodeURIComponent(redirectUri)}` +
+    `?enable_fb_login=0` +
+    `&force_authentication=1` +
+    `&client_id=${DEFAULT_IG_APP_ID}` +
+    `&redirect_uri=${encodeURIComponent(OAUTH_REDIRECT_URI)}` +
     `&response_type=code` +
-    `&scope=${encodeURIComponent(scopes)}`
+    `&scope=${encodeURIComponent(scopes)}#weblink`
   );
 }
 
 export async function exchangeInstagramCode(
-  code: string,
-  callbackSearch = ''
+  code: string
 ): Promise<{ token: string; seller: AuthSeller }> {
-  const redirectUri = (
-    typeof window !== 'undefined' ? window.location.origin : 'https://app.indirect.biz'
-  ).replace(/\/$/, '');
+  const cleanCode = code.split('#')[0].trim();
   const res = await fetch(`${API_BASE}/auth/instagram/callback`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ code, redirectUri, callbackSearch }),
+    body: JSON.stringify({ code: cleanCode, redirectUri: OAUTH_REDIRECT_URI }),
   });
 
   const data = await res.json().catch(() => ({}));

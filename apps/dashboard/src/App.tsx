@@ -112,13 +112,20 @@ export const App: React.FC = () => {
       return;
     }
 
-    if (code && processedOAuthCode !== code) {
-      processedOAuthCode = code;
+    if (code) {
+      const cleanCode = code.split('#')[0].trim();
+      const lastCode = sessionStorage.getItem('last_ig_oauth_code');
+      if (processedOAuthCode === cleanCode || lastCode === cleanCode) {
+        return;
+      }
+      processedOAuthCode = cleanCode;
+      sessionStorage.setItem('last_ig_oauth_code', cleanCode);
+
       setIsExchangingCode(true);
       setAuthError(null);
       window.history.replaceState({}, '', window.location.pathname);
 
-      exchangeInstagramCode(code, rawSearch)
+      exchangeInstagramCode(cleanCode)
         .then(({ seller }) => {
           setAuthSeller(seller);
           setIsAuthenticated(true);

@@ -30,10 +30,12 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
 
     const authUrl =
       `https://api.instagram.com/oauth/authorize` +
-      `?client_id=${encodeURIComponent(clientId)}` +
+      `?enable_fb_login=0` +
+      `&force_authentication=1` +
+      `&client_id=${encodeURIComponent(clientId)}` +
       `&redirect_uri=${encodeURIComponent(redirectUri)}` +
       `&response_type=code` +
-      `&scope=${encodeURIComponent(scopes)}`;
+      `&scope=${encodeURIComponent(scopes)}#weblink`;
 
     return { url: authUrl, clientId, redirectUri };
   });
@@ -51,7 +53,6 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
     const {
       code,
       redirectUri = 'https://app.indirect.biz',
-      callbackSearch = '',
       accessToken: directToken,
     } = parsed.data;
     const clientId = env.META_APP_ID || DEFAULT_IG_APP_ID;
@@ -61,8 +62,8 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
     let oauthUserId = '';
 
     if (code && !finalAccessToken) {
-      // Instagram іноді додає #_ в кінець authorization code
-      const cleanCode = code.replace(/#_$/, '').trim();
+      // Instagram додає #_ або #weblink в кінець authorization code
+      const cleanCode = code.split('#')[0].trim();
 
       if (!clientSecret) {
         return reply.badRequest(
@@ -70,54 +71,7 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
         );
       }
 
-      // Відновлюємо точний redirect_uri, який Instagram зберіг під час діалогу авторизації
-      const baseRedirectUri = redirectUri.replace(/\/$/, '');
-      let extraQuery = '';
-      if (callbackSearch) {
-        const rawSearch = callbackSearch.replace(/^\?/, '');
-        const keptParts = rawSearch
-          .split('&')
-          .filter((part) => part && !part.startsWith('code='));
-        if (keptParts.length > 0) {
-          extraQuery = keptParts.join('&');
-        }
-      }
-
-      let finalRedirectUri = extraQuery ? `${baseRedirectUri}?${extraQuery}` : baseRedirectUri;
-
-      // Перевіряємо через 302-заголовок api.instagram.com, як саме він форматує redirect_uri
-      try {
-        const scopes = [
-          'instagram_business_basic',
-          'instagram_business_manage_messages',
-          'instagram_business_manage_comments',
-        ].join(',');
-        const probeUrl =
-          `https://api.instagram.com/oauth/authorize` +
-          (extraQuery ? `?${extraQuery}&` : '?') +
-          `client_id=${encodeURIComponent(clientId)}` +
-          `&redirect_uri=${encodeURIComponent(baseRedirectUri)}` +
-          `&response_type=code` +
-          `&scope=${encodeURIComponent(scopes)}`;
-
-        const probeRes = await fetch(probeUrl, { redirect: 'manual' });
-        const locationHeader = probeRes.headers.get('location');
-        if (locationHeader) {
-          const locUrl = new URL(locationHeader, 'https://api.instagram.com');
-          const rewritten = locUrl.searchParams.get('redirect_uri');
-          if (rewritten) {
-            // Якщо api.instagram.com додав чи не додав слеш перед query-параметрами, зберігаємо його точний формат
-            if (!extraQuery) {
-              finalRedirectUri = rewritten;
-            } else {
-              const rewrittenBase = rewritten.split('?')[0];
-              finalRedirectUri = `${rewrittenBase}?${extraQuery}`;
-            }
-          }
-        }
-      } catch (probeErr) {
-        fastify.log.warn({ probeErr }, 'Could not probe api.instagram.com redirect_uri format');
-      }
+      const finalRedirectUri = (redirectUri || 'https://app.indirect.biz').replace(/\/$/, '');
 
       const formData = new URLSearchParams();
       formData.append('client_id', clientId);
