@@ -1,8 +1,9 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { TabId, OrderStatusFilter, Conversation, Message, Order, SellerSettings } from './types';
 import { Sidebar } from './components/Sidebar';
 import { BottomNav } from './components/BottomNav';
 import { Toast } from './components/Toast';
+import { LoginView } from './components/LoginView';
 import { ChatsList } from './components/chats/ChatsList';
 import { ActiveChat } from './components/chats/ActiveChat';
 import { OrdersView } from './components/orders/OrdersView';
@@ -16,12 +17,25 @@ import {
   simulateOrderPaid,
   fetchSettings,
   updateSettings,
+  getAuthToken,
+  getStoredSeller,
+  clearAuthSession,
+  exchangeInstagramCode,
+  isDemoMode,
+  AuthSeller,
 } from './api/client';
 
 export const App: React.FC = () => {
+  const [authSeller, setAuthSeller] = useState<AuthSeller | null>(() => getStoredSeller());
+  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(
+    () => Boolean(getAuthToken()) || isDemoMode()
+  );
+  const [isExchangingCode, setIsExchangingCode] = useState<boolean>(false);
+  const [authError, setAuthError] = useState<string | null>(null);
+
   const [currentTab, setCurrentTab] = useState<TabId>('chats');
   const [conversations, setConversations] = useState<Conversation[]>([]);
-  const [activeChatId, setActiveChatId] = useState<string | null>('chat_1');
+  const [activeChatId, setActiveChatId] = useState<string | null>(null);
   const [messagesMap, setMessagesMap] = useState<Record<string, Message[]>>({});
   const [isMobileChatOpen, setIsMobileChatOpen] = useState(false);
 
@@ -29,20 +43,20 @@ export const App: React.FC = () => {
   const [orders, setOrders] = useState<Order[]>([]);
   const [orderFilter, setOrderFilter] = useState<OrderStatusFilter>('ALL');
   const [orderStats, setOrderStats] = useState({
-    totalCount: 5,
-    paidCount: 3,
-    draftCount: 2,
-    totalPaidAmount: 5450,
+    totalCount: 0,
+    paidCount: 0,
+    draftCount: 0,
+    totalPaidAmount: 0,
   });
 
   // Стан налаштувань продавця
   const [settings, setSettings] = useState<SellerSettings>({
-    igUsername: 'linen_mood.ua',
+    igUsername: authSeller?.igUsername || 'indirect.demo.shop',
     igConnected: true,
-    monoConnected: true,
-    monoTokenMasked: 'uqcP••••••••••••••••',
-    npConnected: true,
-    npApiKeyMasked: '2d08••••••••••••••••',
+    monoConnected: false,
+    monoTokenMasked: '',
+    npConnected: false,
+    npApiKeyMasked: '',
     senderCity: 'Київ',
     senderWarehouse: 'Відділення №42 (вул. Саксаганського, 119)',
   });
@@ -57,12 +71,13 @@ export const App: React.FC = () => {
     }, 2800);
   };
 
-  // Початкове завантаження діалогів, замовлень та налаштувань
-  useEffect(() => {
+  const loadDashboardData = useCallback(() => {
     fetchConversations().then((data) => {
       setConversations(data);
-      if (data.length > 0 && !activeChatId) {
-        setActiveChatId(data[0].id);
+      if (data.length > 0) {
+        setActiveChatId((prev) => prev || data[0].id);
+      } else {
+        setActiveChatId(null);
       }
     });
 
@@ -81,23 +96,77 @@ export const App: React.FC = () => {
     });
   }, []);
 
+  // Обробка редіректу з Instagram OAuth (?code=...)
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    const code = params.get('code');
+    const oauthError = params.get('error_description') || params.get('error');
+
+    if (oauthError) {
+      setAuthError(`Авторизацію скасовано: ${oauthError}`);
+      window.history.replaceState({}, '', window.location.pathname);
+      return;
+    }
+
+    if (code) {
+      setIsExchangingCode(true);
+      setAuthError(null);
+      window.history.replaceState({}, '', window.location.pathname);
+
+      exchangeInstagramCode(code)
+        .then(({ seller }) => {
+          setAuthSeller(seller);
+          setIsAuthenticated(true);
+          setSettings((prev) => ({ ...prev, igUsername: seller.igUsername }));
+          showToast(`Вітаємо, @${seller.igUsername}!`);
+        })
+        .catch((err: any) => {
+          setAuthError(err?.message || 'Не вдалося завершити вхід через Instagram');
+        })
+        .finally(() => {
+          setIsExchangingCode(false);
+        });
+    }
+  }, []);
+
+  // Завантаження даних продавця після входу
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    loadDashboardData();
+  }, [isAuthenticated, loadDashboardData]);
+
   // Підвантаження повідомлень для активного діалогу
   useEffect(() => {
-    if (!activeChatId) return;
+    if (!isAuthenticated || !activeChatId) return;
 
-    if (!messagesMap[activeChatId]) {
-      fetchMessages(activeChatId).then((msgs) => {
-        setMessagesMap((prev) => ({ ...prev, [activeChatId]: msgs }));
-      });
-    }
-  }, [activeChatId]);
+    fetchMessages(activeChatId).then((msgs) => {
+      setMessagesMap((prev) => ({ ...prev, [activeChatId]: msgs }));
+    });
+  }, [isAuthenticated, activeChatId]);
+
+  const handleLoginSuccess = (seller: AuthSeller) => {
+    setAuthSeller(seller);
+    setIsAuthenticated(true);
+    setSettings((prev) => ({ ...prev, igUsername: seller.igUsername }));
+    showToast(`Успішний вхід: @${seller.igUsername}`);
+  };
+
+  const handleLogout = () => {
+    clearAuthSession();
+    setAuthSeller(null);
+    setIsAuthenticated(false);
+    setConversations([]);
+    setMessagesMap({});
+    setOrders([]);
+    setActiveChatId(null);
+  };
 
   // Вибір діалогу
   const handleSelectChat = (chatId: string) => {
     setActiveChatId(chatId);
     setIsMobileChatOpen(true);
 
-    // Скидаємо лічильник непрочитаних
     setConversations((prev) =>
       prev.map((c) => (c.id === chatId ? { ...c, unread: 0 } : c))
     );
@@ -150,7 +219,6 @@ export const App: React.FC = () => {
       )
     );
 
-    // Додаємо в реєстр замовлень
     setOrders((prev) => [order, ...prev]);
     setOrderStats((prev) => ({
       ...prev,
@@ -165,12 +233,10 @@ export const App: React.FC = () => {
   const handleSimulatePaid = async (orderId: string) => {
     const res = await simulateOrderPaid(orderId);
 
-    // Оновлюємо статус у списку замовлень
     setOrders((prev) =>
       prev.map((o) => (o.id === orderId ? { ...o, status: 'PAID', ttn: res.ttn } : o))
     );
 
-    // Оновлюємо статус картки рахунку в стрічці чату
     if (activeChatId) {
       setMessagesMap((prev) => {
         const chatMsgs = prev[activeChatId] || [];
@@ -181,7 +247,6 @@ export const App: React.FC = () => {
           m.orderId === orderId ? { ...m, orderStatus: 'PAID' as const } : m
         );
 
-        // Додаємо повідомлення клієнта та продавця про оплату
         updated.push({
           id: `msg_paid_cust_${Date.now()}`,
           sender: 'customer',
@@ -202,7 +267,6 @@ export const App: React.FC = () => {
       });
     }
 
-    // Оновлюємо статистику сум
     setOrderStats((prev) => ({
       ...prev,
       paidCount: prev.paidCount + 1,
@@ -236,8 +300,21 @@ export const App: React.FC = () => {
     showToast(`Завантаження PDF-стікера для ТТН ${ttn}...`);
   };
 
+  if (!isAuthenticated || isExchangingCode) {
+    return (
+      <>
+        <Toast message={toastMessage} />
+        <LoginView
+          isExchangingCode={isExchangingCode}
+          errorMessage={authError}
+          onLoginSuccess={handleLoginSuccess}
+        />
+      </>
+    );
+  }
+
   const activeChat = conversations.find((c) => c.id === activeChatId) || conversations[0];
-  const activeMessages = activeChatId ? messagesMap[activeChatId] || [] : [];
+  const activeMessages = activeChat ? messagesMap[activeChat.id] || [] : [];
   const totalUnread = conversations.reduce((sum, c) => sum + c.unread, 0);
 
   return (
@@ -253,12 +330,13 @@ export const App: React.FC = () => {
         }}
         unreadCount={totalUnread}
         totalOrdersCount={orderStats.totalCount}
-        shopHandle={settings.igUsername}
+        shopHandle={authSeller?.igUsername || settings.igUsername}
+        onLogout={handleLogout}
       />
 
       {/* Основна робоча зона */}
       <main className="flex-1 flex flex-col h-[calc(100vh-64px)] md:h-screen overflow-hidden relative">
-        {typeof window !== 'undefined' && window.location.search.includes('demo=true') && (
+        {isDemoMode() && (
           <div className="bg-gradient-to-r from-indigo-950 via-slate-900 to-indigo-950 border-b border-indigo-500/30 px-4 py-2 flex items-center justify-between text-xs shrink-0 z-20">
             <div className="flex items-center gap-2">
               <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
@@ -268,13 +346,14 @@ export const App: React.FC = () => {
               </span>
             </div>
             <a
-              href="http://localhost:5175"
+              href="https://app.indirect.biz"
               className="text-[11px] text-indigo-400 hover:text-indigo-300 font-medium underline underline-offset-2 flex items-center gap-1 shrink-0 ml-2"
             >
-              ← До лендінгу
+              Увійти в реальний магазин →
             </a>
           </div>
         )}
+
         {/* 1. РОЗДІЛ: ЧАТИ ТА РАХУНКИ */}
         {currentTab === 'chats' && (
           <section className="flex-1 flex flex-col md:flex-row h-full overflow-hidden">
@@ -282,10 +361,15 @@ export const App: React.FC = () => {
             <div className={`h-full ${isMobileChatOpen ? 'hidden md:flex' : 'flex'}`}>
               <ChatsList
                 conversations={conversations}
-                activeChatId={activeChatId}
+                activeChatId={activeChat?.id || null}
                 onSelectChat={handleSelectChat}
                 onRefresh={() => {
-                  fetchConversations().then(setConversations);
+                  fetchConversations().then((data) => {
+                    setConversations(data);
+                    if (data.length > 0 && !activeChatId) {
+                      setActiveChatId(data[0].id);
+                    }
+                  });
                   showToast('Оновлюємо чати...');
                 }}
               />
@@ -316,8 +400,10 @@ export const App: React.FC = () => {
                     </svg>
                   </div>
                   <div>
-                    <h3 className="font-bold text-sm text-slate-300">Оберіть діалог зі списку</h3>
-                    <p className="text-xs text-slate-500">Щоб переглянути повідомлення або виставити рахунок</p>
+                    <h3 className="font-bold text-sm text-slate-300">Поки що немає активних діалогів</h3>
+                    <p className="text-xs text-slate-500 mt-1 max-w-xs">
+                      Як тільки покупець напише у Direct вашого магазину @{authSeller?.igUsername || settings.igUsername}, чат з'явиться тут автоматично.
+                    </p>
                   </div>
                 </div>
               )}

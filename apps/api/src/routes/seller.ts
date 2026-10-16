@@ -2,6 +2,7 @@ import { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 import { eq, sellers } from '@crm/db';
 import { env } from '../config/env';
+import { extractSellerFromRequest } from '../utils/jwt';
 
 const updateSettingsSchema = z.object({
   monoToken: z.string().trim().optional(),
@@ -16,18 +17,31 @@ const updateSettingsSchema = z.object({
 export const sellerRoutes: FastifyPluginAsync = async (fastify) => {
   /**
    * GET /api/seller/settings
-   * Отримання поточних налаштувань інтеграцій продавця
+   * Отримання поточних налаштувань інтеграцій авторизованого продавця
    */
-  fastify.get('/settings', async () => {
-    const [seller] = await fastify.db.select().from(sellers).limit(1);
+  fastify.get('/settings', async (request, reply) => {
+    const authSeller = extractSellerFromRequest(request);
+    if (!authSeller) {
+      return reply.unauthorized('Необхідна авторизація через Instagram');
+    }
 
-    const effectiveMonoToken = seller?.monoToken || env.MONO_TOKEN || '';
-    const effectiveNpKey = seller?.npApiKey || env.NOVA_POSHTA_API_KEY || '';
+    const [seller] = await fastify.db
+      .select()
+      .from(sellers)
+      .where(eq(sellers.id, authSeller.sellerId))
+      .limit(1);
+
+    if (!seller) {
+      return reply.notFound('Профіль продавця не знайдено');
+    }
+
+    const effectiveMonoToken = seller.monoToken || env.MONO_TOKEN || '';
+    const effectiveNpKey = seller.npApiKey || env.NOVA_POSHTA_API_KEY || '';
 
     return {
       data: {
-        igUsername: seller?.igUsername || 'linen_mood.ua',
-        igConnected: true,
+        igUsername: seller.igUsername || authSeller.igUsername,
+        igConnected: Boolean(seller.igAccessToken),
         monoConnected: Boolean(effectiveMonoToken),
         monoTokenMasked: effectiveMonoToken
           ? effectiveMonoToken.substring(0, 8) + '••••••••••••••••'
@@ -44,9 +58,14 @@ export const sellerRoutes: FastifyPluginAsync = async (fastify) => {
 
   /**
    * PUT /api/seller/settings
-   * Оновлення ключів та адреси відправки продавця
+   * Оновлення ключів та адреси відправки авторизованого продавця
    */
   fastify.put('/settings', async (request, reply) => {
+    const authSeller = extractSellerFromRequest(request);
+    if (!authSeller) {
+      return reply.unauthorized('Необхідна авторизація через Instagram');
+    }
+
     const parseResult = updateSettingsSchema.safeParse(request.body);
     if (!parseResult.success) {
       return reply.badRequest(parseResult.error.errors[0]?.message);
@@ -54,34 +73,27 @@ export const sellerRoutes: FastifyPluginAsync = async (fastify) => {
 
     const { monoToken, npApiKey, igAccessToken, igUserId, igUsername } = parseResult.data;
 
-    let [seller] = await fastify.db.select().from(sellers).limit(1);
+    const [seller] = await fastify.db
+      .select()
+      .from(sellers)
+      .where(eq(sellers.id, authSeller.sellerId))
+      .limit(1);
 
-    if (seller) {
-      await fastify.db
-        .update(sellers)
-        .set({
-          monoToken: monoToken || seller.monoToken,
-          npApiKey: npApiKey || seller.npApiKey,
-          igAccessToken: igAccessToken || seller.igAccessToken,
-          igUserId: igUserId || seller.igUserId,
-          igUsername: igUsername || seller.igUsername,
-          updatedAt: new Date(),
-        })
-        .where(eq(sellers.id, seller.id));
-    } else {
-      [seller] = await fastify.db
-        .insert(sellers)
-        .values({
-          id: 'seller_default_1',
-          email: 'shop@indirect.biz',
-          igUsername: igUsername || 'indirect.demo.shop',
-          igUserId: igUserId || '17841441917685449',
-          igAccessToken: igAccessToken || undefined,
-          monoToken: monoToken || env.MONO_TOKEN,
-          npApiKey: npApiKey || env.NOVA_POSHTA_API_KEY,
-        })
-        .returning();
+    if (!seller) {
+      return reply.notFound('Профіль продавця не знайдено');
     }
+
+    await fastify.db
+      .update(sellers)
+      .set({
+        monoToken: monoToken || seller.monoToken,
+        npApiKey: npApiKey || seller.npApiKey,
+        igAccessToken: igAccessToken || seller.igAccessToken,
+        igUserId: igUserId || seller.igUserId,
+        igUsername: igUsername || seller.igUsername,
+        updatedAt: new Date(),
+      })
+      .where(eq(sellers.id, seller.id));
 
     return {
       message: 'Налаштування успішно збережено',

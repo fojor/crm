@@ -9,6 +9,124 @@ const DEFAULT_PROD_API =
 const RAW_API_URL = (import.meta as any).env?.VITE_API_URL || DEFAULT_PROD_API;
 const API_BASE = RAW_API_URL ? `${RAW_API_URL.replace(/\/$/, '')}/api` : '/api';
 
+const AUTH_TOKEN_KEY = 'indirect_auth_token';
+const AUTH_SELLER_KEY = 'indirect_auth_seller';
+const DEFAULT_IG_APP_ID = '28993465816942067';
+
+export interface AuthSeller {
+  id: string;
+  igUserId: string;
+  igUsername: string;
+  name?: string;
+  avatar?: string | null;
+}
+
+export function isDemoMode(): boolean {
+  return typeof window !== 'undefined' && window.location.search.includes('demo=true');
+}
+
+export function getAuthToken(): string | null {
+  if (typeof window === 'undefined') return null;
+  return localStorage.getItem(AUTH_TOKEN_KEY);
+}
+
+export function getStoredSeller(): AuthSeller | null {
+  if (typeof window === 'undefined') return null;
+  const raw = localStorage.getItem(AUTH_SELLER_KEY);
+  if (!raw) return null;
+  try {
+    return JSON.parse(raw) as AuthSeller;
+  } catch {
+    return null;
+  }
+}
+
+export function setAuthSession(token: string, seller: AuthSeller): void {
+  localStorage.setItem(AUTH_TOKEN_KEY, token);
+  localStorage.setItem(AUTH_SELLER_KEY, JSON.stringify(seller));
+}
+
+export function clearAuthSession(): void {
+  localStorage.removeItem(AUTH_TOKEN_KEY);
+  localStorage.removeItem(AUTH_SELLER_KEY);
+}
+
+function getAuthHeaders(extra: Record<string, string> = {}): Record<string, string> {
+  const token = getAuthToken();
+  return {
+    ...extra,
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+  };
+}
+
+export async function getInstagramOAuthUrl(): Promise<string> {
+  const redirectUri = typeof window !== 'undefined' ? window.location.origin : 'https://app.indirect.biz';
+  try {
+    const res = await fetch(
+      `${API_BASE}/auth/instagram/url?redirectUri=${encodeURIComponent(redirectUri)}`
+    );
+    if (res.ok) {
+      const data = await res.json();
+      if (data.url) return data.url;
+    }
+  } catch {
+    // fallback to client-side URL construction
+  }
+
+  const scopes = [
+    'instagram_business_basic',
+    'instagram_business_manage_messages',
+    'instagram_business_manage_comments',
+  ].join(',');
+
+  return (
+    `https://www.instagram.com/oauth/authorize` +
+    `?enable_fb_login=0` +
+    `&force_authentication=1` +
+    `&client_id=${DEFAULT_IG_APP_ID}` +
+    `&redirect_uri=${encodeURIComponent(redirectUri)}` +
+    `&response_type=code` +
+    `&scope=${encodeURIComponent(scopes)}`
+  );
+}
+
+export async function exchangeInstagramCode(
+  code: string
+): Promise<{ token: string; seller: AuthSeller }> {
+  const redirectUri = typeof window !== 'undefined' ? window.location.origin : 'https://app.indirect.biz';
+  const res = await fetch(`${API_BASE}/auth/instagram/callback`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ code, redirectUri }),
+  });
+
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(data.message || 'Не вдалося авторизуватися через Instagram');
+  }
+
+  setAuthSession(data.token, data.seller);
+  return data;
+}
+
+export async function loginWithAccessToken(
+  accessToken: string
+): Promise<{ token: string; seller: AuthSeller }> {
+  const res = await fetch(`${API_BASE}/auth/instagram/callback`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ accessToken }),
+  });
+
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(data.message || 'Невірний маркер доступу Instagram');
+  }
+
+  setAuthSession(data.token, data.seller);
+  return data;
+}
+
 export const INITIAL_MOCK_CHATS: Conversation[] = [
   {
     id: 'chat_1',
@@ -84,89 +202,67 @@ export const INITIAL_MOCK_ORDERS: Order[] = [
     ttn: '2045 0819 9921 44',
     date: 'Сьогодні, 13:08',
   },
-  {
-    id: 'q1w2e3',
-    customerName: 'Ірина Данилко',
-    customerPhone: '+380 67 334 55 99',
-    item: 'Сукня міді льон (Молочна, S)',
-    amount: 2200,
-    status: 'PAID',
-    city: 'Дніпро',
-    warehouse: 'Поштомат №4401',
-    ttn: '2045 0711 2341 55',
-    date: 'Сьогодні, 11:45',
-  },
-  {
-    id: 'r4t5y6',
-    customerName: 'Марта Василенко',
-    customerPhone: '+380 93 451 90 22',
-    item: 'Лляний топ (Білий, M)',
-    amount: 750,
-    status: 'DRAFT',
-    city: 'Одеса',
-    warehouse: 'Відділення №15',
-    ttn: null,
-    date: 'Вчора, 18:20',
-  },
-  {
-    id: 'z9x8c7',
-    customerName: 'Сергій Воробей',
-    customerPhone: '+380 68 111 22 33',
-    item: 'Шорти літні (Пісочні, L)',
-    amount: 600,
-    status: 'DRAFT',
-    city: 'Харків',
-    warehouse: 'Поштомат №3105',
-    ttn: null,
-    date: 'Вчора, 16:10',
-  },
 ];
 
 export async function fetchConversations(): Promise<Conversation[]> {
+  if (isDemoMode()) {
+    return INITIAL_MOCK_CHATS;
+  }
+
   try {
-    const res = await fetch(`${API_BASE}/conversations`);
+    const res = await fetch(`${API_BASE}/conversations`, {
+      headers: getAuthHeaders(),
+    });
+    if (res.status === 401) {
+      clearAuthSession();
+      return [];
+    }
     if (res.ok) {
       const json = await res.json();
-      if (json.data && json.data.length > 0) {
-        return json.data;
-      }
+      return Array.isArray(json.data) ? json.data : [];
     }
   } catch {
-    // fallback
+    // network error
   }
-  return INITIAL_MOCK_CHATS;
+  return [];
 }
 
 export async function fetchMessages(chatId: string): Promise<Message[]> {
+  if (isDemoMode()) {
+    return INITIAL_MOCK_MESSAGES[chatId] || [];
+  }
+
   try {
-    const res = await fetch(`${API_BASE}/conversations/${chatId}/messages`);
+    const res = await fetch(`${API_BASE}/conversations/${chatId}/messages`, {
+      headers: getAuthHeaders(),
+    });
     if (res.ok) {
       const json = await res.json();
-      if (json.data && json.data.length > 0) {
-        return json.data;
-      }
+      return Array.isArray(json.data) ? json.data : [];
     }
   } catch {
-    // fallback
+    // network error
   }
-  return INITIAL_MOCK_MESSAGES[chatId] || [];
+  return [];
 }
 
 export async function sendMessage(chatId: string, text: string): Promise<Message> {
   const now = new Date();
   const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
 
-  try {
-    const res = await fetch(`${API_BASE}/conversations/${chatId}/messages`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text }),
-    });
-    if (res.ok) {
-      return await res.json();
+  if (!isDemoMode()) {
+    try {
+      const res = await fetch(`${API_BASE}/conversations/${chatId}/messages`, {
+        method: 'POST',
+        headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({ text }),
+      });
+      if (res.ok) {
+        return await res.json();
+      }
+    } catch {
+      // fallback
     }
-  } catch {
-    // fallback
   }
 
   return {
@@ -187,30 +283,32 @@ export async function createInvoice(
   const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
   const slug = 'k9' + Math.random().toString(36).substring(2, 6);
 
-  try {
-    const res = await fetch(`${API_BASE}/conversations/${chatId}/invoice`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ amount, description }),
-    });
-    if (res.ok) {
-      const json = await res.json();
-      const newOrder: Order = {
-        id: json.orderId,
-        customerName: 'Покупець',
-        customerPhone: '+380 97 123 45 67',
-        item: json.item,
-        amount: json.amount,
-        status: 'DRAFT',
-        city: 'Київ',
-        warehouse: 'Відділення №42',
-        ttn: null,
-        date: 'Щойно',
-      };
-      return { message: json, order: newOrder };
+  if (!isDemoMode()) {
+    try {
+      const res = await fetch(`${API_BASE}/conversations/${chatId}/invoice`, {
+        method: 'POST',
+        headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({ amount, description }),
+      });
+      if (res.ok) {
+        const json = await res.json();
+        const newOrder: Order = {
+          id: json.orderId,
+          customerName: 'Покупець',
+          customerPhone: 'Очікує заповнення',
+          item: json.item,
+          amount: json.amount,
+          status: 'DRAFT',
+          city: 'Не вказано',
+          warehouse: 'Не вказано',
+          ttn: null,
+          date: 'Щойно',
+        };
+        return { message: json, order: newOrder };
+      }
+    } catch {
+      // fallback
     }
-  } catch {
-    // fallback
   }
 
   const fallbackMsg: Message = {
@@ -248,14 +346,24 @@ export async function fetchOrders(filter: OrderStatusFilter = 'ALL'): Promise<{
   draftCount: number;
   totalPaidAmount: number;
 }> {
-  try {
-    const res = await fetch(`${API_BASE}/orders?status=${filter}`);
-    if (res.ok) {
-      const json = await res.json();
-      return json;
+  if (!isDemoMode()) {
+    try {
+      const res = await fetch(`${API_BASE}/orders?status=${filter}`, {
+        headers: getAuthHeaders(),
+      });
+      if (res.ok) {
+        return await res.json();
+      }
+    } catch {
+      // network error
     }
-  } catch {
-    // fallback
+    return {
+      data: [],
+      totalCount: 0,
+      paidCount: 0,
+      draftCount: 0,
+      totalPaidAmount: 0,
+    };
   }
 
   const filtered =
@@ -277,15 +385,18 @@ export async function fetchOrders(filter: OrderStatusFilter = 'ALL'): Promise<{
 export async function simulateOrderPaid(
   orderId: string
 ): Promise<{ id: string; status: 'PAID'; ttn: string }> {
-  try {
-    const res = await fetch(`${API_BASE}/orders/${orderId}/simulate-paid`, {
-      method: 'POST',
-    });
-    if (res.ok) {
-      return await res.json();
+  if (!isDemoMode()) {
+    try {
+      const res = await fetch(`${API_BASE}/orders/${orderId}/simulate-paid`, {
+        method: 'POST',
+        headers: getAuthHeaders(),
+      });
+      if (res.ok) {
+        return await res.json();
+      }
+    } catch {
+      // fallback
     }
-  } catch {
-    // fallback
   }
 
   const generatedTtn = `2045 ${Math.floor(1000 + Math.random() * 9000)} ${Math.floor(1000 + Math.random() * 9000)} ${Math.floor(10 + Math.random() * 90)}`;
@@ -297,23 +408,28 @@ export async function simulateOrderPaid(
 }
 
 export async function fetchSettings(): Promise<SellerSettings> {
-  try {
-    const res = await fetch(`${API_BASE}/seller/settings`);
-    if (res.ok) {
-      const json = await res.json();
-      return json.data;
+  const storedSeller = getStoredSeller();
+  if (!isDemoMode()) {
+    try {
+      const res = await fetch(`${API_BASE}/seller/settings`, {
+        headers: getAuthHeaders(),
+      });
+      if (res.ok) {
+        const json = await res.json();
+        return json.data;
+      }
+    } catch {
+      // fallback
     }
-  } catch {
-    // fallback
   }
 
   return {
-    igUsername: 'linen_mood.ua',
+    igUsername: storedSeller?.igUsername || 'indirect.demo.shop',
     igConnected: true,
-    monoConnected: true,
-    monoTokenMasked: 'uqcP••••••••••••••••',
-    npConnected: true,
-    npApiKeyMasked: '2d08••••••••••••••••',
+    monoConnected: false,
+    monoTokenMasked: '',
+    npConnected: false,
+    npApiKeyMasked: '',
     senderCity: 'Київ',
     senderWarehouse: 'Відділення №42 (вул. Саксаганського, 119)',
   };
@@ -322,17 +438,19 @@ export async function fetchSettings(): Promise<SellerSettings> {
 export async function updateSettings(
   settings: Partial<SellerSettings>
 ): Promise<{ success: boolean; message: string }> {
-  try {
-    const res = await fetch(`${API_BASE}/seller/settings`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(settings),
-    });
-    if (res.ok) {
-      return await res.json();
+  if (!isDemoMode()) {
+    try {
+      const res = await fetch(`${API_BASE}/seller/settings`, {
+        method: 'PUT',
+        headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify(settings),
+      });
+      if (res.ok) {
+        return await res.json();
+      }
+    } catch {
+      // fallback
     }
-  } catch {
-    // fallback
   }
 
   return { success: true, message: 'Налаштування успішно збережено!' };

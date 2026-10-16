@@ -1,86 +1,30 @@
 import { FastifyPluginAsync } from 'fastify';
-import { eq, desc, orders, messages, conversations, sellers } from '@crm/db';
-
-const DEFAULT_MOCK_ORDERS = [
-  {
-    id: 'k9x2w1',
-    customerName: 'Олена Коваль',
-    customerPhone: '+380 97 123 45 67',
-    item: 'Лляна сорочка Oversize (Беж, L)',
-    amount: 1450,
-    status: 'PAID' as const,
-    city: 'Київ',
-    warehouse: 'Відділення №42 (вул. Саксаганського, 119)',
-    ttn: '2045 0912 3456 78',
-    date: 'Сьогодні, 14:26',
-  },
-  {
-    id: 'm8v3b2',
-    customerName: 'Ярослав Мельник',
-    customerPhone: '+380 50 882 11 02',
-    item: 'Штани льон Casual (Хакі, 32)',
-    amount: 1800,
-    status: 'PAID' as const,
-    city: 'Львів',
-    warehouse: 'Відділення №8',
-    ttn: '2045 0819 9921 44',
-    date: 'Сьогодні, 13:08',
-  },
-  {
-    id: 'q1w2e3',
-    customerName: 'Ірина Данилко',
-    customerPhone: '+380 67 334 55 99',
-    item: 'Сукня міді льон (Молочна, S)',
-    amount: 2200,
-    status: 'PAID' as const,
-    city: 'Дніпро',
-    warehouse: 'Поштомат №4401',
-    ttn: '2045 0711 2341 55',
-    date: 'Сьогодні, 11:45',
-  },
-  {
-    id: 'r4t5y6',
-    customerName: 'Марта Василенко',
-    customerPhone: '+380 93 451 90 22',
-    item: 'Лляний топ (Білий, M)',
-    amount: 750,
-    status: 'DRAFT' as const,
-    city: 'Одеса',
-    warehouse: 'Відділення №15',
-    ttn: null,
-    date: 'Вчора, 18:20',
-  },
-  {
-    id: 'z9x8c7',
-    customerName: 'Сергій Воробей',
-    customerPhone: '+380 68 111 22 33',
-    item: 'Шорти літні (Пісочні, L)',
-    amount: 600,
-    status: 'DRAFT' as const,
-    city: 'Харків',
-    warehouse: 'Поштомат №3105',
-    ttn: null,
-    date: 'Вчора, 16:10',
-  },
-];
+import { eq, and, desc, orders, messages, conversations } from '@crm/db';
+import { extractSellerFromRequest } from '../utils/jwt';
 
 export const orderRoutes: FastifyPluginAsync = async (fastify) => {
   /**
    * GET /api/orders
-   * Отримання реєстру замовлень продавця з можливістю фільтрації за статусом
+   * Отримання реєстру замовлень авторизованого продавця з можливістю фільтрації за статусом
    */
-  fastify.get('/', async (request) => {
+  fastify.get('/', async (request, reply) => {
+    const authSeller = extractSellerFromRequest(request);
+    if (!authSeller) {
+      return reply.unauthorized('Необхідна авторизація через Instagram');
+    }
+
     const { status } = request.query as { status?: string };
 
     const dbOrders = await fastify.db
       .select()
       .from(orders)
+      .where(eq(orders.sellerId, authSeller.sellerId))
       .orderBy(desc(orders.createdAt));
 
-    let allOrders = dbOrders.map((o) => ({
+    const allOrders = dbOrders.map((o) => ({
       id: o.id,
       customerName: o.customerName || 'Покупець',
-      customerPhone: o.customerPhone || 'Номер приховано',
+      customerPhone: o.customerPhone || 'Очікує заповнення',
       item: o.description || 'Товар',
       amount: Math.round(o.amount / 100),
       status: o.status,
@@ -94,11 +38,6 @@ export const orderRoutes: FastifyPluginAsync = async (fastify) => {
         minute: '2-digit',
       }),
     }));
-
-    // Якщо в базі менше замовлень, ніж у демо, об’єднуємо з дефолтними моками
-    if (allOrders.length === 0) {
-      allOrders = DEFAULT_MOCK_ORDERS;
-    }
 
     const filtered =
       !status || status === 'ALL'
@@ -120,9 +59,14 @@ export const orderRoutes: FastifyPluginAsync = async (fastify) => {
 
   /**
    * POST /api/orders/:id/simulate-paid
-   * Симуляція успішної оплати покупцем (для локального тестування/демо)
+   * Симуляція успішної оплати покупцем (для тестування)
    */
   fastify.post('/:id/simulate-paid', async (request, reply) => {
+    const authSeller = extractSellerFromRequest(request);
+    if (!authSeller) {
+      return reply.unauthorized('Необхідна авторизація через Instagram');
+    }
+
     const { id } = request.params as { id: string };
 
     const generatedTtn = `2045 ${Math.floor(1000 + Math.random() * 9000)} ${Math.floor(1000 + Math.random() * 9000)} ${Math.floor(10 + Math.random() * 90)}`;
@@ -135,11 +79,14 @@ export const orderRoutes: FastifyPluginAsync = async (fastify) => {
         ttnNumber: generatedTtn,
         updatedAt: now,
       })
-      .where(eq(orders.id, id))
+      .where(and(eq(orders.id, id), eq(orders.sellerId, authSeller.sellerId)))
       .returning();
 
-    if (updatedOrder && updatedOrder.conversationId) {
-      // Додаємо підтвердження оплати та створення ТТН у чат
+    if (!updatedOrder) {
+      return reply.notFound('Замовлення не знайдено');
+    }
+
+    if (updatedOrder.conversationId) {
       await fastify.db.insert(messages).values([
         {
           id: `msg_paid_cust_${Date.now()}`,
