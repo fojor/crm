@@ -21,7 +21,8 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get('/instagram/url', async (request) => {
     const query = request.query as { redirectUri?: string };
     const clientId = env.META_APP_ID || DEFAULT_IG_APP_ID;
-    const redirectUri = (query.redirectUri || 'https://app.indirect.biz').replace(/\/$/, '');
+    const baseUri = query.redirectUri || 'https://app.indirect.biz/';
+    const redirectUri = baseUri.endsWith('/') ? baseUri : `${baseUri}/`;
     const scopes = [
       'instagram_business_basic',
       'instagram_business_manage_messages',
@@ -52,7 +53,7 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
 
     const {
       code,
-      redirectUri = 'https://app.indirect.biz',
+      redirectUri = 'https://app.indirect.biz/',
       accessToken: directToken,
     } = parsed.data;
     const clientId = env.META_APP_ID || DEFAULT_IG_APP_ID;
@@ -71,43 +72,79 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
         );
       }
 
-      const finalRedirectUri = (redirectUri || 'https://app.indirect.biz').replace(/\/$/, '');
+      // Перевіряємо обидва варіанти (зі слешем та без слеша) для виключення несумісності
+      const normalized = redirectUri.replace(/\/$/, '');
+      const candidateUris = [`${normalized}/`, normalized];
 
-      const formData = new URLSearchParams();
-      formData.append('client_id', clientId);
-      formData.append('client_secret', clientSecret);
-      formData.append('grant_type', 'authorization_code');
-      formData.append('redirect_uri', finalRedirectUri);
-      formData.append('code', cleanCode);
-
-      const tokenRes = await fetch('https://api.instagram.com/oauth/access_token', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-        body: formData.toString(),
-      });
-
-      const tokenText = await tokenRes.text();
-      if (!tokenRes.ok) {
-        fastify.log.error(
-          { status: tokenRes.status, body: tokenText, finalRedirectUri },
-          'Instagram OAuth token exchange failed'
-        );
-        let errMsg = 'Не вдалося обміняти код авторизації Instagram';
-        try {
-          const errJson = JSON.parse(tokenText);
-          errMsg = errJson.error_message || errJson.error?.message || errMsg;
-        } catch {
-          // ignore
-        }
-        return reply.badRequest(`${errMsg} [redirect_uri: ${finalRedirectUri}]`);
-      }
-
-      const tokenJson = JSON.parse(tokenText) as {
+      let tokenJson: {
         access_token?: string;
         user_id?: string | number;
         data?: Array<{ access_token: string; user_id: string }>;
-      };
+      } | null = null;
+      let lastErrText = '';
+      let successfulUri = candidateUris[0];
 
+      for (const uri of candidateUris) {
+        // Спроба 1: application/x-www-form-urlencoded
+        const formData = new URLSearchParams();
+        formData.append('client_id', clientId);
+        formData.append('client_secret', clientSecret);
+        formData.append('grant_type', 'authorization_code');
+        formData.append('redirect_uri', uri);
+        formData.append('code', cleanCode);
+
+        let tokenRes = await fetch('https://api.instagram.com/oauth/access_token', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+          body: formData.toString(),
+        });
+
+        // Спроба 2: multipart/form-data (якщо urlencoded не прийнято)
+        if (!tokenRes.ok) {
+          const mpForm = new FormData();
+          mpForm.append('client_id', clientId);
+          mpForm.append('client_secret', clientSecret);
+          mpForm.append('grant_type', 'authorization_code');
+          mpForm.append('redirect_uri', uri);
+          mpForm.append('code', cleanCode);
+
+          const mpRes = await fetch('https://api.instagram.com/oauth/access_token', {
+            method: 'POST',
+            body: mpForm,
+          });
+          if (mpRes.ok) {
+            tokenRes = mpRes;
+          }
+        }
+
+        const tokenText = await tokenRes.text();
+        if (tokenRes.ok) {
+          try {
+            tokenJson = JSON.parse(tokenText);
+            successfulUri = uri;
+            break;
+          } catch {
+            // continue
+          }
+        } else {
+          lastErrText = tokenText;
+        }
+      }
+
+      if (!tokenJson) {
+        fastify.log.error(
+          { body: lastErrText, candidateUris },
+          'Instagram OAuth token exchange failed for all candidates'
+        );
+        let errMsg = 'Не вдалося обміняти код авторизації Instagram';
+        try {
+          const errParsed = JSON.parse(lastErrText);
+          errMsg = errParsed.error_message || errParsed.error?.message || errMsg;
+        } catch {
+          // ignore
+        }
+        return reply.badRequest(`${errMsg} [tried: ${candidateUris.join(', ')}]`);
+      }
       const shortToken = tokenJson.access_token || tokenJson.data?.[0]?.access_token || '';
       oauthUserId = String(tokenJson.user_id || tokenJson.data?.[0]?.user_id || '');
 

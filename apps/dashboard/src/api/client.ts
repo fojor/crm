@@ -59,7 +59,7 @@ function getAuthHeaders(extra: Record<string, string> = {}): Record<string, stri
   };
 }
 
-export const OAUTH_REDIRECT_URI = 'https://app.indirect.biz';
+export const OAUTH_REDIRECT_URI = 'https://app.indirect.biz/';
 
 export async function getInstagramOAuthUrl(): Promise<string> {
   const scopes = [
