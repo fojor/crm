@@ -28,13 +28,13 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
     ].join(',');
 
     const authUrl =
-      `https://www.instagram.com/oauth/authorize` +
+      `https://api.instagram.com/oauth/authorize` +
       `?enable_fb_login=0` +
       `&force_authentication=1` +
       `&client_id=${encodeURIComponent(clientId)}` +
       `&redirect_uri=${encodeURIComponent(redirectUri)}` +
       `&response_type=code` +
-      `&scope=${encodeURIComponent(scopes)}`;
+      `&scope=${encodeURIComponent(scopes)}#weblink`;
 
     return { url: authUrl, clientId, redirectUri };
   });
