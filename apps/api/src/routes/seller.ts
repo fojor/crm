@@ -8,6 +8,9 @@ const updateSettingsSchema = z.object({
   npApiKey: z.string().trim().optional(),
   senderCity: z.string().trim().optional(),
   senderWarehouse: z.string().trim().optional(),
+  igAccessToken: z.string().trim().optional(),
+  igUserId: z.string().trim().optional(),
+  igUsername: z.string().trim().optional(),
 });
 
 export const sellerRoutes: FastifyPluginAsync = async (fastify) => {
@@ -49,7 +52,7 @@ export const sellerRoutes: FastifyPluginAsync = async (fastify) => {
       return reply.badRequest(parseResult.error.errors[0]?.message);
     }
 
-    const { monoToken, npApiKey } = parseResult.data;
+    const { monoToken, npApiKey, igAccessToken, igUserId, igUsername } = parseResult.data;
 
     let [seller] = await fastify.db.select().from(sellers).limit(1);
 
@@ -59,6 +62,9 @@ export const sellerRoutes: FastifyPluginAsync = async (fastify) => {
         .set({
           monoToken: monoToken || seller.monoToken,
           npApiKey: npApiKey || seller.npApiKey,
+          igAccessToken: igAccessToken || seller.igAccessToken,
+          igUserId: igUserId || seller.igUserId,
+          igUsername: igUsername || seller.igUsername,
           updatedAt: new Date(),
         })
         .where(eq(sellers.id, seller.id));
@@ -66,9 +72,11 @@ export const sellerRoutes: FastifyPluginAsync = async (fastify) => {
       [seller] = await fastify.db
         .insert(sellers)
         .values({
-          id: 'seller_demo',
-          email: 'demo@instapay.ua',
-          igUsername: 'linen_mood.ua',
+          id: 'seller_default_1',
+          email: 'shop@indirect.biz',
+          igUsername: igUsername || 'indirect.demo.shop',
+          igUserId: igUserId || '17841441917685449',
+          igAccessToken: igAccessToken || undefined,
           monoToken: monoToken || env.MONO_TOKEN,
           npApiKey: npApiKey || env.NOVA_POSHTA_API_KEY,
         })

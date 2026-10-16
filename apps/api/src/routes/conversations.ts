@@ -234,8 +234,17 @@ export const conversationRoutes: FastifyPluginAsync = async (fastify) => {
       })
       .where(eq(conversations.id, conv.id));
 
-    // Спроба відправки через Meta Graph API
-    await metaService.sendDirectMessage('mock-token', conv.customerIgId, text).catch(() => {});
+    // Відправка через Meta Graph API
+    const [seller] = await fastify.db
+      .select()
+      .from(sellers)
+      .where(eq(sellers.id, conv.sellerId))
+      .limit(1);
+
+    const token = seller?.igAccessToken || 'mock-token';
+    await metaService.sendDirectMessage(token, conv.customerIgId, text).catch((err) => {
+      fastify.log.warn({ err: err.message }, 'Failed to send Meta Direct message');
+    });
 
     return {
       id: messageId,
@@ -328,6 +337,14 @@ export const conversationRoutes: FastifyPluginAsync = async (fastify) => {
         lastMessageAt: now,
       })
       .where(eq(conversations.id, conv.id));
+
+    // Відправка посилання на оплату в Instagram Direct
+    const invoiceUrl = `https://pay.indirect.biz/${orderSlug}`;
+    const invoiceMsg = `💳 Рахунок на оплату: ${description} (${amount} грн)\n👉 Оформити доставку та сплатити: ${invoiceUrl}`;
+    const token = seller?.igAccessToken || 'mock-token';
+    await metaService.sendDirectMessage(token, conv.customerIgId, invoiceMsg).catch((err) => {
+      fastify.log.warn({ err: err.message }, 'Failed to send Meta Direct invoice message');
+    });
 
     return {
       id: messageId,
