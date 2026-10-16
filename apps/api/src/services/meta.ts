@@ -96,7 +96,10 @@ export class MetaService {
       };
     }
 
-    const url = `https://graph.facebook.com/${this.apiVersion}/me/messages`;
+    const baseHost = pageAccessToken.startsWith('IG')
+      ? 'https://graph.instagram.com'
+      : 'https://graph.facebook.com';
+    const url = `${baseHost}/${this.apiVersion}/me/messages`;
     const response = await fetch(url, {
       method: 'POST',
       headers: {

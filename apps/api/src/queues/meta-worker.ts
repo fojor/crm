@@ -18,7 +18,15 @@ export function createMetaWorker(db: DbClient): Worker<MetaWebhookPayload> {
       let processedCount = 0;
 
       for (const entry of payload.entry) {
-        const messagingList = entry.messaging || [];
+        const messagingList = [...(entry.messaging || [])];
+        if (Array.isArray((entry as any).changes)) {
+          for (const change of (entry as any).changes) {
+            if (change?.field === 'messages' && change?.value) {
+              messagingList.push(change.value);
+            }
+          }
+        }
+
         for (const item of messagingList) {
           if (!item.message) {
             // Пропускаємо звіти про доставку або прочитання
@@ -26,11 +34,14 @@ export function createMetaWorker(db: DbClient): Worker<MetaWebhookPayload> {
           }
 
           const isEcho = Boolean(item.message.is_echo);
-          const senderId = item.sender.id;
-          const recipientId = item.recipient.id;
-          const mid = item.message.mid;
+          const senderId = item.sender?.id || 'unknown_sender';
+          const recipientId = item.recipient?.id || entry.id || 'unknown_recipient';
+          const mid = item.message.mid || `mid_${Date.now()}`;
           const text = item.message.text || '';
-          const messageTime = item.timestamp ? new Date(item.timestamp) : new Date();
+          const rawTs = Number(item.timestamp);
+          const messageTime = !isNaN(rawTs) && rawTs > 0
+            ? new Date(rawTs < 10_000_000_000 ? rawTs * 1000 : rawTs)
+            : new Date();
 
           const sellerIgId = isEcho ? senderId : (recipientId || entry.id);
           const customerIgId = isEcho ? recipientId : senderId;
