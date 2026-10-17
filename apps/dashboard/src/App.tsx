@@ -447,7 +447,8 @@ export const App: React.FC = () => {
   // Збереження налаштувань
   const handleSaveSettings = async (updated: Partial<SellerSettings>) => {
     const res = await updateSettings(updated);
-    setSettings((prev) => ({ ...prev, ...updated }));
+    const refreshed = await fetchSettings();
+    setSettings(refreshed);
     showToast(res.message);
   };
 

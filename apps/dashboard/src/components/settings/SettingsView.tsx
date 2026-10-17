@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { SellerSettings } from '../../types';
 import { InstagramIcon, NovaPoshtaIcon } from '../Icons';
 
@@ -15,11 +15,18 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ settings, onSave }) 
     settings.senderWarehouse || 'Відділення №42 (вул. Саксаганського, 119)'
   );
 
+  useEffect(() => {
+    setMonoToken(settings.monoTokenMasked || '');
+    setNpApiKey(settings.npApiKeyMasked || '');
+    if (settings.senderCity) setSenderCity(settings.senderCity);
+    if (settings.senderWarehouse) setSenderWarehouse(settings.senderWarehouse);
+  }, [settings]);
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     onSave({
-      monoToken: monoToken.includes('••••') ? undefined : monoToken,
-      npApiKey: npApiKey.includes('••••') ? undefined : npApiKey,
+      monoToken: monoToken.includes('••••') ? undefined : monoToken.trim(),
+      npApiKey: npApiKey.includes('••••') ? undefined : npApiKey.trim(),
       senderCity,
       senderWarehouse,
     });
@@ -66,9 +73,15 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ settings, onSave }) 
                 <p className="text-[11px] text-slate-400">Для прийому оплат за рахунками</p>
               </div>
             </div>
-            <span className="text-[10px] font-medium text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-full border border-emerald-500/20">
-              Токен валідний
-            </span>
+            {settings.monoConnected ? (
+              <span className="text-[10px] font-medium text-emerald-400 bg-emerald-500/10 px-2.5 py-1 rounded-full border border-emerald-500/20">
+                Підключено
+              </span>
+            ) : (
+              <span className="text-[10px] font-medium text-slate-400 bg-slate-800/80 px-2.5 py-1 rounded-full border border-slate-700">
+                Не підключено
+              </span>
+            )}
           </div>
 
           <div className="space-y-1.5">
@@ -98,9 +111,15 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ settings, onSave }) 
                 <p className="text-[11px] text-slate-400">Створення накладних без вашої участі</p>
               </div>
             </div>
-            <span className="text-[10px] font-medium text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-full border border-emerald-500/20">
-              Підключено
-            </span>
+            {settings.npConnected ? (
+              <span className="text-[10px] font-medium text-emerald-400 bg-emerald-500/10 px-2.5 py-1 rounded-full border border-emerald-500/20">
+                Підключено
+              </span>
+            ) : (
+              <span className="text-[10px] font-medium text-slate-400 bg-slate-800/80 px-2.5 py-1 rounded-full border border-slate-700">
+                Не налаштовано
+              </span>
+            )}
           </div>
 
           <div className="space-y-3">

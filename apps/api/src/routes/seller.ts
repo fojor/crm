@@ -84,39 +84,43 @@ export const sellerRoutes: FastifyPluginAsync = async (fastify) => {
       return reply.notFound('Профіль продавця не знайдено');
     }
 
-    const effectiveApiKey = npApiKey || seller.npApiKey;
-    let npSenderRef = seller.npSenderRef;
-    let npContactSenderRef = seller.npContactSenderRef;
-    let npDefaultCityRef = seller.npDefaultCityRef;
+    const updateData: Record<string, any> = {
+      updatedAt: new Date(),
+    };
 
-    // Якщо ключ оновлено або профілю ще немає в базі, автоматично отримуємо дані відправника з Нової Пошти
-    if (effectiveApiKey && (!npSenderRef || npApiKey)) {
-      try {
-        const npService = new NovaPoshtaService(effectiveApiKey, fastify.redis);
-        const profile = await npService.getSenderProfile(effectiveApiKey);
-        if (profile) {
-          npSenderRef = profile.senderRef;
-          npContactSenderRef = profile.contactSenderRef;
-          npDefaultCityRef = profile.senderCityRef;
+    if (monoToken !== undefined) {
+      updateData.monoToken = monoToken ? monoToken : null;
+    }
+
+    if (npApiKey !== undefined) {
+      if (npApiKey) {
+        updateData.npApiKey = npApiKey;
+        try {
+          const npService = new NovaPoshtaService(npApiKey, fastify.redis);
+          const profile = await npService.getSenderProfile(npApiKey);
+          if (profile) {
+            updateData.npSenderRef = profile.senderRef;
+            updateData.npContactSenderRef = profile.contactSenderRef;
+            updateData.npDefaultCityRef = profile.senderCityRef;
+          }
+        } catch (err: any) {
+          fastify.log.warn({ err: err.message }, 'Failed to fetch Nova Poshta sender profile on settings save');
         }
-      } catch (err: any) {
-        fastify.log.warn({ err: err.message }, 'Failed to fetch Nova Poshta sender profile on settings save');
+      } else {
+        updateData.npApiKey = null;
+        updateData.npSenderRef = null;
+        updateData.npContactSenderRef = null;
+        updateData.npDefaultCityRef = null;
       }
     }
 
+    if (igAccessToken !== undefined) updateData.igAccessToken = igAccessToken || null;
+    if (igUserId !== undefined) updateData.igUserId = igUserId || null;
+    if (igUsername !== undefined) updateData.igUsername = igUsername || null;
+
     await fastify.db
       .update(sellers)
-      .set({
-        monoToken: monoToken || seller.monoToken,
-        npApiKey: npApiKey || seller.npApiKey,
-        npSenderRef: npSenderRef || seller.npSenderRef,
-        npContactSenderRef: npContactSenderRef || seller.npContactSenderRef,
-        npDefaultCityRef: npDefaultCityRef || seller.npDefaultCityRef,
-        igAccessToken: igAccessToken || seller.igAccessToken,
-        igUserId: igUserId || seller.igUserId,
-        igUsername: igUsername || seller.igUsername,
-        updatedAt: new Date(),
-      })
+      .set(updateData)
       .where(eq(sellers.id, seller.id));
 
     return {
