@@ -301,13 +301,16 @@ export class NovaPoshtaService {
   }
 
   /**
-   * Отримання профілю відправника за API-ключем (SenderRef, ContactSenderRef, Phone, CityRef)
+   * Отримання профілю відправника за API-ключем (SenderRef, ContactSenderRef, Phone, City, Warehouse)
    */
   async getSenderProfile(apiKey: string): Promise<{
     senderRef: string;
     contactSenderRef: string;
     senderPhone: string;
     senderCityRef: string;
+    senderCityName?: string;
+    senderWarehouseRef?: string;
+    senderWarehouseName?: string;
   } | null> {
     if (!apiKey) return null;
 
@@ -331,10 +334,13 @@ export class NovaPoshtaService {
       }
 
       const senderRef = cpJson.data[0].Ref;
-      const senderCityRef =
+      let senderCityRef =
         cpJson.data[0].City && cpJson.data[0].City !== '00000000-0000-0000-0000-000000000000'
           ? cpJson.data[0].City
-          : '8d5a980d-391c-11dd-90d9-001a92567626'; // Київ default
+          : '';
+      let senderCityName = cpJson.data[0].CityDescription || '';
+      let senderWarehouseRef = '';
+      let senderWarehouseName = '';
 
       // 2. Отримуємо контактну особу відправника
       const contactResponse = await fetch(NP_API_URL, {
@@ -353,11 +359,81 @@ export class NovaPoshtaService {
       const contactSenderRef = contactJson.data?.[0]?.Ref || '';
       const senderPhone = contactJson.data?.[0]?.Phones || '380671112233';
 
+      // 3. Автоматично підтягуємо місто та відділення відправника з останніх відправок
+      const now = new Date();
+      const past = new Date(Date.now() - 85 * 24 * 3600 * 1000);
+      const formatDate = (d: Date) =>
+        String(d.getDate()).padStart(2, '0') +
+        '.' +
+        String(d.getMonth() + 1).padStart(2, '0') +
+        '.' +
+        d.getFullYear();
+
+      try {
+        const docsRes = await fetch(NP_API_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            apiKey,
+            modelName: 'InternetDocument',
+            calledMethod: 'getDocumentList',
+            methodProperties: {
+              DateTimeFrom: formatDate(past),
+              DateTimeTo: formatDate(now),
+              Page: '1',
+              GetFullList: '0',
+            },
+          }),
+        });
+        const docsJson = (await docsRes.json()) as any;
+        if (docsJson.success && docsJson.data && docsJson.data.length > 0) {
+          const doc = docsJson.data[0];
+          if (doc.CitySender) senderCityRef = doc.CitySender;
+          if (doc.CitySenderDescription) senderCityName = doc.CitySenderDescription;
+          if (doc.SenderAddress) senderWarehouseRef = doc.SenderAddress;
+          if (doc.SenderAddressDescription) senderWarehouseName = doc.SenderAddressDescription;
+        }
+      } catch (docErr) {
+        console.warn('[NovaPoshta] Could not fetch recent documents for sender profile:', docErr);
+      }
+
+      // 4. Якщо відділення не знайдено в накладних, перевіряємо збережені адреси контрагента
+      if (!senderWarehouseRef) {
+        try {
+          const addrRes = await fetch(NP_API_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              apiKey,
+              modelName: 'Counterparty',
+              calledMethod: 'getCounterpartyAddresses',
+              methodProperties: {
+                Ref: senderRef,
+                CounterpartyProperty: 'Sender',
+              },
+            }),
+          });
+          const addrJson = (await addrRes.json()) as any;
+          if (addrJson.success && addrJson.data && addrJson.data.length > 0) {
+            const addr = addrJson.data[0];
+            if (addr.CityRef && !senderCityRef) senderCityRef = addr.CityRef;
+            if (addr.CityDescription && !senderCityName) senderCityName = addr.CityDescription;
+            if (addr.Ref) senderWarehouseRef = addr.Ref;
+            if (addr.Description) senderWarehouseName = addr.Description;
+          }
+        } catch {
+          // ignore
+        }
+      }
+
       return {
         senderRef,
         contactSenderRef,
         senderPhone,
         senderCityRef,
+        senderCityName,
+        senderWarehouseRef,
+        senderWarehouseName,
       };
     } catch (err) {
       console.error('[NovaPoshta] Failed to get sender profile:', err);

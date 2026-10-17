@@ -1,4 +1,4 @@
-import { Conversation, Message, Order, SellerSettings, OrderStatusFilter } from '../types';
+import { Conversation, Message, Order, SellerSettings, OrderStatusFilter, CityOption, WarehouseOption } from '../types';
 
 const DEFAULT_PROD_API =
   typeof window !== 'undefined' &&
@@ -420,9 +420,85 @@ export async function fetchSettings(): Promise<SellerSettings> {
     monoTokenMasked: '',
     npConnected: false,
     npApiKeyMasked: '',
-    senderCity: 'Київ',
-    senderWarehouse: 'Відділення №42 (вул. Саксаганського, 119)',
+    senderCity: '',
+    senderCityRef: '',
+    senderWarehouse: '',
+    senderWarehouseRef: '',
   };
+}
+
+export async function searchCities(query: string): Promise<CityOption[]> {
+  const cleanQuery = query.trim();
+  if (cleanQuery.length < 2) return [];
+
+  try {
+    const res = await fetch(`${API_BASE}/delivery/novaposhta/cities?query=${encodeURIComponent(cleanQuery)}`);
+    if (res.ok) {
+      const json = await res.json();
+      if (Array.isArray(json.data)) {
+        return json.data;
+      }
+    }
+  } catch (err) {
+    console.warn('[dashboard] searchCities failed:', err);
+  }
+
+  return [];
+}
+
+export async function fetchWarehouses(
+  cityRef: string,
+  search?: string
+): Promise<WarehouseOption[]> {
+  if (!cityRef) return [];
+
+  const cleanSearch = search ? search.trim() : '';
+
+  try {
+    const params = new URLSearchParams({ cityRef, type: 'branch' });
+    if (cleanSearch) {
+      params.set('search', cleanSearch);
+    }
+
+    const res = await fetch(`${API_BASE}/delivery/novaposhta/warehouses?${params.toString()}`);
+    if (res.ok) {
+      const json = await res.json();
+      if (Array.isArray(json.data)) {
+        return json.data;
+      }
+    }
+  } catch (err) {
+    console.warn('[dashboard] fetchWarehouses failed:', err);
+  }
+
+  return [];
+}
+
+export async function resolveNpSenderProfile(
+  apiKey: string
+): Promise<{
+  success: boolean;
+  data?: {
+    senderRef: string;
+    contactSenderRef: string;
+    senderCityRef: string;
+    senderCityName: string;
+    senderWarehouseRef: string;
+    senderWarehouseName: string;
+  };
+  message?: string;
+}> {
+  try {
+    const res = await fetch(`${API_BASE}/seller/np/resolve-sender`, {
+      method: 'POST',
+      headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({ apiKey }),
+    });
+    const json = await res.json();
+    return json;
+  } catch (err: any) {
+    return { success: false, message: err?.message || 'Помилка запиту' };
+  }
 }
 
 export async function updateSettings(

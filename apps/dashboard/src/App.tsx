@@ -62,8 +62,10 @@ export const App: React.FC = () => {
     monoTokenMasked: '',
     npConnected: false,
     npApiKeyMasked: '',
-    senderCity: 'Київ',
-    senderWarehouse: 'Відділення №42 (вул. Саксаганського, 119)',
+    senderCity: '',
+    senderCityRef: '',
+    senderWarehouse: '',
+    senderWarehouseRef: '',
   });
 
   // Тост-сповіщення

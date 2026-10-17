@@ -9,13 +9,55 @@ const updateSettingsSchema = z.object({
   monoToken: z.string().trim().optional(),
   npApiKey: z.string().trim().optional(),
   senderCity: z.string().trim().optional(),
+  senderCityRef: z.string().trim().optional(),
   senderWarehouse: z.string().trim().optional(),
+  senderWarehouseRef: z.string().trim().optional(),
   igAccessToken: z.string().trim().optional(),
   igUserId: z.string().trim().optional(),
   igUsername: z.string().trim().optional(),
 });
 
+const resolveNpSenderSchema = z.object({
+  apiKey: z.string().trim().min(1, 'API-ключ обов’язковий'),
+});
+
 export const sellerRoutes: FastifyPluginAsync = async (fastify) => {
+  /**
+   * POST /api/seller/np/resolve-sender
+   * Отримання профілю та авто-заповнення міста і відділення за введеним API-ключем Нової Пошти
+   */
+  fastify.post('/np/resolve-sender', async (request, reply) => {
+    const authSeller = extractSellerFromRequest(request);
+    if (!authSeller) {
+      return reply.unauthorized('Необхідна авторизація через Instagram');
+    }
+
+    const parseResult = resolveNpSenderSchema.safeParse(request.body);
+    if (!parseResult.success) {
+      return reply.badRequest(parseResult.error.errors[0]?.message);
+    }
+
+    const { apiKey } = parseResult.data;
+    const npService = new NovaPoshtaService(apiKey, fastify.redis);
+    const profile = await npService.getSenderProfile(apiKey);
+
+    if (!profile) {
+      return reply.badRequest('Недійсний API-ключ або помилка доступу до Нової Пошти');
+    }
+
+    return {
+      success: true,
+      data: {
+        senderRef: profile.senderRef,
+        contactSenderRef: profile.contactSenderRef,
+        senderCityRef: profile.senderCityRef || '',
+        senderCityName: profile.senderCityName || '',
+        senderWarehouseRef: profile.senderWarehouseRef || '',
+        senderWarehouseName: profile.senderWarehouseName || '',
+      },
+    };
+  });
+
   /**
    * GET /api/seller/settings
    * Отримання поточних налаштувань інтеграцій авторизованого продавця
@@ -51,8 +93,10 @@ export const sellerRoutes: FastifyPluginAsync = async (fastify) => {
         npApiKeyMasked: seller.npApiKey
           ? seller.npApiKey.substring(0, 8) + '••••••••••••••••'
           : '',
-        senderCity: 'Київ',
-        senderWarehouse: 'Відділення №42 (вул. Саксаганського, 119)',
+        senderCity: seller.senderCity || '',
+        senderCityRef: seller.npDefaultCityRef || '',
+        senderWarehouse: seller.senderWarehouse || '',
+        senderWarehouseRef: seller.senderWarehouseRef || '',
       },
     };
   });
@@ -72,7 +116,17 @@ export const sellerRoutes: FastifyPluginAsync = async (fastify) => {
       return reply.badRequest(parseResult.error.errors[0]?.message);
     }
 
-    const { monoToken, npApiKey, igAccessToken, igUserId, igUsername } = parseResult.data;
+    const {
+      monoToken,
+      npApiKey,
+      senderCity,
+      senderCityRef,
+      senderWarehouse,
+      senderWarehouseRef,
+      igAccessToken,
+      igUserId,
+      igUsername,
+    } = parseResult.data;
 
     const [seller] = await fastify.db
       .select()
@@ -101,7 +155,18 @@ export const sellerRoutes: FastifyPluginAsync = async (fastify) => {
           if (profile) {
             updateData.npSenderRef = profile.senderRef;
             updateData.npContactSenderRef = profile.contactSenderRef;
-            updateData.npDefaultCityRef = profile.senderCityRef;
+            if (senderCityRef === undefined && profile.senderCityRef) {
+              updateData.npDefaultCityRef = profile.senderCityRef;
+            }
+            if (senderCity === undefined && profile.senderCityName) {
+              updateData.senderCity = profile.senderCityName;
+            }
+            if (senderWarehouseRef === undefined && profile.senderWarehouseRef) {
+              updateData.senderWarehouseRef = profile.senderWarehouseRef;
+            }
+            if (senderWarehouse === undefined && profile.senderWarehouseName) {
+              updateData.senderWarehouse = profile.senderWarehouseName;
+            }
           }
         } catch (err: any) {
           fastify.log.warn({ err: err.message }, 'Failed to fetch Nova Poshta sender profile on settings save');
@@ -111,8 +176,16 @@ export const sellerRoutes: FastifyPluginAsync = async (fastify) => {
         updateData.npSenderRef = null;
         updateData.npContactSenderRef = null;
         updateData.npDefaultCityRef = null;
+        updateData.senderCity = null;
+        updateData.senderWarehouse = null;
+        updateData.senderWarehouseRef = null;
       }
     }
+
+    if (senderCity !== undefined) updateData.senderCity = senderCity || null;
+    if (senderCityRef !== undefined) updateData.npDefaultCityRef = senderCityRef || null;
+    if (senderWarehouse !== undefined) updateData.senderWarehouse = senderWarehouse || null;
+    if (senderWarehouseRef !== undefined) updateData.senderWarehouseRef = senderWarehouseRef || null;
 
     if (igAccessToken !== undefined) updateData.igAccessToken = igAccessToken || null;
     if (igUserId !== undefined) updateData.igUserId = igUserId || null;

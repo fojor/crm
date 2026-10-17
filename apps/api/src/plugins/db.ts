@@ -15,6 +15,9 @@ const dbPlugin: FastifyPluginAsync = async (fastify) => {
     await db.execute(sql`ALTER TABLE conversations ADD COLUMN IF NOT EXISTS customer_avatar text;`);
     await db.execute(sql`ALTER TABLE conversations ADD COLUMN IF NOT EXISTS unread_count integer DEFAULT 0 NOT NULL;`);
     await db.execute(sql`ALTER TABLE messages ADD COLUMN IF NOT EXISTS reaction text;`);
+    await db.execute(sql`ALTER TABLE sellers ADD COLUMN IF NOT EXISTS sender_city text;`);
+    await db.execute(sql`ALTER TABLE sellers ADD COLUMN IF NOT EXISTS sender_warehouse text;`);
+    await db.execute(sql`ALTER TABLE sellers ADD COLUMN IF NOT EXISTS sender_warehouse_ref text;`);
     await db.execute(sql`DO $$ BEGIN
       CREATE TYPE feedback_type AS ENUM ('PRO_WAITLIST', 'FEATURE_REQUEST', 'GENERAL_FEEDBACK');
     EXCEPTION

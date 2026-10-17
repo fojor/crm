@@ -66,7 +66,7 @@ export function createOrderWorker(
             if (profile) {
               senderRef = profile.senderRef;
               contactSenderRef = profile.contactSenderRef;
-              senderCityRef = profile.senderCityRef || senderCityRef;
+              senderCityRef = seller?.npDefaultCityRef || profile.senderCityRef || senderCityRef;
               senderPhone = profile.senderPhone || senderPhone;
 
               if (seller) {
@@ -76,6 +76,9 @@ export function createOrderWorker(
                     npSenderRef: senderRef,
                     npContactSenderRef: contactSenderRef,
                     npDefaultCityRef: senderCityRef,
+                    senderCity: seller.senderCity || profile.senderCityName || null,
+                    senderWarehouseRef: seller.senderWarehouseRef || profile.senderWarehouseRef || null,
+                    senderWarehouse: seller.senderWarehouse || profile.senderWarehouseName || null,
                     updatedAt: new Date(),
                   })
                   .where(eq(sellers.id, seller.id));
@@ -86,7 +89,8 @@ export function createOrderWorker(
           }
         }
 
-        const senderWarehouseRef = '1ec09d88-e1c2-11e3-8c4a-0050568002cf';
+        const senderWarehouseRef =
+          seller?.senderWarehouseRef || '1ec09d88-e1c2-11e3-8c4a-0050568002cf';
 
         if (senderRef && contactSenderRef) {
           try {

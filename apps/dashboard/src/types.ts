@@ -40,6 +40,21 @@ export interface Order {
   date: string;
 }
 
+export interface CityOption {
+  ref: string;
+  name: string;
+  area: string;
+  region?: string;
+  present: string;
+}
+
+export interface WarehouseOption {
+  ref: string;
+  name: string;
+  number: string;
+  type: 'branch' | 'postomat';
+}
+
 export interface SellerSettings {
   igUsername: string;
   igConnected: boolean;
@@ -50,5 +65,7 @@ export interface SellerSettings {
   npApiKeyMasked: string;
   npApiKey?: string;
   senderCity: string;
+  senderCityRef?: string;
   senderWarehouse: string;
+  senderWarehouseRef?: string;
 }

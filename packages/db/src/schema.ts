@@ -37,6 +37,9 @@ export const sellers = pgTable('sellers', {
   npSenderRef: text('np_sender_ref'),             // Ref контрагента відправника
   npContactSenderRef: text('np_contact_sender_ref'), // Ref контактної особи
   npDefaultCityRef: text('np_default_city_ref'),
+  senderCity: text('sender_city'),
+  senderWarehouse: text('sender_warehouse'),
+  senderWarehouseRef: text('sender_warehouse_ref'),
   monoToken: text('mono_token'),
   
   createdAt: timestamp('created_at').defaultNow().notNull(),
