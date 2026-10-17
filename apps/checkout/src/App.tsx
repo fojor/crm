@@ -43,6 +43,7 @@ export default function App() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [isSuccessModalOpen, setIsSuccessModalOpen] = useState(false);
+  const [isPaid, setIsPaid] = useState(false);
   const [generatedTtn, setGeneratedTtn] = useState('');
 
   const showToast = (msg: string) => {
@@ -64,6 +65,7 @@ export default function App() {
     // Перевірка чи повернення після оплати
     const statusParam = searchParams.get('status');
     if (statusParam === 'success') {
+      setIsPaid(true);
       setIsSuccessModalOpen(true);
     }
 
@@ -76,6 +78,7 @@ export default function App() {
           setPhone(clean);
         }
         if (data.status === 'PAID') {
+          setIsPaid(true);
           setIsSuccessModalOpen(true);
           if (data.ttnNumber) setGeneratedTtn(data.ttnNumber);
         }
@@ -132,16 +135,19 @@ export default function App() {
         window.location.href = res.paymentUrl;
       } else if (res.status === 'already_paid') {
         setGeneratedTtn(res.ttnNumber || '2045 0912 3456 78');
+        setIsPaid(true);
         setIsSuccessModalOpen(true);
       } else {
         // Симуляція для тестового середовища
         setGeneratedTtn('2045 ' + Math.floor(1000000000 + Math.random() * 9000000000));
+        setIsPaid(true);
         setIsSuccessModalOpen(true);
       }
     } catch (err: any) {
       // Якщо це демо-режим, дозволяємо симуляцію успішної оплати без помилки
       if (isDemo || orderId === 'k9x2w1' || orderId === 'demo') {
         setGeneratedTtn('2045 ' + Math.floor(1000000000 + Math.random() * 9000000000));
+        setIsPaid(true);
         setIsSuccessModalOpen(true);
       } else {
         showToast(err.message || 'Помилка під час ініціалізації оплати');
@@ -171,36 +177,141 @@ export default function App() {
 
         <Header shop={order.shop} orderId={order.id} />
 
-        {/* Скрол-зона форми */}
-        <div className="flex-1 overflow-y-auto px-5 py-4 space-y-5">
-          <ProductCard title={order.description} amountKopiykas={order.amount} />
+        {isPaid ? (
+          <div className="flex-1 flex flex-col justify-between overflow-y-auto">
+            {/* Банер-підказка для повернення в чат Instagram */}
+            <div className="bg-gradient-to-r from-indigo-950 via-slate-900 to-indigo-950 border-b border-indigo-500/30 px-4 py-2.5 flex items-center justify-between text-xs text-indigo-200 shrink-0">
+              <span className="flex items-center gap-2">
+                <span className="text-base text-indigo-400 font-bold animate-pulse">↖</span>
+                <span>Натисніть <strong>✕</strong> у верхньому кутку, щоб повернутися в чат</span>
+              </span>
+            </div>
 
-          <RecipientForm
-            fullName={fullName}
-            onFullNameChange={setFullName}
-            phone={phone}
-            onPhoneChange={setPhone}
-          />
+            <div className="p-5 space-y-4">
+              {/* Статус успіху */}
+              <div className="bg-emerald-500/10 border border-emerald-500/30 rounded-2xl p-5 text-center space-y-2">
+                <div className="w-12 h-12 rounded-full bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center mx-auto text-emerald-400">
+                  <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M5 13l4 4L19 7" />
+                  </svg>
+                </div>
+                <h2 className="text-lg font-bold text-white">Оплата успішна!</h2>
+                <p className="text-xs text-slate-300">
+                  Замовлення <span className="font-mono text-emerald-400 font-semibold">#{order.id}</span> успішно оплачено
+                </p>
+                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/20 text-emerald-300 text-[11px] font-medium">
+                  <span>Сплачено {Math.round(order.amount / 100).toLocaleString('uk-UA')} грн</span>
+                  <span>•</span>
+                  <span>Monobank ✓</span>
+                </div>
+              </div>
 
-          <DeliverySection
-            selectedCity={selectedCity}
-            onCitySelect={setSelectedCity}
-            deliveryType={deliveryType}
-            onDeliveryTypeChange={setDeliveryType}
-            selectedWarehouse={selectedWarehouse}
-            onWarehouseSelect={setSelectedWarehouse}
-          />
+              {/* Картка ТТН Нової Пошти */}
+              <div className="bg-slate-800/80 border border-slate-700/80 rounded-2xl p-4 space-y-3">
+                <div className="flex items-center justify-between text-xs text-slate-400 pb-2 border-b border-slate-700/60">
+                  <span className="flex items-center gap-1.5 font-medium text-white">
+                    <span className="w-2 h-2 rounded-full bg-np"></span>
+                    Експрес-накладна Нової Пошти
+                  </span>
+                  <span className="text-emerald-400 font-mono text-[11px]">Створено</span>
+                </div>
 
-          <MonobankBadge />
+                <div className="flex items-center justify-between">
+                  <span className="font-mono text-base sm:text-lg font-bold text-white tracking-wider">
+                    {generatedTtn || order.ttnNumber || '2045 0912 3456 78'}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      navigator.clipboard.writeText((generatedTtn || order.ttnNumber || '').replace(/\s+/g, ''));
+                      showToast('Номер ТТН скопійовано!');
+                    }}
+                    className="p-2 rounded-lg bg-slate-700/80 hover:bg-slate-600 text-slate-300 transition-colors flex items-center gap-1 text-xs"
+                  >
+                    <span>Скопіювати</span>
+                  </button>
+                </div>
 
-          <NovaPoshtaDirectGuarantee />
-        </div>
+                <div className="text-xs text-slate-300 pt-1 space-y-1.5">
+                  <div className="flex justify-between">
+                    <span className="text-slate-400">Отримувач:</span>
+                    <span className="text-white font-medium">{fullName || order.customerName || 'Отримувач'}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-slate-400">Доставка:</span>
+                    <span className="text-white font-medium text-right max-w-[200px] truncate">
+                      {selectedCity ? `${selectedCity.name}, ` : ''}{selectedWarehouse?.name || order.deliveryWarehouseRef || 'Відділення Нової Пошти'}
+                    </span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-slate-400">Товар:</span>
+                    <span className="text-white font-medium truncate max-w-[200px]">{order.description}</span>
+                  </div>
+                </div>
+              </div>
 
-        <Footer
-          amountKopiykas={order.amount}
-          isSubmitting={isSubmitting}
-          onSubmit={handlePaymentSubmit}
-        />
+              {/* Повідомлення про Direct */}
+              <div className="bg-indigo-500/10 border border-indigo-500/20 rounded-xl p-3 flex items-center gap-3">
+                <div className="w-8 h-8 rounded-lg bg-indigo-500/20 text-indigo-400 flex items-center justify-center flex-shrink-0">
+                  <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      strokeWidth="2"
+                      d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z"
+                    />
+                  </svg>
+                </div>
+                <p className="text-xs text-indigo-200">
+                  Чек та ТТН також продубльовано вам у повідомленнях <strong className="text-white">Instagram Direct</strong> від магазину.
+                </p>
+              </div>
+            </div>
+
+            {/* Нижня плашка завершення */}
+            <div className="p-4 border-t border-slate-800/80 bg-slate-900/95 space-y-2">
+              <div className="w-full py-3.5 px-4 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs text-center font-medium flex items-center justify-center gap-2">
+                <svg className="w-4 h-4 text-emerald-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M5 13l4 4L19 7" />
+                </svg>
+                <span>Замовлення завершено • Натисніть <strong>✕</strong> угорі для виходу</span>
+              </div>
+            </div>
+          </div>
+        ) : (
+          <>
+            {/* Скрол-зона форми */}
+            <div className="flex-1 overflow-y-auto px-5 py-4 space-y-5">
+              <ProductCard title={order.description} amountKopiykas={order.amount} />
+
+              <RecipientForm
+                fullName={fullName}
+                onFullNameChange={setFullName}
+                phone={phone}
+                onPhoneChange={setPhone}
+              />
+
+              <DeliverySection
+                selectedCity={selectedCity}
+                onCitySelect={setSelectedCity}
+                deliveryType={deliveryType}
+                onDeliveryTypeChange={setDeliveryType}
+                selectedWarehouse={selectedWarehouse}
+                onWarehouseSelect={setSelectedWarehouse}
+              />
+
+              <MonobankBadge />
+
+              <NovaPoshtaDirectGuarantee />
+            </div>
+
+            <Footer
+              amountKopiykas={order.amount}
+              isSubmitting={isSubmitting}
+              onSubmit={handlePaymentSubmit}
+            />
+          </>
+        )}
       </main>
 
       {/* Модальне вікно успішної оплати */}
