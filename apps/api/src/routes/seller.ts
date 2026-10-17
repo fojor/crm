@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { eq, sellers } from '@crm/db';
 import { env } from '../config/env';
 import { extractSellerFromRequest } from '../utils/jwt';
+import { NovaPoshtaService } from '../services/nova-poshta';
 
 const updateSettingsSchema = z.object({
   monoToken: z.string().trim().optional(),
@@ -83,11 +84,34 @@ export const sellerRoutes: FastifyPluginAsync = async (fastify) => {
       return reply.notFound('Профіль продавця не знайдено');
     }
 
+    const effectiveApiKey = npApiKey || seller.npApiKey;
+    let npSenderRef = seller.npSenderRef;
+    let npContactSenderRef = seller.npContactSenderRef;
+    let npDefaultCityRef = seller.npDefaultCityRef;
+
+    // Якщо ключ оновлено або профілю ще немає в базі, автоматично отримуємо дані відправника з Нової Пошти
+    if (effectiveApiKey && (!npSenderRef || npApiKey)) {
+      try {
+        const npService = new NovaPoshtaService(effectiveApiKey, fastify.redis);
+        const profile = await npService.getSenderProfile(effectiveApiKey);
+        if (profile) {
+          npSenderRef = profile.senderRef;
+          npContactSenderRef = profile.contactSenderRef;
+          npDefaultCityRef = profile.senderCityRef;
+        }
+      } catch (err: any) {
+        fastify.log.warn({ err: err.message }, 'Failed to fetch Nova Poshta sender profile on settings save');
+      }
+    }
+
     await fastify.db
       .update(sellers)
       .set({
         monoToken: monoToken || seller.monoToken,
         npApiKey: npApiKey || seller.npApiKey,
+        npSenderRef: npSenderRef || seller.npSenderRef,
+        npContactSenderRef: npContactSenderRef || seller.npContactSenderRef,
+        npDefaultCityRef: npDefaultCityRef || seller.npDefaultCityRef,
         igAccessToken: igAccessToken || seller.igAccessToken,
         igUserId: igUserId || seller.igUserId,
         igUsername: igUsername || seller.igUsername,

@@ -301,11 +301,82 @@ export class NovaPoshtaService {
   }
 
   /**
+   * Отримання профілю відправника за API-ключем (SenderRef, ContactSenderRef, Phone, CityRef)
+   */
+  async getSenderProfile(apiKey: string): Promise<{
+    senderRef: string;
+    contactSenderRef: string;
+    senderPhone: string;
+    senderCityRef: string;
+  } | null> {
+    if (!apiKey) return null;
+
+    try {
+      // 1. Отримуємо контрагента відправника
+      const cpResponse = await fetch(NP_API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          apiKey,
+          modelName: 'Counterparty',
+          calledMethod: 'getCounterparties',
+          methodProperties: {
+            CounterpartyProperty: 'Sender',
+          },
+        }),
+      });
+      const cpJson = (await cpResponse.json()) as any;
+      if (!cpJson.success || !cpJson.data?.[0]?.Ref) {
+        return null;
+      }
+
+      const senderRef = cpJson.data[0].Ref;
+      const senderCityRef =
+        cpJson.data[0].City && cpJson.data[0].City !== '00000000-0000-0000-0000-000000000000'
+          ? cpJson.data[0].City
+          : '8d5a980d-391c-11dd-90d9-001a92567626'; // Київ default
+
+      // 2. Отримуємо контактну особу відправника
+      const contactResponse = await fetch(NP_API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          apiKey,
+          modelName: 'Counterparty',
+          calledMethod: 'getCounterpartyContactPersons',
+          methodProperties: {
+            Ref: senderRef,
+          },
+        }),
+      });
+      const contactJson = (await contactResponse.json()) as any;
+      const contactSenderRef = contactJson.data?.[0]?.Ref || '';
+      const senderPhone = contactJson.data?.[0]?.Phones || '380671112233';
+
+      return {
+        senderRef,
+        contactSenderRef,
+        senderPhone,
+        senderCityRef,
+      };
+    } catch (err) {
+      console.error('[NovaPoshta] Failed to get sender profile:', err);
+      return null;
+    }
+  }
+
+  /**
    * Створення експрес-накладної (ТТН)
    */
   async createWaybill(params: CreateWaybillParams): Promise<{ ttnNumber: string; ref: string }> {
-    // В тестовому режимі без ключа повертаємо реалістичний тестовий номер
-    if (!params.apiKey) {
+    // В тестовому режимі або при mock-параметрах повертаємо реалістичний тестовий номер
+    if (
+      !params.apiKey ||
+      !params.senderRef ||
+      params.senderRef.includes('mock') ||
+      params.senderWarehouseRef?.includes('mock') ||
+      params.contactSenderRef?.includes('mock')
+    ) {
       const randomDigits = Math.floor(1000000000 + Math.random() * 9000000000);
       return {
         ttnNumber: `2045${randomDigits}`,
