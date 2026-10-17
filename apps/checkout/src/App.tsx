@@ -7,6 +7,7 @@ import { MonobankBadge } from './components/MonobankBadge';
 import { NovaPoshtaDirectGuarantee } from './components/NovaPoshtaDirectGuarantee';
 import { Footer } from './components/Footer';
 import { SuccessModal } from './components/SuccessModal';
+import { MonobankPaymentScreen } from './components/MonobankPaymentScreen';
 import { Toast } from './components/Toast';
 import { OrderDetails, CityOption, WarehouseOption } from './types';
 import { fetchOrder, submitPayment } from './api/client';
@@ -41,6 +42,7 @@ export default function App() {
 
   // UI State
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isMonobankStep, setIsMonobankStep] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [isSuccessModalOpen, setIsSuccessModalOpen] = useState(false);
   const [isPaid, setIsPaid] = useState(false);
@@ -61,6 +63,12 @@ export default function App() {
 
     setOrderId(currentSlug);
     setIsDemo(currentSlug === 'k9x2w1' || currentSlug === 'demo' || searchParams.get('demo') === 'true');
+
+    // Перевірка чи прямий перехід на етап Monobank
+    const stepParam = searchParams.get('step');
+    if (stepParam === 'monobank') {
+      setIsMonobankStep(true);
+    }
 
     // Перевірка чи повернення після оплати
     const statusParam = searchParams.get('status');
@@ -131,12 +139,23 @@ export default function App() {
       const res = await submitPayment(orderId, validationResult.data);
 
       if (res.paymentUrl) {
-        // Редирект на захищену сторінку оплати Monobank
-        window.location.href = res.paymentUrl;
+        if (
+          res.paymentUrl.includes('step=monobank') ||
+          isDemo ||
+          orderId === 'k9x2w1' ||
+          orderId === 'demo'
+        ) {
+          setIsMonobankStep(true);
+        } else {
+          // Редирект на захищену сторінку оплати Monobank
+          window.location.href = res.paymentUrl;
+        }
       } else if (res.status === 'already_paid') {
         setGeneratedTtn(res.ttnNumber || '2045 0912 3456 78');
         setIsPaid(true);
         setIsSuccessModalOpen(true);
+      } else if (isDemo || orderId === 'k9x2w1' || orderId === 'demo') {
+        setIsMonobankStep(true);
       } else {
         // Симуляція для тестового середовища
         setGeneratedTtn('2045 ' + Math.floor(1000000000 + Math.random() * 9000000000));
@@ -144,11 +163,9 @@ export default function App() {
         setIsSuccessModalOpen(true);
       }
     } catch (err: any) {
-      // Якщо це демо-режим, дозволяємо симуляцію успішної оплати без помилки
+      // Якщо це демо-режим, відкриваємо етап оплати в Monobank
       if (isDemo || orderId === 'k9x2w1' || orderId === 'demo') {
-        setGeneratedTtn('2045 ' + Math.floor(1000000000 + Math.random() * 9000000000));
-        setIsPaid(true);
-        setIsSuccessModalOpen(true);
+        setIsMonobankStep(true);
       } else {
         showToast(err.message || 'Помилка під час ініціалізації оплати');
       }
@@ -167,7 +184,7 @@ export default function App() {
 
       {/* Головний мобільний контейнер чекауту (для Instagram In-App Browser) */}
       <main className="w-full max-w-md bg-slate-900/90 sm:border sm:border-slate-800/80 sm:rounded-3xl shadow-card backdrop-blur-xl flex flex-col min-h-screen sm:min-h-0 sm:max-h-[92vh] overflow-hidden transition-all duration-300">
-        {isDemo && (
+        {isDemo && !isMonobankStep && (
           <div className="bg-gradient-to-r from-indigo-600 via-indigo-700 to-purple-600 text-white text-[11px] font-medium px-4 py-1.5 flex items-center justify-between shrink-0 shadow-sm">
             <span className="flex items-center gap-1.5">
               <span>✨</span>
@@ -179,9 +196,35 @@ export default function App() {
           </div>
         )}
 
-        <Header shop={order.shop} orderId={order.id} />
+        {isMonobankStep ? (
+          <MonobankPaymentScreen
+            amountKopiykas={order.amount}
+            description={order.description}
+            orderId={order.id}
+            shopName={order.shop?.name || '@linen_mood.ua'}
+            customerName={fullName}
+            onSuccess={() => {
+              setIsMonobankStep(false);
+              setGeneratedTtn('2045 ' + Math.floor(1000000000 + Math.random() * 9000000000));
+              setIsPaid(true);
+              setIsSuccessModalOpen(true);
+              const newUrl = new URL(window.location.href);
+              newUrl.searchParams.delete('step');
+              newUrl.searchParams.set('status', 'success');
+              window.history.replaceState({}, '', newUrl.toString());
+            }}
+            onCancel={() => {
+              setIsMonobankStep(false);
+              const newUrl = new URL(window.location.href);
+              newUrl.searchParams.delete('step');
+              window.history.replaceState({}, '', newUrl.toString());
+            }}
+          />
+        ) : (
+          <>
+            <Header shop={order.shop} orderId={order.id} />
 
-        {isPaid ? (
+            {isPaid ? (
           <div className="flex-1 flex flex-col justify-between overflow-y-auto">
             {/* Банер статусу повернення */}
             {isInstagramBrowser ? (
@@ -366,6 +409,8 @@ export default function App() {
               isSubmitting={isSubmitting}
               onSubmit={handlePaymentSubmit}
             />
+          </>
+        )}
           </>
         )}
       </main>

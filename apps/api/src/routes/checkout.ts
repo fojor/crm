@@ -12,11 +12,34 @@ export const checkoutRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get('/:id', async (request, reply) => {
     const { id } = request.params as { id: string };
 
-    const [order] = await fastify.db
+    let [order] = await fastify.db
       .select()
       .from(orders)
       .where(eq(orders.id, id))
       .limit(1);
+
+    if (!order && (id === 'k9x2w1' || id === 'demo')) {
+      return {
+        id: 'k9x2w1',
+        amount: 145000, // 1 450 грн
+        description: 'Лляна сорочка Oversize (Беж, L)',
+        status: 'DRAFT',
+        customerName: 'Коваль Олена',
+        customerPhone: '+380971234567',
+        deliveryCityRef: '8d5a980d-391c-11dd-90d9-001a92567626',
+        deliveryCityName: 'Київ',
+        deliveryWarehouseRef: 'wh-1-kyiv',
+        deliveryWarehouseNum: '1',
+        ttnNumber: null,
+        shop: {
+          id: 'linen_mood',
+          username: 'linen_mood.ua',
+          name: '@linen_mood.ua',
+          avatarUrl:
+            'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100&h=100&fit=crop&crop=faces',
+        },
+      };
+    }
 
     if (!order) {
       return reply.notFound('Замовлення не знайдено або термін дії посилання закінчився');
@@ -66,6 +89,25 @@ export const checkoutRoutes: FastifyPluginAsync = async (fastify) => {
 
     const formData = parseResult.data;
 
+    // Визначаємо хост клієнта для редіректу Monobank після оплати:
+    const protocol = request.headers['x-forwarded-proto'] || 'http';
+    const host = request.headers.host || `localhost:${env.PORT}`;
+    const baseUrl = `${protocol}://${host}`;
+    const isProd = env.NODE_ENV === 'production' || host.includes('indirect.biz');
+    let clientHost = request.headers.origin;
+    if (!clientHost || (isProd && clientHost.includes('localhost'))) {
+      clientHost = isProd ? 'https://pay.indirect.biz' : 'http://localhost:5173';
+    }
+
+    // Демо-режим оплати для тестового замовлення k9x2w1 / demo
+    if (id === 'k9x2w1' || id === 'demo') {
+      return {
+        paymentUrl: `${clientHost}/${id}?step=monobank`,
+        invoiceId: `demo-inv-${Date.now()}`,
+        status: 'PROCESSING',
+      };
+    }
+
     // 1. Пошук замовлення
     const [order] = await fastify.db
       .select()
@@ -111,18 +153,6 @@ export const checkoutRoutes: FastifyPluginAsync = async (fastify) => {
     const monoService = new MonobankService(monoToken, fastify.redis);
 
     // 4. Створення рахунку в Monobank
-    const protocol = request.headers['x-forwarded-proto'] || 'http';
-    const host = request.headers.host || `localhost:${env.PORT}`;
-    const baseUrl = `${protocol}://${host}`;
-    
-    // Визначаємо хост для редіректу Monobank після оплати:
-    // Якщо запит на продакшені або origin відсутній, використовуємо https://pay.indirect.biz
-    const isProd = env.NODE_ENV === 'production' || host.includes('indirect.biz');
-    let clientHost = request.headers.origin;
-    if (!clientHost || (isProd && clientHost.includes('localhost'))) {
-      clientHost = isProd ? 'https://pay.indirect.biz' : 'http://localhost:5173';
-    }
-
     const invoice = await monoService.createInvoice({
       orderId: order.id,
       amount: order.amount / 100, // конвертуємо з копійок у гривні
