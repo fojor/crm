@@ -153,7 +153,7 @@ export function HeroSection({
               </div>
               <div className="p-2.5 rounded-xl bg-slate-900 border border-slate-800 flex items-center justify-between">
                 <span className="text-slate-400">Час менеджера:</span>
-                <span className="font-bold text-indigo-400">0 секунд</span>
+                <span className="font-bold text-indigo-400">5 секунд</span>
               </div>
             </div>
 
