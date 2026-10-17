@@ -157,6 +157,10 @@ export default function App() {
     }
   };
 
+  const isInstagramBrowser =
+    typeof navigator !== 'undefined' &&
+    /Instagram|FBAN|FBAV/i.test(navigator.userAgent || '');
+
   return (
     <>
       <Toast message={toastMessage} />
@@ -179,13 +183,22 @@ export default function App() {
 
         {isPaid ? (
           <div className="flex-1 flex flex-col justify-between overflow-y-auto">
-            {/* Банер-підказка для повернення в чат Instagram */}
-            <div className="bg-gradient-to-r from-indigo-950 via-slate-900 to-indigo-950 border-b border-indigo-500/30 px-4 py-2.5 flex items-center justify-between text-xs text-indigo-200 shrink-0">
-              <span className="flex items-center gap-2">
-                <span className="text-base text-indigo-400 font-bold animate-pulse">↖</span>
-                <span>Натисніть <strong>✕</strong> у верхньому кутку, щоб повернутися в чат</span>
-              </span>
-            </div>
+            {/* Банер статусу повернення */}
+            {isInstagramBrowser ? (
+              <div className="bg-gradient-to-r from-indigo-950 via-slate-900 to-indigo-950 border-b border-indigo-500/30 px-4 py-2.5 flex items-center justify-between text-xs text-indigo-200 shrink-0">
+                <span className="flex items-center gap-2">
+                  <span className="text-base text-indigo-400 font-bold animate-pulse">↖</span>
+                  <span>Натисніть <strong>✕</strong> у верхньому кутку, щоб повернутися в чат</span>
+                </span>
+              </div>
+            ) : (
+              <div className="bg-gradient-to-r from-emerald-950 via-slate-900 to-emerald-950 border-b border-emerald-500/30 px-4 py-2.5 flex items-center justify-between text-xs text-emerald-200 shrink-0">
+                <span className="flex items-center gap-2">
+                  <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
+                  <span>Оплата підтверджена • Чек сформовано</span>
+                </span>
+              </div>
+            )}
 
             <div className="p-5 space-y-4">
               {/* Статус успіху */}
@@ -270,12 +283,33 @@ export default function App() {
 
             {/* Нижня плашка завершення */}
             <div className="p-4 border-t border-slate-800/80 bg-slate-900/95 space-y-2">
-              <div className="w-full py-3.5 px-4 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs text-center font-medium flex items-center justify-center gap-2">
-                <svg className="w-4 h-4 text-emerald-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M5 13l4 4L19 7" />
-                </svg>
-                <span>Замовлення завершено • Натисніть <strong>✕</strong> угорі для виходу</span>
-              </div>
+              {isInstagramBrowser ? (
+                <div className="w-full py-3.5 px-4 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs text-center font-medium flex items-center justify-center gap-2">
+                  <svg className="w-4 h-4 text-emerald-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M5 13l4 4L19 7" />
+                  </svg>
+                  <span>Замовлення завершено • Натисніть <strong>✕</strong> угорі для виходу</span>
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  <a
+                    href={
+                      order.shop?.username
+                        ? `https://ig.me/m/${order.shop.username.replace(/^@/, '')}`
+                        : 'instagram://direct-inbox'
+                    }
+                    className="w-full py-3.5 px-4 rounded-xl bg-gradient-to-r from-pink-500 via-purple-600 to-indigo-600 hover:from-pink-600 hover:via-purple-700 hover:to-indigo-700 text-white text-sm font-semibold flex items-center justify-center gap-2 shadow-lg shadow-purple-500/25 transition-all text-center"
+                  >
+                    <svg className="w-4 h-4 fill-current shrink-0" viewBox="0 0 24 24">
+                      <path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zm0-2.163c-3.259 0-3.667.014-4.947.072-4.358.2-6.78 2.618-6.98 6.98-.059 1.281-.073 1.689-.073 4.948 0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98 1.281.058 1.689.072 4.948.072 3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98-1.281-.059-1.69-.073-4.949-.073zm0 5.838c-3.403 0-6.162 2.759-6.162 6.162s2.759 6.163 6.162 6.163 6.162-2.759 6.162-6.163c0-3.403-2.759-6.162-6.162-6.162zm0 10.162c-2.209 0-4-1.79-4-4 0-2.209 1.791-4 4-4s4 1.791 4 4c0 2.21-1.791 4-4 4zm6.406-11.845c-.796 0-1.441.645-1.441 1.44s.645 1.44 1.441 1.44c.795 0 1.439-.645 1.439-1.44s-.644-1.44-1.439-1.44z" />
+                    </svg>
+                    <span>Повернутися в додаток Instagram</span>
+                  </a>
+                  <p className="text-[11px] text-slate-400 text-center">
+                    Чек та номер ТТН вже надіслано вам у Direct
+                  </p>
+                </div>
+              )}
             </div>
           </div>
         ) : (

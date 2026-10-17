@@ -114,7 +114,14 @@ export const checkoutRoutes: FastifyPluginAsync = async (fastify) => {
     const protocol = request.headers['x-forwarded-proto'] || 'http';
     const host = request.headers.host || `localhost:${env.PORT}`;
     const baseUrl = `${protocol}://${host}`;
-    const clientHost = request.headers.origin || 'http://localhost:5173';
+    
+    // Визначаємо хост для редіректу Monobank після оплати:
+    // Якщо запит на продакшені або origin відсутній, використовуємо https://pay.indirect.biz
+    const isProd = env.NODE_ENV === 'production' || host.includes('indirect.biz');
+    let clientHost = request.headers.origin;
+    if (!clientHost || (isProd && clientHost.includes('localhost'))) {
+      clientHost = isProd ? 'https://pay.indirect.biz' : 'http://localhost:5173';
+    }
 
     const invoice = await monoService.createInvoice({
       orderId: order.id,
