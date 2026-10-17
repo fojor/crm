@@ -6,10 +6,12 @@ interface ActiveChatProps {
   messages: Message[];
   onBack: () => void;
   onSendMessage: (text: string) => void;
-  onCreateInvoice: (amount: number, description: string) => void;
+  onCreateInvoice: (amount: number, description: string, autoCreateTtn?: boolean) => void;
   onSimulatePaid: (orderId: string) => void;
   onCopyLink: (link: string) => void;
   onReactMessage?: (messageId: string, reaction?: string) => void;
+  isNpConfigured?: boolean;
+  onOpenSettings?: () => void;
 }
 
 export const ActiveChat: React.FC<ActiveChatProps> = ({
@@ -21,12 +23,19 @@ export const ActiveChat: React.FC<ActiveChatProps> = ({
   onSimulatePaid,
   onCopyLink,
   onReactMessage,
+  isNpConfigured = false,
+  onOpenSettings,
 }) => {
   const [inputText, setInputText] = useState('');
   const [isInvoiceDrawerOpen, setIsInvoiceDrawerOpen] = useState(false);
   const [quickAmount, setQuickAmount] = useState('');
   const [quickDesc, setQuickDesc] = useState('');
+  const [autoCreateTtn, setAutoCreateTtn] = useState(isNpConfigured);
   const [activeReactionMsgId, setActiveReactionMsgId] = useState<string | null>(null);
+
+  useEffect(() => {
+    setAutoCreateTtn(Boolean(isNpConfigured));
+  }, [isNpConfigured]);
 
   const longPressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const touchStartPosRef = useRef<{ x: number; y: number } | null>(null);
@@ -102,7 +111,7 @@ export const ActiveChat: React.FC<ActiveChatProps> = ({
       return;
     }
 
-    onCreateInvoice(numAmount, cleanDesc);
+    onCreateInvoice(numAmount, cleanDesc, Boolean(isNpConfigured && autoCreateTtn));
     setQuickAmount('');
     setQuickDesc('');
     setIsInvoiceDrawerOpen(false);

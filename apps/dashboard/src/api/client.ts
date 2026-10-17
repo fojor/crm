@@ -266,7 +266,8 @@ export async function sendMessage(chatId: string, text: string): Promise<Message
 export async function createInvoice(
   chatId: string,
   amount: number,
-  description: string
+  description: string,
+  autoCreateTtn: boolean = true
 ): Promise<{ message: Message; order: Order }> {
   const now = new Date();
   const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
@@ -277,7 +278,7 @@ export async function createInvoice(
       const res = await fetch(`${API_BASE}/conversations/${chatId}/invoice`, {
         method: 'POST',
         headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
-        body: JSON.stringify({ amount, description }),
+        body: JSON.stringify({ amount, description, autoCreateTtn }),
       });
       if (res.ok) {
         const json = await res.json();
