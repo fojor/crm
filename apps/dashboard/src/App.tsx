@@ -290,6 +290,11 @@ export const App: React.FC = () => {
     setActiveChatId(null);
   };
 
+  const handleAccountDeleted = () => {
+    handleLogout();
+    showToast('Акаунт та всі повʼязані дані успішно видалено');
+  };
+
   // Вибір діалогу: негайно завантажуємо повну історію
   const handleSelectChat = (chatId: string) => {
     setActiveChatId(chatId);
@@ -600,7 +605,11 @@ export const App: React.FC = () => {
 
         {/* 3. РОЗДІЛ: НАЛАШТУВАННЯ */}
         {currentTab === 'settings' && (
-          <SettingsView settings={settings} onSave={handleSaveSettings} />
+          <SettingsView
+            settings={settings}
+            onSave={handleSaveSettings}
+            onAccountDeleted={handleAccountDeleted}
+          />
         )}
       </main>
 

@@ -1,6 +1,6 @@
 import { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
-import { eq, sellers } from '@crm/db';
+import { eq, sellers, orders, conversations } from '@crm/db';
 import { env } from '../config/env';
 import { extractSellerFromRequest } from '../utils/jwt';
 import { NovaPoshtaService } from '../services/nova-poshta';
@@ -199,6 +199,53 @@ export const sellerRoutes: FastifyPluginAsync = async (fastify) => {
     return {
       message: 'Налаштування успішно збережено',
       success: true,
+    };
+  });
+
+  /**
+   * DELETE /api/seller/account
+   * Повне видалення акаунту продавця та очищення всіх пов'язаних даних
+   */
+  fastify.delete('/account', async (request, reply) => {
+    const authSeller = extractSellerFromRequest(request);
+    if (!authSeller) {
+      return reply.unauthorized('Необхідна авторизація через Instagram');
+    }
+
+    const sellerId = authSeller.sellerId;
+
+    const [seller] = await fastify.db
+      .select()
+      .from(sellers)
+      .where(eq(sellers.id, sellerId))
+      .limit(1);
+
+    if (!seller) {
+      return reply.notFound('Профіль продавця не знайдено');
+    }
+
+    fastify.log.info({ sellerId, igUsername: seller.igUsername }, 'Starting full account deletion');
+
+    // 1. Видаляємо всі замовлення продавця
+    await fastify.db.delete(orders).where(eq(orders.sellerId, sellerId));
+
+    // 2. Видаляємо діалоги продавця (messages каскадно видаляться за FK)
+    await fastify.db.delete(conversations).where(eq(conversations.sellerId, sellerId));
+
+    // 3. Видаляємо профіль продавця
+    await fastify.db.delete(sellers).where(eq(sellers.id, sellerId));
+
+    // 4. Очищаємо пов'язаний кеш у Redis
+    if (fastify.redis) {
+      await fastify.redis.del(`seller:${sellerId}:session`).catch(() => {});
+      await fastify.redis.del(`seller:${sellerId}:settings`).catch(() => {});
+    }
+
+    fastify.log.info({ sellerId }, 'Seller account and related data successfully purged');
+
+    return {
+      success: true,
+      message: 'Акаунт та всі повʼязані дані успішно видалено',
     };
   });
 };

@@ -1,14 +1,16 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { SellerSettings, CityOption, WarehouseOption } from '../../types';
 import { InstagramIcon, NovaPoshtaIcon } from '../Icons';
-import { searchCities, fetchWarehouses, resolveNpSenderProfile } from '../../api/client';
+import { searchCities, fetchWarehouses, resolveNpSenderProfile, deleteSellerAccount } from '../../api/client';
+import { AlertTriangle, Trash2, Loader2, X } from 'lucide-react';
 
 interface SettingsViewProps {
   settings: SellerSettings;
   onSave: (updated: Partial<SellerSettings>) => void;
+  onAccountDeleted?: () => void;
 }
 
-export const SettingsView: React.FC<SettingsViewProps> = ({ settings, onSave }) => {
+export const SettingsView: React.FC<SettingsViewProps> = ({ settings, onSave, onAccountDeleted }) => {
   const [monoToken, setMonoToken] = useState(settings.monoTokenMasked || '');
   const [npApiKey, setNpApiKey] = useState(settings.npApiKeyMasked || '');
 
@@ -36,6 +38,31 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ settings, onSave }) 
     type: 'success' | 'error' | null;
     message: string;
   }>({ type: null, message: '' });
+
+  // Стан видалення облікового запису (Danger Zone)
+  const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
+  const [deleteConfirmText, setDeleteConfirmText] = useState('');
+  const [isDeletingAccount, setIsDeletingAccount] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+
+  const handleDeleteAccount = async () => {
+    if (deleteConfirmText.trim().toUpperCase() !== 'ВИДАЛИТИ') return;
+    setIsDeletingAccount(true);
+    setDeleteError(null);
+    try {
+      const res = await deleteSellerAccount();
+      if (res.success) {
+        setIsDeleteModalOpen(false);
+        onAccountDeleted?.();
+      } else {
+        setDeleteError(res.message || 'Помилка видалення акаунта');
+      }
+    } catch (err: any) {
+      setDeleteError(err?.message || 'Не вдалося виконати видалення');
+    } finally {
+      setIsDeletingAccount(false);
+    }
+  };
 
   const cityDropdownRef = useRef<HTMLDivElement>(null);
   const cityInputRef = useRef<HTMLInputElement>(null);
@@ -524,6 +551,120 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ settings, onSave }) 
           Зберегти зміни
         </button>
       </form>
+
+      {/* Небезпечна зона (Danger Zone) — Видалення акаунту згідно з Meta/GDPR */}
+      <div className="mt-10 pt-8 border-t border-slate-800">
+        <div className="p-5 sm:p-6 rounded-2xl bg-rose-950/20 border border-rose-900/40 space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="space-y-1">
+              <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-rose-500/10 border border-rose-500/20 text-rose-400 text-[11px] font-semibold">
+                <AlertTriangle className="w-3.5 h-3.5" />
+                <span>Небезпечна зона (Danger Zone)</span>
+              </div>
+              <h3 className="text-sm font-bold text-white">Видалення облікового запису та очищення всіх даних</h3>
+              <p className="text-xs text-slate-400 max-w-2xl leading-relaxed">
+                Назавжди видаляє ваш профіль продавця, токени Instagram Graph API, збережені ключі Monobank та Нової Пошти,
+                а також безповоротно стирає історію всіх діалогів, повідомлень та замовлень відповідно до вимог Meta Platforms та GDPR.
+              </p>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                setDeleteConfirmText('');
+                setDeleteError(null);
+                setIsDeleteModalOpen(true);
+              }}
+              className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-rose-600/10 hover:bg-rose-600 text-rose-400 hover:text-white border border-rose-600/30 text-xs font-semibold transition-all shrink-0 cursor-pointer shadow-sm active:scale-95"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+              <span>Видалити акаунт</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* Модальне вікно підтвердження видалення акаунту */}
+      {isDeleteModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
+          <div className="w-full max-w-md rounded-2xl bg-slate-900 border border-rose-900/60 p-6 space-y-5 shadow-2xl">
+            <div className="flex items-start justify-between">
+              <div className="w-10 h-10 rounded-xl bg-rose-500/10 border border-rose-500/20 flex items-center justify-center text-rose-400">
+                <AlertTriangle className="w-5 h-5" />
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsDeleteModalOpen(false)}
+                disabled={isDeletingAccount}
+                className="p-1 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="space-y-2">
+              <h3 className="text-base font-bold text-white">Ви дійсно хочете видалити акаунт?</h3>
+              <p className="text-xs text-slate-300 leading-relaxed">
+                Ця дія є <strong>остаточною та незворотною</strong>. Будуть негайно анульовані токени Instagram та назавжди видалені з бази даних:
+              </p>
+              <ul className="text-xs text-slate-400 space-y-1 list-disc pl-5">
+                <li>Усі чати та історія повідомлень Direct</li>
+                <li>Реєстр замовлень та адреси покупців</li>
+                <li>Збережені ключі Monobank та Нової Пошти</li>
+              </ul>
+            </div>
+
+            {deleteError && (
+              <div className="p-3 rounded-xl bg-rose-950/60 border border-rose-800 text-rose-200 text-xs">
+                {deleteError}
+              </div>
+            )}
+
+            <div className="space-y-2">
+              <label className="block text-xs font-medium text-slate-300">
+                Для підтвердження введіть слово <span className="text-rose-400 font-bold font-mono">ВИДАЛИТИ</span> нижче:
+              </label>
+              <input
+                type="text"
+                value={deleteConfirmText}
+                onChange={(e) => setDeleteConfirmText(e.target.value)}
+                placeholder="ВИДАЛИТИ"
+                disabled={isDeletingAccount}
+                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-white placeholder-slate-600 text-xs focus:outline-none focus:border-rose-500 focus:ring-1 focus:ring-rose-500 font-mono"
+              />
+            </div>
+
+            <div className="flex items-center justify-end gap-3 pt-2">
+              <button
+                type="button"
+                onClick={() => setIsDeleteModalOpen(false)}
+                disabled={isDeletingAccount}
+                className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-300 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer"
+              >
+                Скасувати
+              </button>
+              <button
+                type="button"
+                onClick={handleDeleteAccount}
+                disabled={deleteConfirmText.trim().toUpperCase() !== 'ВИДАЛИТИ' || isDeletingAccount}
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold shadow-lg shadow-rose-600/30 transition-all disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+              >
+                {isDeletingAccount ? (
+                  <>
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    <span>Видалення...</span>
+                  </>
+                ) : (
+                  <>
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>Видалити назавжди</span>
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </section>
   );
 };

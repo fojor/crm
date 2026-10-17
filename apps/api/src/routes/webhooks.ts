@@ -1,5 +1,5 @@
 import { FastifyPluginAsync } from 'fastify';
-import { eq, orders } from '@crm/db';
+import { eq, orders, sellers, conversations } from '@crm/db';
 import { MonobankService, MonobankWebhookPayload } from '../services/monobank';
 import { MetaService, MetaWebhookPayload } from '../services/meta';
 import { env } from '../config/env';
@@ -169,5 +169,78 @@ export const webhookRoutes: FastifyPluginAsync = async (fastify) => {
     }
 
     return { status: 'ok' };
+  });
+
+  /**
+   * 4. Meta User Data Deletion Callback (POST /api/webhooks/meta/data-deletion)
+   * Викликається Meta, коли користувач видаляє додаток через Facebook App Settings та запитує видалення даних.
+   */
+  fastify.post('/meta/data-deletion', async (request, reply) => {
+    const body = (request.body || {}) as Record<string, any>;
+    const query = (request.query || {}) as Record<string, any>;
+    const signedRequest = body.signed_request || query.signed_request;
+
+    let userId: string | undefined;
+
+    if (signedRequest) {
+      const data = metaService.parseSignedRequest(signedRequest, env.META_APP_SECRET);
+      if (data && data.user_id) {
+        userId = String(data.user_id);
+      }
+    }
+
+    const confirmationCode = `del_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
+
+    if (userId) {
+      fastify.log.info({ userId, confirmationCode }, 'Received Meta User Data Deletion request');
+
+      const [seller] = await fastify.db
+        .select()
+        .from(sellers)
+        .where(eq(sellers.igUserId, userId))
+        .limit(1);
+
+      if (seller) {
+        await fastify.db.delete(orders).where(eq(orders.sellerId, seller.id));
+        await fastify.db.delete(conversations).where(eq(conversations.sellerId, seller.id));
+        await fastify.db.delete(sellers).where(eq(sellers.id, seller.id));
+
+        if (fastify.redis) {
+          await fastify.redis.del(`seller:${seller.id}:session`).catch(() => {});
+          await fastify.redis.del(`seller:${seller.id}:settings`).catch(() => {});
+        }
+      }
+    }
+
+    // Відповідно до стандарту Meta повертаємо URL перевірки статусу та confirmation_code
+    return reply.status(200).send({
+      url: `https://indirect.biz/data-deletion?code=${confirmationCode}`,
+      confirmation_code: confirmationCode,
+    });
+  });
+
+  /**
+   * 5. Meta Deauthorize Callback (POST /api/webhooks/meta/deauthorize)
+   * Викликається Meta, коли користувач відкликає доступ додатку у Facebook
+   */
+  fastify.post('/meta/deauthorize', async (request, reply) => {
+    const body = (request.body || {}) as Record<string, any>;
+    const query = (request.query || {}) as Record<string, any>;
+    const signedRequest = body.signed_request || query.signed_request;
+
+    if (signedRequest) {
+      const data = metaService.parseSignedRequest(signedRequest, env.META_APP_SECRET);
+      if (data && data.user_id) {
+        const userId = String(data.user_id);
+        fastify.log.info({ userId }, 'Meta app deauthorized for user, clearing access token');
+
+        await fastify.db
+          .update(sellers)
+          .set({ igAccessToken: null, updatedAt: new Date() })
+          .where(eq(sellers.igUserId, userId));
+      }
+    }
+
+    return reply.status(200).send({ success: true });
   });
 };

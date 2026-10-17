@@ -522,6 +522,29 @@ export async function updateSettings(
   return { success: true, message: 'Налаштування успішно збережено!' };
 }
 
+export async function deleteSellerAccount(): Promise<{ success: boolean; message: string }> {
+  if (!isDemoMode()) {
+    try {
+      const res = await fetch(`${API_BASE}/seller/account`, {
+        method: 'DELETE',
+        headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
+      });
+      if (res.ok) {
+        clearAuthSession();
+        return await res.json();
+      }
+      const err = await res.json().catch(() => ({}));
+      return { success: false, message: err.message || 'Не вдалося видалити акаунт' };
+    } catch (err: any) {
+      return { success: false, message: err?.message || 'Помилка мережі при видаленні акаунта' };
+    }
+  }
+
+  // Demo mode
+  clearAuthSession();
+  return { success: true, message: 'Демо-сесію та дані успішно очищено' };
+}
+
 export function connectDashboardWebSocket(
   onEvent: (event: any) => void
 ): () => void {

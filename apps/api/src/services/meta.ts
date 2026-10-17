@@ -196,5 +196,36 @@ export class MetaService {
 
     return false;
   }
+
+  /**
+   * Розшифрування та криптографічна верифікація Meta signed_request
+   * (використовується в Data Deletion Callback та Deauthorize Callback)
+   */
+  parseSignedRequest(signedRequest: string, customSecret?: string): Record<string, any> | null {
+    const secret = customSecret || this.appSecret;
+    if (!signedRequest || typeof signedRequest !== 'string') return null;
+
+    const parts = signedRequest.split('.');
+    if (parts.length !== 2) return null;
+
+    const [encodedSig, payload] = parts;
+
+    try {
+      if (secret) {
+        const expectedSig = crypto.createHmac('sha256', secret).update(payload).digest();
+        const sig = Buffer.from(encodedSig, 'base64url');
+        if (sig.length !== expectedSig.length || !crypto.timingSafeEqual(sig, expectedSig)) {
+          console.warn('[MetaService] signed_request signature verification failed');
+          return null;
+        }
+      }
+
+      const decodedJson = Buffer.from(payload, 'base64url').toString('utf8');
+      return JSON.parse(decodedJson);
+    } catch (err) {
+      console.error('[MetaService] Failed to parse signed_request:', err);
+      return null;
+    }
+  }
 }
 
