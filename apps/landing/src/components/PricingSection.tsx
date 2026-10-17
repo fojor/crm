@@ -59,7 +59,7 @@ export function PricingSection({
                   <span>Необмежені замовлення під час бети</span>
                 </div>
                 <p className="text-[11px] text-indigo-300/90 mt-1">
-                  Після завершення тестування — <strong className="text-white">30 замовлень щомісяця безкоштовно назавжди</strong> (1 продаж на день без жодної плати).
+                  Після завершення тестування — <strong className="text-white">30 замовлень щомісяця безкоштовно назавжди</strong>.
                 </p>
               </div>
 
@@ -70,7 +70,7 @@ export function PricingSection({
                 </li>
                 <li className="flex items-center gap-2">
                   <Check className="w-4 h-4 text-emerald-400 flex-shrink-0" />
-                  <span>Ультралегкий чекаут (Monobank, Apple Pay, Google Pay)</span>
+                  <span>Ультралегкий чекаут (Банківська картка, Apple Pay, Google Pay)</span>
                 </li>
                 <li className="flex items-center gap-2">
                   <Check className="w-4 h-4 text-emerald-400 flex-shrink-0" />
@@ -87,7 +87,7 @@ export function PricingSection({
               </ul>
             </div>
 
-            <div className="pt-2">
+            <div className="pt-4">
               <a
                 href={dashboardUrl}
                 className="w-full text-center py-3.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-semibold text-xs border border-slate-700 transition-all flex items-center justify-center gap-1.5"
@@ -99,7 +99,7 @@ export function PricingSection({
           </div>
 
           {/* Про план (Pro + AI Autopilot - В розробці) */}
-          <div className="bg-gradient-to-b from-indigo-950/40 via-slate-900 to-slate-900 border-2 border-indigo-500/80 rounded-3xl p-6 sm:p-8 flex flex-col justify-between space-y-6 shadow-glow relative">
+          <div className="bg-gradient-to-b from-indigo-950/40 via-slate-900 to-slate-900 border-2 border-indigo-500/80 rounded-3xl p-6 sm:p-8 flex flex-col justify-between shadow-glow relative">
             <div className="absolute -top-3.5 right-6 bg-gradient-to-r from-amber-500 to-orange-500 text-slate-950 px-3 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider shadow-md">
               В розробці
             </div>
@@ -116,7 +116,7 @@ export function PricingSection({
 
               <div>
                 <h3 className="font-bold text-xl text-white flex items-center gap-2">
-                  <span>Pro Store</span>
+                  <span>Pro</span>
                   <span className="text-xs font-semibold px-2 py-0.5 rounded-md bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">
                     + AI Sales
                   </span>
@@ -167,7 +167,7 @@ export function PricingSection({
               </ul>
             </div>
 
-            <div className="pt-2">
+            <div className="pt-4">
               <button
                 type="button"
                 onClick={onOpenProWaitlist}
@@ -187,7 +187,7 @@ export function PricingSection({
             <span>Чи доведеться мені платити після завершення бета-тесту?</span>
           </div>
           <p className="text-xs text-slate-400 leading-relaxed max-w-xl mx-auto">
-            <strong className="text-white">Ні!</strong> Якщо ваш магазин робить до 30 замовлень на місяць — ви назавжди залишаєтесь на тарифі Starter безкоштовно без будь-яких списань чи блокувань. Платний тариф Pro розробляється для тих, кому потрібен повний безліміт або ШІ-Автопілот.
+            <strong className="text-white">Ні!</strong> Якщо ваш магазин робить до 30 замовлень на місяць — ви можете залишатись на тарифі Starter безкоштовно без будь-яких оплат. Платний тариф Pro розробляється для тих, кому потрібен повний безліміт або ШІ-Автопілот.
           </p>
         </div>
       </div>

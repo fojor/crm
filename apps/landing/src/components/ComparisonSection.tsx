@@ -46,7 +46,7 @@ export function ComparisonSection() {
               <li className="flex items-start gap-2.5">
                 <span className="text-rose-400 font-bold">•</span>
                 <span>
-                  Копіювання даних у додаток Нової Пошти забирає 5–8 хвилин на кожну посилку.
+                  Ручне оформлення замовлення займає 5–8 хвилин на кожну посилку.
                 </span>
               </li>
             </ul>
@@ -70,8 +70,7 @@ export function ComparisonSection() {
               <li className="flex items-start gap-2.5">
                 <span className="text-emerald-400 font-bold">✓</span>
                 <span>
-                  Офіційний дропдаун Нової Пошти: неможливо помилитися в номері відділення чи
-                  поштомату.
+                  Вибір відділення або поштомату Нової Пошти з API: неможливо помилитися в адресі доставки.
                 </span>
               </li>
               <li className="flex items-start gap-2.5">

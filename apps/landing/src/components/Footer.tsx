@@ -15,7 +15,7 @@ export function Footer({
     <footer className="border-t border-slate-800/80 bg-slate-950 py-10 text-xs text-slate-500">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-4">
         <div className="flex items-center gap-2">
-          <span className="font-display font-bold text-white tracking-tight text-sm">
+          <span className="font-bold text-white tracking-tight text-sm">
             <span className="text-indigo-400">in</span>Direct
           </span>
           <span>© 2026 Всі права захищено. Зроблено в Україні.</span>

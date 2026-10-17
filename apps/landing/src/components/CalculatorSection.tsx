@@ -70,7 +70,7 @@ export function CalculatorSection() {
               </div>
               <div className="text-xs text-slate-400 mt-1">Ріст конверсії в оплату</div>
               <span className="text-[10px] text-emerald-500 font-medium">
-                Завдяки Apple Pay в 1 клік
+                Завдяки оплаті в 1 клік
               </span>
             </div>
 
