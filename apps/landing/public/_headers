@@ -1,5 +1,8 @@
 /*
+  # Режим попереднього запуску (закритий від індексації):
   X-Robots-Tag: noindex, nofollow, noarchive
+  # Для релізу замінити на:
+  # X-Robots-Tag: index, follow
   X-Frame-Options: SAMEORIGIN
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin

@@ -54,8 +54,24 @@ export const Footer: React.FC<FooterProps> = ({ amountKopiykas, isSubmitting, on
       </button>
 
       <p className="text-[10px] text-center text-slate-500 mt-2">
-        Оплата здійснюється на захищеній сторінці Monobank. Натискаючи кнопку, ви погоджуєтесь з правилами
-        оформлення
+        Оплата здійснюється на захищеній сторінці Monobank. Натискаючи кнопку, ви погоджуєтесь з{' '}
+        <a
+          href="https://indirect.biz/terms"
+          target="_blank"
+          rel="noreferrer"
+          className="text-slate-400 underline hover:text-white"
+        >
+          Умовами використання
+        </a>{' '}
+        та{' '}
+        <a
+          href="https://indirect.biz/privacy"
+          target="_blank"
+          rel="noreferrer"
+          className="text-slate-400 underline hover:text-white"
+        >
+          Політикою конфіденційності
+        </a>
       </p>
     </footer>
   );

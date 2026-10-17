@@ -8,8 +8,8 @@ export function ComparisonSection() {
           <span className="text-xs font-bold text-indigo-400 tracking-wider uppercase">
             Ефективність
           </span>
-          <h2 className=" font-bold text-2xl sm:text-3xl text-white mt-2">
-            Чому старий спосіб вбиває конверсію
+          <h2 className="font-bold text-2xl sm:text-3xl text-white mt-2">
+            Чому продажі через IBAN вбивають конверсію
           </h2>
         </div>
 

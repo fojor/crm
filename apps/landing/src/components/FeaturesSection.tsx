@@ -6,8 +6,8 @@ export function FeaturesSection() {
           <span className="text-xs font-bold text-indigo-400 tracking-wider uppercase">
             Простий флоу
           </span>
-          <h2 className=" font-bold text-2xl sm:text-4xl text-white mt-2">
-            Три кроки від ліда до відправки
+          <h2 className="font-bold text-2xl sm:text-4xl text-white mt-2">
+            Автоматизація замовлень: 3 кроки від ліда до відправки
           </h2>
           <p className="text-sm text-slate-400 mt-3">
             Більше ніяких скріншотів чеків, втрачених адрес та ручного

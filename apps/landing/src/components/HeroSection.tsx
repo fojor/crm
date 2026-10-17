@@ -16,7 +16,7 @@ export function HeroSection({
       {/* Бейдж з актуальною фічею */}
       <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-indigo-500/10 border border-indigo-500/20 text-indigo-300 text-xs font-semibold mb-6 animate-pulse">
         <span className="w-2 h-2 rounded-full bg-indigo-400"></span>
-        Автоматична інтеграція з Monobank та Новою Поштою
+        CRM для Instagram • Автоматична інтеграція з Monobank та Новою Поштою
       </div>
 
       {/* Заголовок */}
@@ -27,8 +27,8 @@ export function HeroSection({
 
       {/* Підзаголовок */}
       <p className="mt-6 text-sm sm:text-base md:text-lg text-slate-400 max-w-2xl leading-relaxed">
-        Створюйте платіжні посилання прямо під час спілкування з клієнтом в Instagram.
-        Покупець вказує відділення й платить через Apple Pay, Google Pay або карткою. А система створює накладну Нової Пошти за вас.
+        Створюйте платіжні посилання прямо під час спілкування з клієнтом в Instagram Direct.
+        Покупець вказує відділення й платить через Apple Pay, Google Pay або банківською карткою. А система створює накладну Нової Пошти за вас.
       </p>
 
       {/* Головні кнопки дії */}

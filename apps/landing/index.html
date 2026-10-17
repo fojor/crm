@@ -3,20 +3,150 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+    <!-- 
+      SEO Режим: Наразі сайт закрито від індексації до публічного запуску та рев'ю Facebook.
+      Для активації індексації після релізу змініть content на: "index, follow, max-image-preview:large"
+    -->
     <meta name="robots" content="noindex, nofollow" />
-    <title>inDirect — Продажі в Instagram Direct без ручного IBAN та створення ТТН</title>
-    <!-- Favicon -->
+
+    <!-- Первинні пошукові метатеги -->
+    <title>inDirect — CRM для Instagram | Оплата в 1 клік та авто-ТТН Нової Пошти</title>
+    <meta
+      name="description"
+      content="Автоматизуйте продажі в Instagram Direct: створення рахунків в 1 клік, безпечна оплата через Apple Pay та Monobank і миттєве створення ТТН Нової Пошти без ручного копіювання IBAN. Спробуйте безкоштовно!"
+    />
+    <meta
+      name="keywords"
+      content="crm для інстаграм, автоматизація продажів інстаграм, оплата в direct instagram, еквайринг monobank інстаграм, створення ттн нова пошта, інвойс в інстаграм, продажі без iban, чекаут інстаграм, прийом платежів інстаграм магазин"
+    />
+    <link rel="canonical" href="https://indirect.biz/" />
+
+    <!-- Open Graph (Facebook, Instagram, Telegram, LinkedIn, WhatsApp) -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="inDirect" />
+    <meta property="og:url" content="https://indirect.biz/" />
+    <meta property="og:title" content="inDirect — CRM для Instagram | Оплата в 1 клік та авто-ТТН" />
+    <meta
+      property="og:description"
+      content="Автоматизуйте продажі в Instagram Direct: створення рахунків в 1 клік, прийом платежів через Apple Pay / Monobank та авто-генерація ТТН Нової Пошти без ручного IBAN."
+    />
+    <meta property="og:image" content="https://indirect.biz/og-image.png" />
+    <meta property="og:image:secure_url" content="https://indirect.biz/og-image.png" />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="inDirect — CRM для продажів в Instagram Direct з оплатою в 1 клік та авто-ТТН" />
+    <meta property="og:locale" content="uk_UA" />
+
+    <!-- Twitter Card -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="inDirect — CRM для Instagram | Оплата в 1 клік та авто-ТТН" />
+    <meta
+      name="twitter:description"
+      content="Автоматизуйте продажі в Instagram Direct: рахунки в 1 клік, оплата через Apple Pay / Monobank та миттєве створення ТТН Нової Пошти."
+    />
+    <meta name="twitter:image" content="https://indirect.biz/og-image.png" />
+
+    <!-- PWA & Mobile Optimization -->
+    <meta name="theme-color" content="#020617" />
+    <meta name="application-name" content="inDirect" />
+    <meta name="apple-mobile-web-app-title" content="inDirect" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <link rel="manifest" href="/site.webmanifest" />
+
+    <!-- Favicons -->
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png" />
     <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
 
+    <!-- Шрифти -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
       href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@600;700;800&display=swap"
       rel="stylesheet"
     />
+
+    <!-- Структуровані дані Schema.org (JSON-LD) для розширених сніппетів Google -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "@id": "https://indirect.biz/#website",
+            "url": "https://indirect.biz/",
+            "name": "inDirect",
+            "description": "CRM для продажів в Instagram Direct з оплатою в 1 клік та авто-створенням ТТН Нової Пошти",
+            "inLanguage": "uk-UA"
+          },
+          {
+            "@type": "Organization",
+            "@id": "https://indirect.biz/#organization",
+            "name": "inDirect",
+            "url": "https://indirect.biz/",
+            "logo": "https://indirect.biz/favicon.svg",
+            "sameAs": []
+          },
+          {
+            "@type": "SoftwareApplication",
+            "@id": "https://indirect.biz/#software",
+            "name": "inDirect",
+            "operatingSystem": "Web, iOS, Android (PWA)",
+            "applicationCategory": "BusinessApplication",
+            "description": "Social Commerce CRM для автоматизації продажів в Instagram Direct: створення рахунків в 1 клік, еквайринг Monobank, авто-генерація ТТН Нової Пошти",
+            "offers": {
+              "@type": "Offer",
+              "price": "0",
+              "priceCurrency": "UAH",
+              "name": "Starter",
+              "description": "Безкоштовний стартовий тариф для початківців та невеликих магазинів (0 грн назавжди)"
+            }
+          },
+          {
+            "@type": "FAQPage",
+            "@id": "https://indirect.biz/#faq",
+            "mainEntity": [
+              {
+                "@type": "Question",
+                "name": "Чи потрібен мені ФОП для підключення Monobank?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Так, для офіційного інтернет-еквайрингу Monobank потрібен відкритий рахунок ФОП (2-га або 3-тя група). Токен генерується в веб-кабінеті банку за 1 хвилину. Усі гроші надходять безпосередньо на ваш офіційний рахунок ФОП."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Як створюється ТТН? Чи списуються гроші з мого кабінету Нової Пошти?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Система використовує ваш особистий API-ключ Нової Пошти. ТТН генерується від вашого імені, а доставка оформлюється за тарифами перевізника з оплатою одержувачем."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Чи не заблокує Instagram мій акаунт за використання сервісу?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Ні. Ми не використовуємо «сірі» методи чи неофіційні парсери. Сервіс працює через офіційний Instagram Graph API (Messenger API), дозволений компанією Meta для бізнес-акаунтів."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Чи можу я створювати посилання з телефону?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Так! Кабінет продавця створений як Progressive Web App (PWA). Ви можете додати іконку сервісу на екран iPhone або Android і генерувати рахунки однією рукою, перебуваючи на складі чи по дорозі."
+                }
+              }
+            ]
+          }
+        ]
+      }
+    </script>
   </head>
   <body class="bg-slate-950 text-slate-200 font-sans min-h-screen flex flex-col noise-bg">
     <div id="root"></div>

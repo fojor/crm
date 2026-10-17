@@ -1,2 +1,8 @@
+# Режим попереднього запуску: індексація закрита до публічного релізу та проходження рев'ю Facebook
 User-agent: *
 Disallow: /
+
+# Конфігурація для релізу (розкоментувати при запуску):
+# User-agent: *
+# Allow: /
+# Sitemap: https://indirect.biz/sitemap.xml
