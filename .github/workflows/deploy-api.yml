@@ -1,0 +1,38 @@
+name: Deploy Backend API
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'apps/api/**'
+      - 'packages/**'
+      - 'pnpm-lock.yaml'
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    name: Trigger Coolify Deployment
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger Webhook
+        run: |
+          if [ -z "${{ secrets.COOLIFY_DEPLOY_WEBHOOK }}" ]; then
+            echo "Error: COOLIFY_DEPLOY_WEBHOOK secret is not set."
+            exit 1
+          fi
+          
+          echo "Sending deployment trigger to Coolify..."
+          response=$(curl -s -w "\n%{http_code}" -X GET "${{ secrets.COOLIFY_DEPLOY_WEBHOOK }}")
+          http_code=$(echo "$response" | tail -n1)
+          body=$(echo "$response" | sed '$d')
+
+          echo "Response: $body"
+          echo "HTTP Status Code: $http_code"
+
+          if [ "$http_code" -ge 200 ] && [ "$http_code" -lt 300 ]; then
+            echo "Deployment successfully triggered!"
+          else
+            echo "Failed to trigger deployment (HTTP $http_code)"
+            exit 1
+          fi
