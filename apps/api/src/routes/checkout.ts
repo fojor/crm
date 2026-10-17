@@ -99,21 +99,42 @@ export const checkoutRoutes: FastifyPluginAsync = async (fastify) => {
       clientHost = isProd ? 'https://pay.indirect.biz' : 'http://localhost:5173';
     }
 
-    // Демо-режим оплати для тестового замовлення k9x2w1 / demo
-    if (id === 'k9x2w1' || id === 'demo') {
-      return {
-        paymentUrl: `${clientHost}/${id}?step=monobank`,
-        invoiceId: `demo-inv-${Date.now()}`,
-        status: 'PROCESSING',
-      };
-    }
-
     // 1. Пошук замовлення
     const [order] = await fastify.db
       .select()
       .from(orders)
       .where(eq(orders.id, id))
       .limit(1);
+
+    // Створення реального інвойсу Monobank для демо-замовлення, якщо його немає в БД
+    if (!order && (id === 'k9x2w1' || id === 'demo')) {
+      const monoToken = env.MONO_TOKEN;
+      const monoService = new MonobankService(monoToken, fastify.redis);
+      try {
+        const invoice = await monoService.createInvoice({
+          orderId: id,
+          amount: 1450, // 1 450 грн
+          description: 'Лляна сорочка Oversize (Беж, L)',
+          destination: `Оплата замовлення #${id}: Лляна сорочка Oversize (Беж, L)`,
+          redirectUrl: `${clientHost}/${id}?status=success`,
+          webHookUrl: `${baseUrl}/api/webhooks/monobank`,
+          token: monoToken,
+        });
+
+        return {
+          paymentUrl: invoice.pageUrl,
+          invoiceId: invoice.invoiceId,
+          status: 'PROCESSING',
+        };
+      } catch (err: any) {
+        fastify.log.error(err, 'Failed to create Monobank demo invoice');
+        return {
+          paymentUrl: `${clientHost}/${id}?status=success`,
+          invoiceId: `demo-inv-${Date.now()}`,
+          status: 'PROCESSING',
+        };
+      }
+    }
 
     if (!order) {
       return reply.notFound('Замовлення не знайдено');
