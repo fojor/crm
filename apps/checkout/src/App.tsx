@@ -219,31 +219,45 @@ export default function App() {
                 </div>
               </div>
 
-              {/* Картка ТТН Нової Пошти */}
+              {/* Картка доставки та ТТН Нової Пошти */}
               <div className="bg-slate-800/80 border border-slate-700/80 rounded-2xl p-4 space-y-3">
                 <div className="flex items-center justify-between text-xs text-slate-400 pb-2 border-b border-slate-700/60">
                   <span className="flex items-center gap-1.5 font-medium text-white">
                     <span className="w-2 h-2 rounded-full bg-np"></span>
-                    Експрес-накладна Нової Пошти
+                    {generatedTtn || order.ttnNumber ? 'Експрес-накладна Нової Пошти' : 'Доставка Новою Поштою'}
                   </span>
-                  <span className="text-emerald-400 font-mono text-[11px]">Створено</span>
+                  <span
+                    className={
+                      generatedTtn || order.ttnNumber
+                        ? 'text-emerald-400 font-mono text-[11px]'
+                        : 'text-amber-400 font-medium text-[11px]'
+                    }
+                  >
+                    {generatedTtn || order.ttnNumber ? 'Створено' : 'Очікує відправки'}
+                  </span>
                 </div>
 
-                <div className="flex items-center justify-between">
-                  <span className="font-mono text-base sm:text-lg font-bold text-white tracking-wider">
-                    {generatedTtn || order.ttnNumber || '2045 0912 3456 78'}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      navigator.clipboard.writeText((generatedTtn || order.ttnNumber || '').replace(/\s+/g, ''));
-                      showToast('Номер ТТН скопійовано!');
-                    }}
-                    className="p-2 rounded-lg bg-slate-700/80 hover:bg-slate-600 text-slate-300 transition-colors flex items-center gap-1 text-xs"
-                  >
-                    <span>Скопіювати</span>
-                  </button>
-                </div>
+                {generatedTtn || order.ttnNumber ? (
+                  <div className="flex items-center justify-between">
+                    <span className="font-mono text-base sm:text-lg font-bold text-white tracking-wider">
+                      {generatedTtn || order.ttnNumber}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        navigator.clipboard.writeText((generatedTtn || order.ttnNumber || '').replace(/\s+/g, ''));
+                        showToast('Номер ТТН скопійовано!');
+                      }}
+                      className="p-2 rounded-lg bg-slate-700/80 hover:bg-slate-600 text-slate-300 transition-colors flex items-center gap-1 text-xs"
+                    >
+                      <span>Скопіювати</span>
+                    </button>
+                  </div>
+                ) : (
+                  <p className="text-xs text-slate-300 py-0.5">
+                    Дані доставки зафіксовано. Продавець надішле номер накладної після відправки замовлення.
+                  </p>
+                )}
 
                 <div className="text-xs text-slate-300 pt-1 space-y-1.5">
                   <div className="flex justify-between">
@@ -276,7 +290,15 @@ export default function App() {
                   </svg>
                 </div>
                 <p className="text-xs text-indigo-200">
-                  Чек та ТТН також продубльовано вам у повідомленнях <strong className="text-white">Instagram Direct</strong> від магазину.
+                  {generatedTtn || order.ttnNumber ? (
+                    <>
+                      Чек та ТТН також продубльовано вам у повідомленнях <strong className="text-white">Instagram Direct</strong> від магазину.
+                    </>
+                  ) : (
+                    <>
+                      Підтвердження оплати та чек замовлення продубльовано вам у <strong className="text-white">Instagram Direct</strong>.
+                    </>
+                  )}
                 </p>
               </div>
             </div>

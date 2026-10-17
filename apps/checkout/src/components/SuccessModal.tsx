@@ -53,40 +53,54 @@ export const SuccessModal: React.FC<SuccessModalProps> = ({
           <span className="text-xs font-semibold text-emerald-400 uppercase tracking-wider">
             Оплата успішна
           </span>
-          <h3 className="text-xl font-bold text-white">Замовлення оформлено!</h3>
-          <p className="text-xs text-slate-400">Дякуємо! Накладна Нової Пошти вже створена в системі.</p>
+          <h3 className="text-xl font-bold text-white">
+            {ttnNumber ? 'Замовлення оформлено!' : 'Замовлення оплачено!'}
+          </h3>
+          <p className="text-xs text-slate-400">
+            {ttnNumber
+              ? 'Дякуємо! Накладна Нової Пошти вже створена в системі.'
+              : 'Дякуємо! Дані доставки зафіксовано, замовлення передано в обробку.'}
+          </p>
         </div>
 
-        {/* Згенерована ТТН картка */}
+        {/* Картка доставки та ТТН */}
         <div className="bg-slate-800/80 border border-slate-700 rounded-2xl p-4 space-y-3">
           <div className="flex items-center justify-between text-xs text-slate-400 pb-2 border-b border-slate-700/60">
             <span className="flex items-center gap-1.5 font-medium text-white">
               <span className="w-2 h-2 rounded-full bg-np"></span>
-              Експрес-накладна (ТТН)
+              {ttnNumber ? 'Експрес-накладна (ТТН)' : 'Доставка Новою Поштою'}
             </span>
-            <span className="text-emerald-400 font-mono">Створено</span>
+            <span className={ttnNumber ? 'text-emerald-400 font-mono' : 'text-amber-400 font-medium'}>
+              {ttnNumber ? 'Створено' : 'Очікує відправки'}
+            </span>
           </div>
 
-          <div className="flex items-center justify-between">
-            <span className="font-mono text-lg font-bold text-white tracking-wider">
-              {ttnNumber || '2045 0912 3456 78'}
-            </span>
-            <button
-              type="button"
-              onClick={handleCopy}
-              className="p-2 rounded-lg bg-slate-700/80 hover:bg-slate-600 text-slate-300 transition-colors flex items-center gap-1 text-xs"
-            >
-              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth="2"
-                  d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"
-                />
-              </svg>
-              <span>{copied ? 'Скопійовано!' : 'Скопіювати'}</span>
-            </button>
-          </div>
+          {ttnNumber ? (
+            <div className="flex items-center justify-between">
+              <span className="font-mono text-lg font-bold text-white tracking-wider">
+                {ttnNumber}
+              </span>
+              <button
+                type="button"
+                onClick={handleCopy}
+                className="p-2 rounded-lg bg-slate-700/80 hover:bg-slate-600 text-slate-300 transition-colors flex items-center gap-1 text-xs"
+              >
+                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth="2"
+                    d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"
+                  />
+                </svg>
+                <span>{copied ? 'Скопійовано!' : 'Скопіювати'}</span>
+              </button>
+            </div>
+          ) : (
+            <p className="text-xs text-slate-300 py-0.5">
+              Дані доставки зафіксовано. Продавець надішле номер накладної після відправки замовлення.
+            </p>
+          )}
 
           <div className="text-xs text-slate-400 pt-1 space-y-1">
             <div className="flex justify-between">
@@ -115,8 +129,15 @@ export const SuccessModal: React.FC<SuccessModalProps> = ({
             </svg>
           </div>
           <p className="text-xs text-indigo-200">
-            Цей трек-номер також щойно надіслано вам у <strong className="text-white">Instagram Direct</strong> від
-            імені магазину.
+            {ttnNumber ? (
+              <>
+                Цей трек-номер також щойно надіслано вам у <strong className="text-white">Instagram Direct</strong> від імені магазину.
+              </>
+            ) : (
+              <>
+                Підтвердження оплати та деталі замовлення надіслано вам у <strong className="text-white">Instagram Direct</strong> від імені магазину.
+              </>
+            )}
           </p>
         </div>
 

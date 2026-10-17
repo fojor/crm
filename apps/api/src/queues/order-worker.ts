@@ -152,8 +152,9 @@ export function createOrderWorker(
         );
 
         if (order.conversationId) {
+          const validMessageId = sendResult?.messageId || `msg_sys_${Date.now()}`;
           await db.insert(messages).values({
-            id: sendResult.messageId,
+            id: validMessageId,
             conversationId: order.conversationId,
             senderType: 'SYSTEM',
             text: directNotification,
@@ -171,47 +172,6 @@ export function createOrderWorker(
       return {
         ttnNumber: createdTtnNumber,
         status: createdTtnNumber ? 'ttn_created' : 'payment_confirmed_no_ttn',
-      };
-
-      // 6. Формуємо повідомлення для Instagram Direct
-      const directNotification =
-        `Дякуємо! Оплату ${order.amount / 100} грн отримано.\n` +
-        `Ми вже готуємо відправку. Ваша ТТН Нової Пошти: ${waybillResult.ttnNumber}\n` +
-        `Відстежити доставку можна у додатку Нової Пошти.`;
-
-      // 7. Відправка повідомлення в Instagram Direct через Meta Send API
-      const token = seller?.igAccessToken || 'mock-token';
-      try {
-        const sendResult = await metaService.sendDirectMessage(
-          token,
-          order.igRecipientId,
-          directNotification
-        );
-        console.log(
-          `[BullMQ] Sent Direct message to ${order.igRecipientId} with TTN (messageId: ${sendResult.messageId})`
-        );
-
-        // Якщо замовлення прив'язане до діалогу, зберігаємо системне повідомлення в історію
-        if (order.conversationId) {
-          await db.insert(messages).values({
-            id: sendResult.messageId,
-            conversationId: order.conversationId,
-            senderType: 'SYSTEM',
-            text: directNotification,
-            orderId: order.id,
-            createdAt: new Date(),
-          });
-        }
-      } catch (sendErr: any) {
-        console.error(
-          `[BullMQ] Failed to send Direct message to ${order.igRecipientId}:`,
-          sendErr.message
-        );
-      }
-
-      return {
-        ttnNumber: waybillResult.ttnNumber,
-        status: 'success',
       };
     },
     {
