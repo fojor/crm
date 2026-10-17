@@ -28,7 +28,7 @@ export function HeroSection({
       {/* Підзаголовок */}
       <p className="mt-6 text-sm sm:text-base md:text-lg text-slate-400 max-w-2xl leading-relaxed">
         Створюйте платіжні посилання прямо під час спілкування з клієнтом в Instagram.
-        Покупець вказує відділення й платить через Apple Pay, а система створює накладну Нової Пошти за вас.
+        Покупець вказує відділення й платить через Apple Pay, Google Pay або карткою. А система створює накладну Нової Пошти за вас.
       </p>
 
       {/* Головні кнопки дії */}
@@ -37,7 +37,7 @@ export function HeroSection({
           href={dashboardUrl}
           className="w-full sm:w-auto px-8 py-3.5 rounded-xl bg-gradient-to-r from-indigo-500 via-indigo-600 to-indigo-700 hover:from-indigo-600 hover:to-indigo-800 text-white font-bold text-sm shadow-xl shadow-indigo-500/25 active:scale-95 transition-all flex items-center justify-center gap-2"
         >
-          <span>Почати роботу (15 замовлень безкоштовно)</span>
+          <span>Почати роботу</span>
           <ArrowRight className="w-4 h-4" />
         </a>
         <a
@@ -106,25 +106,22 @@ export function HeroSection({
               <div className="max-w-[80%] bg-slate-800 text-slate-200 p-2.5 rounded-2xl rounded-bl-none">
                 Доброго дня! Хочу замовити лляну сорочку M. Як оплатити?
               </div>
-              <div className="max-w-[85%] ml-auto bg-indigo-600 text-white p-2.5 rounded-2xl rounded-br-none space-y-2">
-                <p>Вітаю! Ось посилання на швидку форму замовлення та оплату:</p>
-                <a
-                  href={checkoutDemoUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="block p-2.5 rounded-xl bg-slate-950/60 border border-indigo-400/30 text-[11px] space-y-1 hover:border-indigo-400 transition-colors"
-                >
-                  <div className="flex justify-between font-bold">
-                    <span>Лляна сорочка (M)</span>
-                    <span>1 450 грн</span>
-                  </div>
-                  <div className="text-indigo-300 font-mono text-[10px] flex items-center justify-between">
-                    <span>pay.indirect.ua/k9x2w1</span>
-                    <span className="text-[9px] bg-indigo-500/30 px-1.5 py-0.5 rounded text-white font-sans">
-                      Натисніть для демо ↗
+              <div className="max-w-[85%] ml-auto bg-indigo-600 text-white p-3 rounded-2xl rounded-br-none space-y-1.5 text-xs shadow-md">
+                <div>💳 Рахунок на оплату: Лляна сорочка (M) (1 450 грн)</div>
+                <div>
+                  👉 Оформити доставку та сплатити:{' '}
+                  <a
+                    href={checkoutDemoUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="underline underline-offset-2 font-mono text-[11px] text-indigo-100 hover:text-white transition-colors break-all inline-flex items-center gap-1 font-medium"
+                  >
+                    <span>https://pay.indirect.biz/k9x2w1</span>
+                    <span className="no-underline text-[9px] bg-indigo-500/40 px-1.5 py-0.5 rounded text-white font-sans">
+                      демо ↗
                     </span>
-                  </div>
-                </a>
+                  </a>
+                </div>
               </div>
               <div className="max-w-[80%] bg-slate-800 text-slate-200 p-2.5 rounded-2xl rounded-bl-none text-[11px]">
                 Оплатила через Apple Pay та вказала 42 відділення!
@@ -152,7 +149,7 @@ export function HeroSection({
               </div>
               <div className="p-2.5 rounded-xl bg-slate-900 border border-slate-800 flex items-center justify-between">
                 <span className="text-slate-400">ТТН Нової Пошти:</span>
-                <span className="font-bold text-white font-mono text-[11px]">Створено в базі</span>
+                <span className="font-bold text-white font-mono text-[11px]">Створено автоматично</span>
               </div>
               <div className="p-2.5 rounded-xl bg-slate-900 border border-slate-800 flex items-center justify-between">
                 <span className="text-slate-400">Час менеджера:</span>

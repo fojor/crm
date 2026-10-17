@@ -36,7 +36,7 @@ export function FeaturesSection() {
             <h3 className="font-bold text-lg text-white mb-2">Зручний чекаут для покупця</h3>
             <p className="text-xs text-slate-400 leading-relaxed">
               Клієнт переходить за посиланням, обирає місто та відділення Нової Пошти зі списку та оплачує
-              замовлення через Apple Pay, Google Pay або картку Monobank.
+              замовлення через Apple Pay, Google Pay або карткою.
             </p>
           </div>
 
@@ -48,7 +48,7 @@ export function FeaturesSection() {
             <h3 className="font-bold text-lg text-white mb-2">Миттєва ТТН та сповіщення</h3>
             <p className="text-xs text-slate-400 leading-relaxed">
               Щойно оплата пройшла, система сама створює експрес-накладну в кабінеті НП, надсилає трек-номер
-              покупцю в Direct, а вам залишається лише роздрукувати стікер.
+              покупцю в Direct, а вам залишається лише відправити посилку.
             </p>
           </div>
         </div>

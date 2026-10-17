@@ -68,7 +68,7 @@ export function InteractiveDemoSection({
                   </li>
                   <li className="flex items-center gap-2">
                     <CheckCircle2 className="w-3.5 h-3.5 text-indigo-400 flex-shrink-0" />
-                    <span>Симуляція успішної оплати Apple Pay / Monobank з появою номера ТТН</span>
+                    <span>Симуляція успішної оплати через Monobank з появою номера ТТН</span>
                   </li>
                 </ul>
               </div>
