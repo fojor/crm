@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024" fill="none">
+  <defs>
+    <!-- Brand Gradient: Amber to Rose to Purple to Indigo -->
+    <linearGradient id="brandGrad" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#F59E0B" />
+      <stop offset="30%" stop-color="#F43F5E" />
+      <stop offset="70%" stop-color="#8B5CF6" />
+      <stop offset="100%" stop-color="#6366F1" />
+    </linearGradient>
+
+    <!-- Indigo/Violet Gradient for letter "i" -->
+    <linearGradient id="iGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#818CF8" />
+      <stop offset="100%" stop-color="#C084FC" />
+    </linearGradient>
+
+    <!-- Subtle Inner Glow / Gradient for Dark Background -->
+    <radialGradient id="bgGlow" cx="50%" cy="40%" r="60%">
+      <stop offset="0%" stop-color="#141B2D" />
+      <stop offset="100%" stop-color="#090D16" />
+    </radialGradient>
+  </defs>
+
+  <!-- Dark Slate Background with Rounded Corners -->
+  <rect x="44" y="44" width="936" height="936" rx="240" fill="url(#bgGlow)" />
+
+  <!-- Radiant Brand Gradient Border -->
+  <rect x="44" y="44" width="936" height="936" rx="240" stroke="url(#brandGrad)" stroke-width="56" />
+
+  <!-- Letter "i" (Indigo/Violet with Brand Gradient Dot) -->
+  <circle cx="310" cy="300" r="60" fill="url(#brandGrad)" />
+  <rect x="250" y="428" width="120" height="312" rx="60" fill="url(#iGrad)" />
+
+  <!-- Letter "D" (Crisp White with Smooth Geometry) -->
+  <path
+    d="M 440 296 C 440 269 462 248 490 248 L 626 248 C 738 248 802 332 802 500 C 802 668 738 752 626 752 L 490 752 C 462 752 440 731 440 704 Z M 552 360 L 552 640 L 626 640 C 682 640 706 596 706 500 C 706 404 682 360 626 360 Z"
+    fill="#FFFFFF"
+    fill-rule="evenodd"
+  />
+</svg>
