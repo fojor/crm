@@ -211,6 +211,7 @@ export default function App() {
         customerName={fullName}
         cityName={selectedCity?.name || 'Київ'}
         warehouseName={selectedWarehouse?.name || 'Відділення'}
+        shopUsername={order.shop?.username}
       />
     </>
   );
