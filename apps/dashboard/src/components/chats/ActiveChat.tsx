@@ -476,6 +476,51 @@ export const ActiveChat: React.FC<ActiveChatProps> = ({
               </button>
             </div>
           </div>
+
+          {/* Чекбокс автоматичного створення накладної Нової Пошти */}
+          <div className="mt-2.5 pt-2 border-t border-slate-800/80 flex flex-col gap-1.5">
+            <label
+              className={`flex items-center gap-2 text-xs select-none ${
+                isNpConfigured ? 'cursor-pointer text-slate-200' : 'cursor-not-allowed text-slate-500'
+              }`}
+            >
+              <input
+                type="checkbox"
+                checked={isNpConfigured ? autoCreateTtn : false}
+                disabled={!isNpConfigured}
+                onChange={(e) => isNpConfigured && setAutoCreateTtn(e.target.checked)}
+                className="w-4 h-4 rounded border-slate-700 bg-slate-800 text-indigo-600 focus:ring-indigo-500 focus:ring-offset-slate-900 disabled:opacity-40"
+              />
+              <span className="font-medium">Автоматично створити накладну Нової Пошти</span>
+            </label>
+
+            {!isNpConfigured && (
+              <div className="flex items-center gap-1.5 text-[11px] text-amber-400 bg-amber-500/10 border border-amber-500/20 px-2.5 py-1.5 rounded-lg">
+                <svg className="w-3.5 h-3.5 shrink-0 text-amber-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth="2"
+                    d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"
+                  />
+                </svg>
+                <span>
+                  Для автоматичного створення накладної потрібно налаштувати API-ключ Нової Пошти в{' '}
+                  {onOpenSettings ? (
+                    <button
+                      type="button"
+                      onClick={onOpenSettings}
+                      className="underline hover:text-amber-300 font-semibold text-amber-300"
+                    >
+                      Налаштуваннях
+                    </button>
+                  ) : (
+                    <span className="font-semibold text-amber-300">Налаштуваннях</span>
+                  )}
+                </span>
+              </div>
+            )}
+          </div>
         </div>
       )}
 

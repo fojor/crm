@@ -358,10 +358,10 @@ export const App: React.FC = () => {
   };
 
   // Створення та надсилання рахунку на оплату в чат
-  const handleCreateInvoice = async (amount: number, description: string) => {
+  const handleCreateInvoice = async (amount: number, description: string, autoCreateTtn: boolean = true) => {
     if (!activeChatId) return;
 
-    const { message, order } = await createInvoice(activeChatId, amount, description);
+    const { message, order } = await createInvoice(activeChatId, amount, description, autoCreateTtn);
 
     setMessagesMap((prev) => ({
       ...prev,
@@ -553,6 +553,8 @@ export const App: React.FC = () => {
                   onSimulatePaid={handleSimulatePaid}
                   onCopyLink={handleCopyText}
                   onReactMessage={handleReactMessage}
+                  isNpConfigured={settings.npConnected}
+                  onOpenSettings={() => setCurrentTab('settings')}
                 />
               ) : (
                 <div className="flex-1 flex flex-col items-center justify-center p-6 text-center text-slate-500 space-y-3">
