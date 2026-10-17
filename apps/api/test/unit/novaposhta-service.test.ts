@@ -1,9 +1,20 @@
 import { describe, it, expect } from 'vitest';
-import { NovaPoshtaService } from '../../src/services/nova-poshta';
+import { NovaPoshtaService, sanitizeWarehouseSearch } from '../../src/services/nova-poshta';
 
 describe('NovaPoshtaService (Unit & Mock Mode)', () => {
   // Empty apiKey triggers the internal dev/mock directory
   const np = new NovaPoshtaService();
+
+  describe('sanitizeWarehouseSearch', () => {
+    it('strips branch and postomat prefixes properly', () => {
+      expect(sanitizeWarehouseSearch('відділення №42')).toBe('42');
+      expect(sanitizeWarehouseSearch('відділення 150')).toBe('150');
+      expect(sanitizeWarehouseSearch('№4401')).toBe('4401');
+      expect(sanitizeWarehouseSearch('поштомат №1001')).toBe('1001');
+      expect(sanitizeWarehouseSearch('вул. Хрещатик')).toBe('вул. Хрещатик');
+      expect(sanitizeWarehouseSearch('')).toBe('');
+    });
+  });
 
   describe('searchCities', () => {
     it('returns filtered mock cities for valid search query', async () => {

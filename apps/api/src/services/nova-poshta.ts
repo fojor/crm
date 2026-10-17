@@ -53,6 +53,14 @@ const MOCK_WAREHOUSES: Record<string, WarehouseOption[]> = {
   ],
 };
 
+export function sanitizeWarehouseSearch(search?: string): string {
+  if (!search) return '';
+  let s = search.trim();
+  s = s.replace(/^(відділення|поштомат|відділ|пункт)\s*(№|no|#)?\s*/i, '');
+  s = s.replace(/^(№|no|#)\s*/i, '');
+  return s.trim();
+}
+
 export class NovaPoshtaService {
   constructor(
     private readonly defaultApiKey?: string,
@@ -68,7 +76,7 @@ export class NovaPoshtaService {
       return [];
     }
 
-    const cacheKey = `np:cities:${cleanQuery}`;
+    const cacheKey = `np:v2:cities:${cleanQuery}`;
 
     if (this.redis) {
       try {
@@ -95,27 +103,34 @@ export class NovaPoshtaService {
     }
 
     try {
-      const response = await fetch(NP_API_URL, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          apiKey,
-          modelName: 'Address',
-          calledMethod: 'searchSettlements',
-          methodProperties: {
-            CityName: cleanQuery,
-            Limit: '20',
-            Page: '1',
-          },
-        }),
-      });
+      const fetchCities = async () => {
+        const response = await fetch(NP_API_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            apiKey,
+            modelName: 'Address',
+            calledMethod: 'searchSettlements',
+            methodProperties: {
+              CityName: cleanQuery,
+              Limit: '50',
+              Page: '1',
+            },
+          }),
+        });
+        return (await response.json()) as any;
+      };
 
-      const json = await response.json() as any;
+      let json = await fetchCities();
+
+      // Якщо Nova Poshta повертає "To many requests", робимо паузу 700мс і одну повторну спробу
+      if (!json.success && json.errors?.some((e: string) => e.toLowerCase().includes('many requests'))) {
+        await new Promise((resolve) => setTimeout(resolve, 700));
+        json = await fetchCities();
+      }
 
       if (!json.success || !json.data || !json.data[0]?.Addresses) {
-        return MOCK_CITIES.filter((c) =>
-          c.name.toLowerCase().includes(cleanQuery) || c.present.toLowerCase().includes(cleanQuery)
-        );
+        return [];
       }
 
       const results: CityOption[] = json.data[0].Addresses.map((addr: any) => ({
@@ -132,9 +147,7 @@ export class NovaPoshtaService {
 
       return results;
     } catch {
-      return MOCK_CITIES.filter((c) =>
-        c.name.toLowerCase().includes(cleanQuery) || c.present.toLowerCase().includes(cleanQuery)
-      );
+      return [];
     }
   }
 
@@ -151,8 +164,8 @@ export class NovaPoshtaService {
       return [];
     }
 
-    const cleanSearch = searchQuery ? searchQuery.trim().toLowerCase() : '';
-    const cacheKey = `np:warehouses:${cityRef}:${filterType || 'all'}:${cleanSearch}`;
+    const cleanSearch = searchQuery ? searchQuery.trim() : '';
+    const cacheKey = `np:v2:warehouses:${cityRef}:${filterType || 'all'}:${cleanSearch.toLowerCase()}`;
 
     if (this.redis) {
       try {
@@ -167,7 +180,7 @@ export class NovaPoshtaService {
 
     const apiKey = customApiKey || this.defaultApiKey;
 
-    // Якщо ключ не налаштовано — віддаємо мок-відділення
+    // Якщо ключ не налаштовано — віддаємо мок-відділення (для локальної розробки/тестів)
     if (!apiKey) {
       let warehouses = MOCK_WAREHOUSES[cityRef] || [
         { ref: `wh-1-${cityRef}`, name: 'Відділення №1: вул. Центральна, 1', number: '1', type: 'branch' },
@@ -176,8 +189,9 @@ export class NovaPoshtaService {
       ];
 
       if (cleanSearch) {
+        const lowerSearch = cleanSearch.toLowerCase();
         warehouses = warehouses.filter(
-          (w) => w.number.includes(cleanSearch) || w.name.toLowerCase().includes(cleanSearch)
+          (w) => w.number.includes(lowerSearch) || w.name.toLowerCase().includes(lowerSearch)
         );
       }
 
@@ -192,7 +206,7 @@ export class NovaPoshtaService {
     const POSTOMAT_TYPE_REF = 'f9316480-5f2d-425d-bc2c-ac7cd29decf0';
     const methodProperties: Record<string, string> = {
       CityRef: cityRef,
-      Limit: '100',
+      Limit: '500',
       Page: '1',
     };
 
@@ -200,53 +214,50 @@ export class NovaPoshtaService {
       methodProperties.TypeOfWarehouseRef = POSTOMAT_TYPE_REF;
     }
 
-    if (cleanSearch) {
-      methodProperties.FindByString = searchQuery!.trim();
+    const sanitizedSearch = sanitizeWarehouseSearch(cleanSearch);
+    if (sanitizedSearch) {
+      methodProperties.FindByString = sanitizedSearch;
     }
 
     try {
-      const response = await fetch(NP_API_URL, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          apiKey,
-          modelName: 'Address',
-          calledMethod: 'getWarehouses',
-          methodProperties,
-        }),
-      });
-
-      let json = (await response.json()) as any;
-
-      // Якщо Nova Poshta повертає "To many requests", робимо паузу 600мс і одну повторну спробу
-      if (!json.success && json.errors?.some((e: string) => e.toLowerCase().includes('many requests'))) {
-        await new Promise((resolve) => setTimeout(resolve, 600));
-        const retryRes = await fetch(NP_API_URL, {
+      const fetchWarehousesFromNp = async (props: Record<string, string>) => {
+        const response = await fetch(NP_API_URL, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             apiKey,
             modelName: 'Address',
             calledMethod: 'getWarehouses',
-            methodProperties,
+            methodProperties: props,
           }),
         });
-        json = (await retryRes.json()) as any;
+        return (await response.json()) as any;
+      };
+
+      let json = await fetchWarehousesFromNp(methodProperties);
+
+      // Якщо Nova Poshta повертає "To many requests", робимо паузу 700мс і одну повторну спробу
+      if (!json.success && json.errors?.some((e: string) => e.toLowerCase().includes('many requests'))) {
+        await new Promise((resolve) => setTimeout(resolve, 700));
+        json = await fetchWarehousesFromNp(methodProperties);
+      }
+
+      // Якщо за CityRef нічого не знайдено і немає пошукового запиту, спробуємо SettlementRef
+      if ((!json.success || !json.data || json.data.length === 0) && !sanitizedSearch) {
+        const fallbackProps = { ...methodProperties };
+        delete fallbackProps.CityRef;
+        fallbackProps.SettlementRef = cityRef;
+        const fallbackJson = await fetchWarehousesFromNp(fallbackProps);
+        if (fallbackJson.success && fallbackJson.data && fallbackJson.data.length > 0) {
+          json = fallbackJson;
+        }
       }
 
       if (!json.success || !json.data || json.data.length === 0) {
         if (json.errors?.length) {
           console.warn('[NovaPoshta] getWarehouses API errors:', json.errors);
         }
-        let fallback = MOCK_WAREHOUSES[cityRef] || [
-          { ref: `wh-1-${cityRef}`, name: 'Відділення №1: вул. Центральна, 1', number: '1', type: 'branch' },
-          { ref: `wh-2-${cityRef}`, name: 'Відділення №2: вул. Соборна, 25', number: '2', type: 'branch' },
-          { ref: `pm-1-${cityRef}`, name: 'Поштомат №501: вул. Шевченка, 10', number: '501', type: 'postomat' },
-        ];
-        if (filterType && filterType !== 'all') {
-          fallback = fallback.filter((w) => w.type === filterType);
-        }
-        return fallback;
+        return [];
       }
 
       let results: WarehouseOption[] = json.data.map((wh: any) => {
@@ -268,21 +279,24 @@ export class NovaPoshtaService {
         results = results.filter((w) => w.type === filterType);
       }
 
+      // Сортуємо відділення та поштомати за зростанням номера
+      results.sort((a, b) => {
+        const numA = parseInt(a.number, 10);
+        const numB = parseInt(b.number, 10);
+        if (!isNaN(numA) && !isNaN(numB)) {
+          return numA - numB;
+        }
+        return a.number.localeCompare(b.number);
+      });
+
       if (this.redis && results.length > 0) {
         await this.redis.set(cacheKey, JSON.stringify(results), 'EX', 60 * 60 * 6); // 6 hours
       }
 
       return results;
-    } catch {
-      let fallback = MOCK_WAREHOUSES[cityRef] || [
-        { ref: `wh-1-${cityRef}`, name: 'Відділення №1: вул. Центральна, 1', number: '1', type: 'branch' },
-        { ref: `wh-2-${cityRef}`, name: 'Відділення №2: вул. Соборна, 25', number: '2', type: 'branch' },
-        { ref: `pm-1-${cityRef}`, name: 'Поштомат №501: вул. Шевченка, 10', number: '501', type: 'postomat' },
-      ];
-      if (filterType && filterType !== 'all') {
-        fallback = fallback.filter((w) => w.type === filterType);
-      }
-      return fallback;
+    } catch (err) {
+      console.error('[NovaPoshta] getWarehouses unexpected error:', err);
+      return [];
     }
   }
 

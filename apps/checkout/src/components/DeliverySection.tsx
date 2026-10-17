@@ -20,14 +20,15 @@ export const DeliverySection: React.FC<DeliverySectionProps> = ({
   selectedWarehouse,
   onWarehouseSelect,
 }) => {
-  const [cityInput, setCityInput] = useState(selectedCity?.name || '');
+  const [cityInput, setCityInput] = useState(selectedCity?.present || selectedCity?.name || '');
   const [cityDropdownOpen, setCityDropdownOpen] = useState(false);
   const [citySuggestions, setCitySuggestions] = useState<CityOption[]>([]);
   const [loadingCities, setLoadingCities] = useState(false);
 
   const [warehouseInput, setWarehouseInput] = useState(selectedWarehouse?.name || '');
   const [warehouseDropdownOpen, setWarehouseDropdownOpen] = useState(false);
-  const [warehouses, setWarehouses] = useState<WarehouseOption[]>([]);
+  const [baseWarehouses, setBaseWarehouses] = useState<WarehouseOption[]>([]);
+  const [searchResults, setSearchResults] = useState<WarehouseOption[] | null>(null);
   const [loadingWarehouses, setLoadingWarehouses] = useState(false);
 
   const dropdownRef = useRef<HTMLDivElement>(null);
@@ -38,63 +39,78 @@ export const DeliverySection: React.FC<DeliverySectionProps> = ({
   // Синхронізація текстового поля з вибраним містом при зовнішній зміні
   useEffect(() => {
     if (selectedCity && !cityDropdownOpen) {
-      setCityInput(selectedCity.name);
+      setCityInput(selectedCity.present || selectedCity.name);
     } else if (!selectedCity && !cityDropdownOpen) {
       setCityInput('');
     }
-  }, [selectedCity?.ref]);
+  }, [selectedCity?.ref, selectedCity?.present, selectedCity?.name]);
 
-  const prevSelectionRef = useRef({ cityRef: selectedCity?.ref, deliveryType });
-
-  // Завантаження відділень/поштоматів для обраного міста (НЕ обираємо перше автоматично)
+  // Завантаження базового списку відділень/поштоматів для обраного міста
   useEffect(() => {
     if (!selectedCity) {
-      setWarehouses([]);
+      setBaseWarehouses([]);
+      setSearchResults(null);
       onWarehouseSelect(null);
       setWarehouseInput('');
       return;
     }
 
-    const isCityChanged = prevSelectionRef.current.cityRef !== selectedCity.ref;
-    const isTypeChanged = prevSelectionRef.current.deliveryType !== deliveryType;
+    let isMounted = true;
+    setLoadingWarehouses(true);
+    setBaseWarehouses([]);
+    setSearchResults(null);
+    onWarehouseSelect(null);
+    setWarehouseInput('');
 
-    if (isCityChanged || isTypeChanged) {
-      prevSelectionRef.current = { cityRef: selectedCity.ref, deliveryType };
-      let isMounted = true;
-      setLoadingWarehouses(true);
-      setWarehouses([]);
-      // Скидаємо відділення, щоб користувач обрав самостійно
-      onWarehouseSelect(null);
-      setWarehouseInput('');
+    fetchWarehouses(selectedCity.ref, deliveryType)
+      .then((data) => {
+        if (!isMounted) return;
+        setBaseWarehouses(data);
+      })
+      .catch((err) => {
+        console.error('Failed to load warehouses', err);
+        if (isMounted) setBaseWarehouses([]);
+      })
+      .finally(() => {
+        if (isMounted) setLoadingWarehouses(false);
+      });
 
-      fetchWarehouses(selectedCity.ref, deliveryType)
-        .then((data) => {
-          if (!isMounted) return;
-          setWarehouses(data);
-          // Залишаємо вибір за користувачем
-          onWarehouseSelect(null);
-          setWarehouseInput('');
-        })
-        .catch((err) => {
-          console.error('Failed to load warehouses', err);
-          if (isMounted) {
-            setWarehouses([]);
-            onWarehouseSelect(null);
-            setWarehouseInput('');
-          }
-        })
-        .finally(() => {
-          if (isMounted) setLoadingWarehouses(false);
-        });
+    return () => {
+      isMounted = false;
+    };
+  }, [selectedCity?.ref, deliveryType]);
 
-      return () => {
-        isMounted = false;
-      };
+  const cleanWarehouseQuery = warehouseInput.trim();
+  const isInputMatchingSelected = Boolean(
+    selectedWarehouse && cleanWarehouseQuery === selectedWarehouse.name.trim()
+  );
+
+  // Обчислення відображуваних відділень (миттєва локальна фільтрація + результати пошуку)
+  const displayedWarehouses = React.useMemo(() => {
+    if (isInputMatchingSelected || !cleanWarehouseQuery) {
+      return baseWarehouses;
     }
+    if (searchResults !== null) {
+      return searchResults;
+    }
+    const lower = cleanWarehouseQuery.toLowerCase();
+    const cleanNum = cleanWarehouseQuery
+      .replace(/^(відділення|поштомат|відділ|пункт)\s*(№|no|#)?\s*/i, '')
+      .replace(/^(№|no|#)\s*/i, '')
+      .trim();
 
-    // Debounce пошук відділень/поштоматів за номером або вулицею
-    const clean = warehouseInput.trim();
-    if (selectedWarehouse && clean === selectedWarehouse.name.trim()) {
+    return baseWarehouses.filter((w) => {
+      if (cleanNum && (w.number === cleanNum || w.number.startsWith(cleanNum) || w.number.includes(cleanNum))) {
+        return true;
+      }
+      return w.name.toLowerCase().includes(lower);
+    });
+  }, [baseWarehouses, searchResults, cleanWarehouseQuery, isInputMatchingSelected]);
+
+  // Debounced серверний пошук відділень/поштоматів (для великих списків та поштоматів)
+  useEffect(() => {
+    if (!selectedCity || isInputMatchingSelected || !cleanWarehouseQuery) {
+      setSearchResults(null);
       return;
     }
 
@@ -102,9 +118,9 @@ export const DeliverySection: React.FC<DeliverySectionProps> = ({
     const timer = setTimeout(async () => {
       setLoadingWarehouses(true);
       try {
-        const results = await fetchWarehouses(selectedCity.ref, deliveryType, clean);
+        const results = await fetchWarehouses(selectedCity.ref, deliveryType, cleanWarehouseQuery);
         if (isMounted) {
-          setWarehouses(results);
+          setSearchResults(results);
         }
       } catch (err) {
         console.error('Error searching warehouses', err);
@@ -117,7 +133,7 @@ export const DeliverySection: React.FC<DeliverySectionProps> = ({
       isMounted = false;
       clearTimeout(timer);
     };
-  }, [warehouseInput, selectedCity?.ref, deliveryType]);
+  }, [cleanWarehouseQuery, selectedCity?.ref, deliveryType, isInputMatchingSelected]);
 
   // Закриття дропдаунів при кліку поза полем
   useEffect(() => {
@@ -131,14 +147,20 @@ export const DeliverySection: React.FC<DeliverySectionProps> = ({
         !inputRef.current.contains(target)
       ) {
         setCityDropdownOpen(false);
-        // Якщо користувач написав повну назву міста і клікнув поза полем, перевіряємо точний збіг
-        if (cityInput.trim() && (!selectedCity || selectedCity.name.toLowerCase() !== cityInput.trim().toLowerCase())) {
+        if (
+          cityInput.trim() &&
+          (!selectedCity ||
+            (selectedCity.name.toLowerCase() !== cityInput.trim().toLowerCase() &&
+              selectedCity.present?.toLowerCase() !== cityInput.trim().toLowerCase()))
+        ) {
           const match = citySuggestions.find(
-            (c) => c.name.toLowerCase() === cityInput.trim().toLowerCase()
+            (c) =>
+              c.name.toLowerCase() === cityInput.trim().toLowerCase() ||
+              c.present.toLowerCase() === cityInput.trim().toLowerCase()
           );
           if (match) {
             onCitySelect(match);
-            setCityInput(match.name);
+            setCityInput(match.present || match.name);
           }
         }
       }
@@ -185,10 +207,11 @@ export const DeliverySection: React.FC<DeliverySectionProps> = ({
 
   const handleCityPick = (city: CityOption) => {
     onCitySelect(city);
-    setCityInput(city.name);
+    setCityInput(city.present || city.name);
     setCityDropdownOpen(false);
     onWarehouseSelect(null);
     setWarehouseInput('');
+    setSearchResults(null);
     // Відкриваємо вибір відділення для обраного міста
     setWarehouseDropdownOpen(true);
     setTimeout(() => {
@@ -198,15 +221,24 @@ export const DeliverySection: React.FC<DeliverySectionProps> = ({
 
   const handleQuickCity = async (cityName: string) => {
     setCityInput(cityName);
-    const cities = await searchCities(cityName);
-    if (cities.length > 0) {
-      handleCityPick(cities[0]);
+    setLoadingCities(true);
+    try {
+      const cities = await searchCities(cityName);
+      if (cities.length > 0) {
+        const exact = cities.find((c) => c.name.toLowerCase() === cityName.toLowerCase()) || cities[0];
+        handleCityPick(exact);
+      }
+    } catch (err) {
+      console.error('Error fetching quick city', err);
+    } finally {
+      setLoadingCities(false);
     }
   };
 
   const handleWarehousePick = (wh: WarehouseOption) => {
     onWarehouseSelect(wh);
     setWarehouseInput(wh.name);
+    setSearchResults(null);
     setWarehouseDropdownOpen(false);
   };
 
@@ -250,7 +282,7 @@ export const DeliverySection: React.FC<DeliverySectionProps> = ({
                 onCitySelect(null);
                 onWarehouseSelect(null);
                 setCitySuggestions([]);
-              } else if (selectedCity && selectedCity.name !== val) {
+              } else if (selectedCity && selectedCity.name !== val && selectedCity.present !== val) {
                 onCitySelect(null);
                 onWarehouseSelect(null);
               }
@@ -425,6 +457,7 @@ export const DeliverySection: React.FC<DeliverySectionProps> = ({
               onClick={() => {
                 setWarehouseInput('');
                 onWarehouseSelect(null);
+                setSearchResults(null);
                 setWarehouseDropdownOpen(true);
                 warehouseInputRef.current?.focus();
               }}
@@ -450,7 +483,7 @@ export const DeliverySection: React.FC<DeliverySectionProps> = ({
             ref={warehouseDropdownRef}
             className="absolute top-full left-0 right-0 mt-1.5 bg-slate-800 border border-slate-700 rounded-xl shadow-2xl z-40 max-h-56 overflow-y-auto divide-y divide-slate-700/50"
           >
-            {loadingWarehouses ? (
+            {loadingWarehouses && displayedWarehouses.length === 0 ? (
               <div className="px-3.5 py-3 text-xs text-slate-400 flex items-center justify-center gap-2">
                 <svg className="w-4 h-4 animate-spin text-indigo-400" viewBox="0 0 24 24" fill="none">
                   <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
@@ -458,12 +491,12 @@ export const DeliverySection: React.FC<DeliverySectionProps> = ({
                 </svg>
                 <span>Завантаження відділень...</span>
               </div>
-            ) : warehouses.length === 0 ? (
+            ) : displayedWarehouses.length === 0 ? (
               <div className="px-3.5 py-3 text-xs text-slate-400 text-center">
-                Не знайдено доступних відділень за вашим запитом
+                Не знайдено доступних {deliveryType === 'branch' ? 'відділень' : 'поштоматів'} за вашим запитом
               </div>
             ) : (
-              warehouses.map((wh) => (
+              displayedWarehouses.map((wh) => (
                 <div
                   key={wh.ref}
                   onClick={() => handleWarehousePick(wh)}

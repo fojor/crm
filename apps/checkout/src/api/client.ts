@@ -61,12 +61,12 @@ export async function searchCities(query: string): Promise<CityOption[]> {
     const res = await fetch(`${API_BASE}/delivery/novaposhta/cities?query=${encodeURIComponent(cleanQuery)}`);
     if (res.ok) {
       const json = await res.json();
-      if (json.data && json.data.length > 0) {
+      if (Array.isArray(json.data)) {
         return json.data;
       }
     }
-  } catch {
-    // fallback
+  } catch (err) {
+    console.warn('[checkout] searchCities failed, using fallback:', err);
   }
 
   return FALLBACK_CITIES.filter(
@@ -83,7 +83,7 @@ export async function fetchWarehouses(
 ): Promise<WarehouseOption[]> {
   if (!cityRef) return [];
 
-  const cleanSearch = search ? search.trim().toLowerCase() : '';
+  const cleanSearch = search ? search.trim() : '';
 
   try {
     const params = new URLSearchParams({ cityRef });
@@ -97,15 +97,15 @@ export async function fetchWarehouses(
     const res = await fetch(`${API_BASE}/delivery/novaposhta/warehouses?${params.toString()}`);
     if (res.ok) {
       const json = await res.json();
-      if (json.data && json.data.length > 0) {
+      if (Array.isArray(json.data)) {
         return json.data;
       }
     }
-  } catch {
-    // fallback
+  } catch (err) {
+    console.warn('[checkout] fetchWarehouses failed, using fallback:', err);
   }
 
-  // Fallback мок-відділення
+  // Fallback мок-відділення (лише у разі повного збою запиту)
   let items = FALLBACK_WAREHOUSES[cityRef] || [
     { ref: `wh-1-${cityRef}`, name: 'Відділення №1: вул. Центральна, 1', number: '1', type: 'branch' },
     { ref: `wh-2-${cityRef}`, name: 'Відділення №2: вул. Соборна, 25', number: '2', type: 'branch' },
@@ -117,8 +117,9 @@ export async function fetchWarehouses(
   }
 
   if (cleanSearch) {
+    const lower = cleanSearch.toLowerCase();
     items = items.filter(
-      (w) => w.number.includes(cleanSearch) || w.name.toLowerCase().includes(cleanSearch)
+      (w) => w.number.includes(lower) || w.name.toLowerCase().includes(lower)
     );
   }
 
