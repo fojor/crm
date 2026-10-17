@@ -1,12 +1,17 @@
 import { useState } from 'react';
-import { ArrowRight, Menu, X, Play } from 'lucide-react';
+import { ArrowRight, Menu, X, Play, MessageSquarePlus } from 'lucide-react';
+import { FeedbackType } from '@crm/validation';
 
 interface NavbarProps {
   dashboardUrl?: string;
   checkoutDemoUrl?: string;
+  onOpenFeedback?: (type?: FeedbackType) => void;
 }
 
-export function Navbar({ dashboardUrl = 'http://localhost:5174' }: NavbarProps) {
+export function Navbar({
+  dashboardUrl = 'http://localhost:5174',
+  onOpenFeedback,
+}: NavbarProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   return (
@@ -48,6 +53,14 @@ export function Navbar({ dashboardUrl = 'http://localhost:5174' }: NavbarProps) 
           <a href="#faq" className="hover:text-white transition-colors">
             FAQ
           </a>
+          <button
+            type="button"
+            onClick={() => onOpenFeedback?.('GENERAL_FEEDBACK')}
+            className="hover:text-indigo-300 transition-colors inline-flex items-center gap-1 text-slate-400 cursor-pointer"
+          >
+            <MessageSquarePlus className="w-3.5 h-3.5 text-indigo-400" />
+            <span>Фідбек</span>
+          </button>
         </nav>
 
         {/* Дії (CTA) */}
@@ -123,6 +136,17 @@ export function Navbar({ dashboardUrl = 'http://localhost:5174' }: NavbarProps) 
           >
             FAQ
           </a>
+          <button
+            type="button"
+            onClick={() => {
+              setMobileMenuOpen(false);
+              onOpenFeedback?.('GENERAL_FEEDBACK');
+            }}
+            className="w-full text-left py-2 text-sm font-semibold text-indigo-400 hover:text-indigo-300 flex items-center gap-2"
+          >
+            <MessageSquarePlus className="w-4 h-4" />
+            <span>Зворотний зв’язок / Ідеї</span>
+          </button>
           <div className="pt-2 border-t border-slate-800">
             <a
               href={dashboardUrl}

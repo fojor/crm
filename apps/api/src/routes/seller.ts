@@ -36,20 +36,20 @@ export const sellerRoutes: FastifyPluginAsync = async (fastify) => {
       return reply.notFound('Профіль продавця не знайдено');
     }
 
-    const effectiveMonoToken = seller.monoToken || env.MONO_TOKEN || '';
-    const effectiveNpKey = seller.npApiKey || env.NOVA_POSHTA_API_KEY || '';
+    const hasSellerMono = Boolean(seller.monoToken && seller.monoToken.trim());
+    const hasSellerNp = Boolean(seller.npApiKey && seller.npApiKey.trim());
 
     return {
       data: {
         igUsername: seller.igUsername || authSeller.igUsername,
         igConnected: Boolean(seller.igAccessToken),
-        monoConnected: Boolean(effectiveMonoToken),
-        monoTokenMasked: effectiveMonoToken
-          ? effectiveMonoToken.substring(0, 8) + '••••••••••••••••'
+        monoConnected: hasSellerMono,
+        monoTokenMasked: seller.monoToken
+          ? seller.monoToken.substring(0, 8) + '••••••••••••••••'
           : '',
-        npConnected: Boolean(effectiveNpKey),
-        npApiKeyMasked: effectiveNpKey
-          ? effectiveNpKey.substring(0, 8) + '••••••••••••••••'
+        npConnected: hasSellerNp,
+        npApiKeyMasked: seller.npApiKey
+          ? seller.npApiKey.substring(0, 8) + '••••••••••••••••'
           : '',
         senderCity: 'Київ',
         senderWarehouse: 'Відділення №42 (вул. Саксаганського, 119)',

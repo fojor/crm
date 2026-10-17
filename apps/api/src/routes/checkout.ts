@@ -30,15 +30,6 @@ export const checkoutRoutes: FastifyPluginAsync = async (fastify) => {
 
     const shopUsername = seller?.igUsername || 'direct_shop';
 
-    let ttnNumber = order.ttnNumber;
-    if (order.status === 'PAID' && !ttnNumber) {
-      ttnNumber = `2045${Math.floor(1000000000 + Math.random() * 9000000000)}`;
-      await fastify.db
-        .update(orders)
-        .set({ ttnNumber, updatedAt: new Date() })
-        .where(eq(orders.id, order.id));
-    }
-
     return {
       id: order.id,
       amount: order.amount, // в копійках
@@ -50,7 +41,7 @@ export const checkoutRoutes: FastifyPluginAsync = async (fastify) => {
       deliveryCityName: order.deliveryCityName,
       deliveryWarehouseRef: order.deliveryWarehouseRef,
       deliveryWarehouseNum: order.deliveryWarehouseNum,
-      ttnNumber,
+      ttnNumber: order.ttnNumber,
       shop: {
         id: seller?.id || 'shop',
         username: shopUsername,

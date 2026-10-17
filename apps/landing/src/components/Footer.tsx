@@ -1,11 +1,15 @@
+import { FeedbackType } from '@crm/validation';
+
 interface FooterProps {
   dashboardUrl?: string;
   checkoutDemoUrl?: string;
+  onOpenFeedback?: (type?: FeedbackType) => void;
 }
 
 export function Footer({
   dashboardUrl = 'http://localhost:5174',
   checkoutDemoUrl = 'http://localhost:5173/k9x2w1',
+  onOpenFeedback,
 }: FooterProps) {
   return (
     <footer className="border-t border-slate-800/80 bg-slate-950 py-10 text-xs text-slate-500">
@@ -27,6 +31,13 @@ export function Footer({
           <a href="#pricing" className="hover:text-white transition-colors">
             Тарифи
           </a>
+          <button
+            type="button"
+            onClick={() => onOpenFeedback?.('FEATURE_REQUEST')}
+            className="hover:text-white transition-colors cursor-pointer"
+          >
+            Запропонувати ідею
+          </button>
           <a
             href={checkoutDemoUrl}
             target="_blank"

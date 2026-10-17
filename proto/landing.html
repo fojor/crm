@@ -471,96 +471,119 @@
         <div class="max-w-5xl mx-auto px-4 sm:px-6">
 
             <div class="text-center max-w-xl mx-auto mb-14">
-                <span class="text-xs font-bold text-indigo-400 tracking-wider uppercase">Прозорі ціни</span>
-                <h2 class="font-display font-bold text-2xl sm:text-3xl text-white mt-2">Почніть безкоштовно вже сьогодні
-                </h2>
-                <p class="text-xs text-slate-400 mt-2">Жодних прихованих відсотків від вашого обігу. Лише проста
-                    підписка.</p>
+                <span class="text-xs font-bold text-indigo-400 tracking-wider uppercase">Чесні та прозорі ціни</span>
+                <h2 class="font-display font-bold text-2xl sm:text-3xl text-white mt-2">Почніть безкоштовно вже сьогодні</h2>
+                <p class="text-xs text-slate-400 mt-2">Жодних прихованих відсотків від обігу чи обов'язкових підписок. Ми ростемо разом з вами.</p>
             </div>
 
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-8 max-w-3xl mx-auto">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-8 max-w-4xl mx-auto items-stretch">
 
                 <!-- Стартовий план (Freemium) -->
-                <div
-                    class="bg-slate-900/60 border border-slate-800 rounded-3xl p-6 sm:p-8 flex flex-col justify-between space-y-6">
+                <div class="bg-slate-900/60 border border-slate-800 hover:border-slate-700 rounded-3xl p-6 sm:p-8 flex flex-col justify-between space-y-6 transition-all relative">
                     <div class="space-y-4">
-                        <div
-                            class="inline-block px-3 py-1 rounded-full bg-slate-800 text-[11px] font-semibold text-slate-300">
-                            Тестовий старт
+                        <div class="flex items-center justify-between">
+                            <span class="inline-block px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-[11px] font-semibold text-emerald-400">
+                                🌱 Безкоштовний старт
+                            </span>
+                            <span class="text-[11px] font-semibold text-amber-400">
+                                Відкритий бета-тест
+                            </span>
                         </div>
                         <h3 class="font-bold text-xl text-white">Starter</h3>
                         <div class="text-3xl font-display font-bold text-white">
-                            0 грн <span class="text-xs font-sans text-slate-400 font-normal">/ перші 15 замовлень</span>
+                            0 грн <span class="text-xs font-sans text-slate-400 font-normal">/ назавжди</span>
                         </div>
                         <p class="text-xs text-slate-400">
-                            Ідеально, щоб спробувати систему на реальних замовленнях та переконатися в зручності.
+                            Ідеально для початківців та невеликих магазинів. Працюйте без обмежень зараз та залишайтеся на безкоштовному тарифі завжди.
                         </p>
+
+                        <div class="p-3 rounded-2xl bg-indigo-500/10 border border-indigo-500/20 text-xs text-indigo-200">
+                            <div class="font-bold text-white flex items-center gap-1.5">
+                                <span>🔥</span>
+                                <span>Необмежені замовлення під час бети</span>
+                            </div>
+                            <p class="text-[11px] text-indigo-300/90 mt-1">
+                                Після тестування — <strong class="text-white">30 замовлень щомісяця безкоштовно назавжди</strong> (1 продаж на день без жодної плати).
+                            </p>
+                        </div>
 
                         <ul class="space-y-2.5 text-xs text-slate-300 pt-2 border-t border-slate-800">
                             <li class="flex items-center gap-2">
-                                <span class="text-emerald-400">✓</span> 15 безкоштовних оплат та авто-ТТН
+                                <span class="text-emerald-400">✓</span> Швидке виставлення рахунку в Direct в 1 клік
                             </li>
                             <li class="flex items-center gap-2">
-                                <span class="text-emerald-400">✓</span> Повна інтеграція з Monobank
+                                <span class="text-emerald-400">✓</span> Ультралегкий чекаут (Mono / Apple Pay / GPay)
                             </li>
                             <li class="flex items-center gap-2">
                                 <span class="text-emerald-400">✓</span> Автоматичне створення ТТН Нової Пошти
                             </li>
                             <li class="flex items-center gap-2">
-                                <span class="text-emerald-400">✓</span> Сповіщення клієнта в Direct
+                                <span class="text-emerald-400">✓</span> Миттєва відправка трек-номера в чат Direct
                             </li>
                         </ul>
                     </div>
 
                     <a href="app.html"
-                        class="w-full text-center py-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-semibold text-xs border border-slate-700 transition-colors">
-                        Спробувати безкоштовно
+                        class="w-full text-center py-3.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-semibold text-xs border border-slate-700 transition-colors">
+                        Почати безкоштовно
                     </a>
                 </div>
 
-                <!-- Про план (Повна автоматизація) -->
-                <div
-                    class="bg-gradient-to-b from-indigo-950/40 via-slate-900 to-slate-900 border-2 border-indigo-500 rounded-3xl p-6 sm:p-8 flex flex-col justify-between space-y-6 shadow-glow relative">
-                    <div
-                        class="absolute -top-3.5 right-6 bg-gradient-to-r from-indigo-500 to-purple-500 text-white px-3 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider">
-                        Хіт для магазинів
+                <!-- Про план (В розробці) -->
+                <div class="bg-gradient-to-b from-indigo-950/40 via-slate-900 to-slate-900 border-2 border-indigo-500/80 rounded-3xl p-6 sm:p-8 flex flex-col justify-between space-y-6 shadow-glow relative">
+                    <div class="absolute -top-3.5 right-6 bg-gradient-to-r from-amber-500 to-orange-500 text-slate-950 px-3 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider shadow-md">
+                        В розробці
                     </div>
 
                     <div class="space-y-4">
-                        <div
-                            class="inline-block px-3 py-1 rounded-full bg-indigo-500/20 text-[11px] font-semibold text-indigo-300">
-                            Безліміт
+                        <div class="flex items-center justify-between">
+                            <span class="inline-block px-3 py-1 rounded-full bg-indigo-500/20 text-[11px] font-semibold text-indigo-300">
+                                🚀 Максимальна автоматизація
+                            </span>
+                            <span class="text-[11px] font-bold text-indigo-400">
+                                Скоро реліз
+                            </span>
                         </div>
-                        <h3 class="font-bold text-xl text-white">Pro Store</h3>
-                        <div class="text-3xl font-display font-bold text-white">
-                            590 грн <span class="text-xs font-sans text-slate-400 font-normal">/ місяць</span>
+                        <h3 class="font-bold text-xl text-white">Pro Store + AI Sales</h3>
+                        <div class="text-2xl font-display font-bold text-white">
+                            Знижка -50% <span class="text-xs font-sans text-slate-400 font-normal">/ для ранніх учасників</span>
                         </div>
                         <p class="text-xs text-slate-400">
-                            Повний спокій для активних магазинів: безлімітні посилання, ТТН та кілька менеджерів.
+                            Повний автопілот: розумний ШІ-продавець відповідає за вас і закриває продажі в Direct 24/7.
                         </p>
 
                         <ul class="space-y-2.5 text-xs text-slate-200 pt-2 border-t border-indigo-500/30">
                             <li class="flex items-center gap-2">
                                 <span class="text-emerald-400">✓</span> <strong>Необмежена</strong> кількість замовлень
                             </li>
+                            <li class="flex items-start gap-2">
+                                <span class="text-amber-400">🤖</span> <strong>ШІ-Автопілот 24/7:</strong> консультації в чаті та авто-генерація лінків
+                            </li>
                             <li class="flex items-center gap-2">
-                                <span class="text-emerald-400">✓</span> Авто-генерація стікерів для термопринтера (PDF)
+                                <span class="text-emerald-400">✓</span> Масовий друк стікерів для термопринтера (PDF)
                             </li>
                             <li class="flex items-center gap-2">
                                 <span class="text-emerald-400">✓</span> Пріоритетна підтримка в Telegram 24/7
                             </li>
-                            <li class="flex items-center gap-2">
-                                <span class="text-emerald-400">✓</span> 0% нашої комісії з платежів (тільки ваш банк)
-                            </li>
                         </ul>
                     </div>
 
-                    <a href="app.html"
-                        class="w-full text-center py-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs shadow-lg shadow-indigo-500/30 transition-all active:scale-95">
-                        Підключити магазин
+                    <a href="#pricing"
+                        class="w-full text-center py-3.5 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 text-white font-bold text-xs shadow-lg shadow-indigo-500/30 transition-all active:scale-95">
+                        Повідомити про запуск ШІ зі знижкою
                     </a>
                 </div>
 
+            </div>
+
+            <!-- Гарантія -->
+            <div class="mt-12 max-w-2xl mx-auto p-5 rounded-2xl bg-slate-900/40 border border-slate-800 text-center space-y-2">
+                <div class="text-xs font-bold text-white">
+                    🛡️ Чи доведеться мені платити після завершення бета-тесту?
+                </div>
+                <p class="text-xs text-slate-400 leading-relaxed max-w-xl mx-auto">
+                    <strong class="text-white">Ні!</strong> Якщо ваш магазин робить до 30 замовлень на місяць — ви назавжди залишаєтесь на тарифі Starter безкоштовно без будь-яких списань чи блокувань.
+                </p>
             </div>
 
         </div>

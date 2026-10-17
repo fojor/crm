@@ -17,6 +17,16 @@ const envSchema = z.object({
   META_VERIFY_TOKEN: z.string().default('dev_verify_token_123'),
   NOVA_POSHTA_API_KEY: z.string().default('2d08b79ea02ece89588a10ccd9a46b60'),
   MONO_TOKEN: z.string().default('uqcPtKqZazR2cLTuXSMzsozT5KFI3o7SmCq0VQlPHhPk'),
+  
+  // Сповіщення про заявки та зворотний зв'язок (Email / Telegram)
+  ADMIN_EMAIL: z.string().optional(),
+  SMTP_HOST: z.string().optional(),
+  SMTP_PORT: z.coerce.number().optional().default(587),
+  SMTP_USER: z.string().optional(),
+  SMTP_PASS: z.string().optional(),
+  SMTP_FROM: z.string().optional().default('DirectCRM <noreply@indirect.biz>'),
+  TELEGRAM_BOT_TOKEN: z.string().optional(),
+  TELEGRAM_ADMIN_CHAT_ID: z.string().optional(),
 });
 
 export const env = envSchema.parse(process.env);

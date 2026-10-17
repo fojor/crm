@@ -16,6 +16,13 @@ export const messageSenderEnum = pgEnum('message_sender', [
   'AI_AGENT'
 ]);
 
+// 2.1. Тип зворотного зв'язку / заявки
+export const feedbackTypeEnum = pgEnum('feedback_type', [
+  'PRO_WAITLIST',
+  'FEATURE_REQUEST',
+  'GENERAL_FEEDBACK'
+]);
+
 // 3. Продавці (Sellers)
 export const sellers = pgTable('sellers', {
   id: text('id').primaryKey(), // CUID або nanoid
@@ -92,6 +99,17 @@ export const orders = pgTable('orders', {
   updatedAt: timestamp('updated_at').defaultNow().notNull()
 });
 
+// 7. Заявки та зворотний зв'язок (Feedback & Pro Waitlist)
+export const feedback = pgTable('feedback', {
+  id: text('id').primaryKey(),
+  type: feedbackTypeEnum('type').notNull(),
+  contact: text('contact').notNull(),
+  shopUrl: text('shop_url'),
+  message: text('message'),
+  ipAddress: text('ip_address'),
+  createdAt: timestamp('created_at').defaultNow().notNull()
+});
+
 export type Seller = typeof sellers.$inferSelect;
 export type NewSeller = typeof sellers.$inferInsert;
 
@@ -103,3 +121,6 @@ export type NewMessage = typeof messages.$inferInsert;
 
 export type Order = typeof orders.$inferSelect;
 export type NewOrder = typeof orders.$inferInsert;
+
+export type Feedback = typeof feedback.$inferSelect;
+export type NewFeedback = typeof feedback.$inferInsert;

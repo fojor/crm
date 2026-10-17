@@ -46,88 +46,132 @@ export function createOrderWorker(
         .where(eq(sellers.id, order.sellerId))
         .limit(1);
 
-      const apiKey = seller?.npApiKey || env.NOVA_POSHTA_API_KEY || '';
-      let senderRef = seller?.npSenderRef;
-      let contactSenderRef = seller?.npContactSenderRef;
-      let senderCityRef = seller?.npDefaultCityRef || '8d5a980d-391c-11dd-90d9-001a92567626'; // Київ default
-      let senderPhone = '380671112233';
+      const orderMetadata = (order.metadata as Record<string, unknown>) || {};
+      const shouldAutoCreateTtn = orderMetadata.autoCreateTtn !== false;
+      const sellerApiKey = seller?.npApiKey?.trim() || '';
 
-      // Якщо у продавця є ключ, але в базі ще не збережено профіль відправника — підтягуємо динамічно
-      if (apiKey && (!senderRef || !contactSenderRef)) {
-        try {
-          const profile = await npService.getSenderProfile(apiKey);
-          if (profile) {
-            senderRef = profile.senderRef;
-            contactSenderRef = profile.contactSenderRef;
-            senderCityRef = profile.senderCityRef || senderCityRef;
-            senderPhone = profile.senderPhone || senderPhone;
+      let createdTtnNumber: string | null = null;
 
-            if (seller) {
-              await db
-                .update(sellers)
-                .set({
-                  npSenderRef: senderRef,
-                  npContactSenderRef: contactSenderRef,
-                  npDefaultCityRef: senderCityRef,
-                  updatedAt: new Date(),
-                })
-                .where(eq(sellers.id, seller.id));
+      // Створюємо ТТН ТІЛЬКИ якщо продавець налаштував свій API-ключ і увімкнув автостворення
+      if (shouldAutoCreateTtn && sellerApiKey) {
+        let senderRef = seller?.npSenderRef;
+        let contactSenderRef = seller?.npContactSenderRef;
+        let senderCityRef = seller?.npDefaultCityRef || '8d5a980d-391c-11dd-90d9-001a92567626'; // Київ default
+        let senderPhone = '380671112233';
+
+        // Автоматично підтягуємо профіль відправника, якщо ще не збережено
+        if (!senderRef || !contactSenderRef) {
+          try {
+            const profile = await npService.getSenderProfile(sellerApiKey);
+            if (profile) {
+              senderRef = profile.senderRef;
+              contactSenderRef = profile.contactSenderRef;
+              senderCityRef = profile.senderCityRef || senderCityRef;
+              senderPhone = profile.senderPhone || senderPhone;
+
+              if (seller) {
+                await db
+                  .update(sellers)
+                  .set({
+                    npSenderRef: senderRef,
+                    npContactSenderRef: contactSenderRef,
+                    npDefaultCityRef: senderCityRef,
+                    updatedAt: new Date(),
+                  })
+                  .where(eq(sellers.id, seller.id));
+              }
             }
+          } catch (profileErr: any) {
+            console.warn('[BullMQ] Could not resolve Nova Poshta profile:', profileErr.message);
           }
-        } catch (profileErr: any) {
-          console.warn('[BullMQ] Could not dynamically resolve Nova Poshta profile:', profileErr.message);
         }
+
+        const senderWarehouseRef = '1ec09d88-e1c2-11e3-8c4a-0050568002cf';
+
+        if (senderRef && contactSenderRef) {
+          try {
+            const waybillResult = await npService.createWaybill({
+              apiKey: sellerApiKey,
+              senderRef,
+              contactSenderRef,
+              senderPhone,
+              senderCityRef,
+              senderWarehouseRef,
+              recipientCityRef: order.deliveryCityRef,
+              recipientWarehouseRef: order.deliveryWarehouseRef,
+              recipientName: order.customerName || 'Покупець',
+              recipientPhone: order.customerPhone || '380970000000',
+              cost: Math.round(order.amount / 100),
+              description: order.description || 'Одяг та аксесуари',
+            });
+
+            createdTtnNumber = waybillResult.ttnNumber;
+            console.log(`[BullMQ] Successfully created REAL Nova Poshta TTN: ${createdTtnNumber} for order ${orderId}`);
+          } catch (npErr: any) {
+            console.error(`[BullMQ] Nova Poshta createWaybill error (${npErr.message}). TTN not created.`);
+          }
+        }
+      } else {
+        console.log(`[BullMQ] TTN creation skipped for order ${orderId} (autoCreateTtn: ${shouldAutoCreateTtn}, hasApiKey: ${Boolean(sellerApiKey)})`);
       }
 
-      // Відділення відправки: за замовчуванням Відділення №1 Київ
-      const senderWarehouseRef = '1ec09d88-e1c2-11e3-8c4a-0050568002cf';
+      // 4. Якщо створено ТТН, оновлюємо в базі замовлення
+      if (createdTtnNumber) {
+        await db
+          .update(orders)
+          .set({
+            ttnNumber: createdTtnNumber,
+            updatedAt: new Date(),
+          })
+          .where(eq(orders.id, orderId));
+      }
 
-      // 4. Створюємо ТТН через Нову Пошту (з надійним fallback для тестового режиму)
-      let waybillResult: { ttnNumber: string; ref: string };
+      // 5. Формуємо повідомлення для Instagram Direct
+      let directNotification: string;
+      if (createdTtnNumber) {
+        directNotification =
+          `Дякуємо! Оплату ${order.amount / 100} грн отримано.\n` +
+          `Ми вже готуємо відправку. Ваша ТТН Нової Пошти: ${createdTtnNumber}\n` +
+          `Відстежити доставку можна у додатку Нової Пошти.`;
+      } else {
+        directNotification =
+          `Дякуємо! Оплату ${order.amount / 100} грн отримано.\n` +
+          `Ми вже готуємо ваше замовлення до відправки! Деталі доставки зафіксовано.`;
+      }
 
+      // 6. Відправка повідомлення в Instagram Direct через Meta Send API
+      const token = seller?.igAccessToken || 'mock-token';
       try {
-        if (apiKey && senderRef && contactSenderRef && !senderRef.includes('mock')) {
-          waybillResult = await npService.createWaybill({
-            apiKey,
-            senderRef,
-            contactSenderRef,
-            senderPhone,
-            senderCityRef,
-            senderWarehouseRef,
-            recipientCityRef: order.deliveryCityRef,
-            recipientWarehouseRef: order.deliveryWarehouseRef,
-            recipientName: order.customerName || 'Покупець',
-            recipientPhone: order.customerPhone || '380970000000',
-            cost: Math.round(order.amount / 100),
-            description: order.description || 'Одяг та аксесуари',
+        const sendResult = await metaService.sendDirectMessage(
+          token,
+          order.igRecipientId,
+          directNotification
+        );
+        console.log(
+          `[BullMQ] Sent Direct message to ${order.igRecipientId} (messageId: ${sendResult.messageId})`
+        );
+
+        if (order.conversationId) {
+          await db.insert(messages).values({
+            id: sendResult.messageId,
+            conversationId: order.conversationId,
+            senderType: 'SYSTEM',
+            text: directNotification,
+            orderId: order.id,
+            createdAt: new Date(),
           });
-          console.log(`[BullMQ] Successfully created REAL Nova Poshta TTN: ${waybillResult.ttnNumber} for order ${orderId}`);
-        } else {
-          // Генерація тестової ТТН для демо / тестового режиму
-          const randomDigits = Math.floor(1000000000 + Math.random() * 9000000000);
-          waybillResult = {
-            ttnNumber: `2045${randomDigits}`,
-            ref: `test-ref-${Date.now()}`,
-          };
-          console.log(`[BullMQ] Generated TEST TTN: ${waybillResult.ttnNumber} for order ${orderId} (no sender profile configured)`);
         }
-      } catch (npErr: any) {
-        console.warn(`[BullMQ] Nova Poshta createWaybill error (${npErr.message}). Falling back to test TTN.`);
-        const randomDigits = Math.floor(1000000000 + Math.random() * 9000000000);
-        waybillResult = {
-          ttnNumber: `2045${randomDigits}`,
-          ref: `fallback-ref-${Date.now()}`,
-        };
+      } catch (sendErr: any) {
+        console.error(
+          `[BullMQ] Failed to send Direct message to ${order.igRecipientId}:`,
+          sendErr.message
+        );
       }
 
-      // 5. Зберігаємо ТТН у замовлення
-      await db
-        .update(orders)
-        .set({
-          ttnNumber: waybillResult.ttnNumber,
-          updatedAt: new Date(),
-        })
-        .where(eq(orders.id, orderId));
+      return {
+        ttnNumber: createdTtnNumber,
+        status: createdTtnNumber ? 'ttn_created' : 'payment_confirmed_no_ttn',
+      };
 
       // 6. Формуємо повідомлення для Instagram Direct
       const directNotification =

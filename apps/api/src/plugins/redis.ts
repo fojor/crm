@@ -30,7 +30,15 @@ const redisPlugin: FastifyPluginAsync = async (fastify) => {
   fastify.decorate('redis', redis);
 
   fastify.addHook('onClose', async () => {
-    await redis.quit();
+    try {
+      if (redis.status === 'ready' || redis.status === 'connecting') {
+        await redis.quit();
+      } else {
+        redis.disconnect();
+      }
+    } catch {
+      redis.disconnect();
+    }
   });
 };
 

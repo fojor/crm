@@ -67,3 +67,34 @@ export const updateSellerSettingsSchema = z.object({
 });
 
 export type UpdateSellerSettingsInput = z.infer<typeof updateSellerSettingsSchema>;
+
+// Форма зворотного зв'язку та заявки на PRO (Early Access / Feedback)
+export const feedbackTypeEnumSchema = z.enum([
+  'PRO_WAITLIST',
+  'FEATURE_REQUEST',
+  'GENERAL_FEEDBACK'
+]);
+
+export type FeedbackType = z.infer<typeof feedbackTypeEnumSchema>;
+
+export const createFeedbackSchema = z.object({
+  type: feedbackTypeEnumSchema,
+  contact: z
+    .string()
+    .trim()
+    .min(3, 'Вкажіть контакт для зв’язку (email, @telegram або @instagram)')
+    .max(100, 'Контакт занадто довгий (до 100 символів)'),
+  shopUrl: z
+    .string()
+    .trim()
+    .max(150, 'Посилання або нікнейм занадто довгий (до 150 символів)')
+    .optional(),
+  message: z
+    .string()
+    .trim()
+    .max(2000, 'Повідомлення не може перевищувати 2000 символів')
+    .optional()
+});
+
+export type CreateFeedbackInput = z.infer<typeof createFeedbackSchema>;
+

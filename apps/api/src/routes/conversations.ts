@@ -13,6 +13,7 @@ const sendMessageSchema = z.object({
 const createInvoiceSchema = z.object({
   amount: z.number().positive('Сума має бути більшою за 0'),
   description: z.string().trim().min(2, 'Опис має містити мінімум 2 символи'),
+  autoCreateTtn: z.boolean().optional().default(true),
 });
 
 export const conversationRoutes: FastifyPluginAsync = async (fastify) => {
@@ -429,7 +430,7 @@ export const conversationRoutes: FastifyPluginAsync = async (fastify) => {
       return reply.badRequest(parseResult.error.errors[0]?.message);
     }
 
-    const { amount, description } = parseResult.data;
+    const { amount, description, autoCreateTtn } = parseResult.data;
     const now = new Date();
     const orderSlug = 'k9' + Math.random().toString(36).substring(2, 6);
     const messageId = `msg_inv_${Date.now()}`;
@@ -459,6 +460,7 @@ export const conversationRoutes: FastifyPluginAsync = async (fastify) => {
       amount: Math.round(amount * 100), // в копійках
       description,
       status: 'DRAFT',
+      metadata: { autoCreateTtn: autoCreateTtn ?? true },
       createdAt: now,
       updatedAt: now,
     });
