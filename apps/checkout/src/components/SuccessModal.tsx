@@ -3,6 +3,7 @@ import React, { useState } from 'react';
 interface SuccessModalProps {
   isOpen: boolean;
   onClose: () => void;
+  onViewReceipt?: () => void;
   ttnNumber: string;
   customerName: string;
   cityName: string;
@@ -13,6 +14,7 @@ interface SuccessModalProps {
 export const SuccessModal: React.FC<SuccessModalProps> = ({
   isOpen,
   onClose,
+  onViewReceipt,
   ttnNumber,
   customerName,
   cityName,
@@ -32,11 +34,12 @@ export const SuccessModal: React.FC<SuccessModalProps> = ({
     setTimeout(() => setCopied(false), 2000);
   };
 
-  const handleClose = () => {
-    try {
-      window.close();
-    } catch {}
-    onClose();
+  const handleViewReceipt = () => {
+    if (onViewReceipt) {
+      onViewReceipt();
+    } else {
+      onClose();
+    }
   };
 
   return (
@@ -151,10 +154,10 @@ export const SuccessModal: React.FC<SuccessModalProps> = ({
 
               <button
                 type="button"
-                onClick={handleClose}
+                onClick={handleViewReceipt}
                 className="w-full bg-slate-800 hover:bg-slate-700 text-white font-medium py-3 rounded-xl transition-colors text-sm border border-slate-700 flex items-center justify-center gap-2"
               >
-                <span>Закрити вікно та переглянути чек</span>
+                <span>Переглянути деталі чека</span>
               </button>
             </>
           ) : (
@@ -175,7 +178,7 @@ export const SuccessModal: React.FC<SuccessModalProps> = ({
 
               <button
                 type="button"
-                onClick={handleClose}
+                onClick={handleViewReceipt}
                 className="w-full bg-slate-800 hover:bg-slate-700 text-slate-300 font-medium py-2.5 rounded-xl transition-colors text-xs border border-slate-700/80 flex items-center justify-center gap-2"
               >
                 <span>Переглянути деталі чека</span>

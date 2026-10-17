@@ -7,6 +7,7 @@ import { MonobankBadge } from './components/MonobankBadge';
 import { NovaPoshtaDirectGuarantee } from './components/NovaPoshtaDirectGuarantee';
 import { Footer } from './components/Footer';
 import { SuccessModal } from './components/SuccessModal';
+import { ReceiptModal } from './components/ReceiptModal';
 import { Toast } from './components/Toast';
 import { OrderDetails, CityOption, WarehouseOption } from './types';
 import { fetchOrder, submitPayment } from './api/client';
@@ -43,6 +44,7 @@ export default function App() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [isSuccessModalOpen, setIsSuccessModalOpen] = useState(false);
+  const [isReceiptModalOpen, setIsReceiptModalOpen] = useState(false);
   const [isPaid, setIsPaid] = useState(false);
   const [generatedTtn, setGeneratedTtn] = useState('');
 
@@ -270,6 +272,18 @@ export default function App() {
                 </div>
               </div>
 
+              {/* Кнопка перегляду електронного чека */}
+              <button
+                type="button"
+                onClick={() => setIsReceiptModalOpen(true)}
+                className="w-full py-2.5 px-3 rounded-xl bg-slate-800/90 hover:bg-slate-700/90 text-indigo-300 hover:text-white border border-indigo-500/30 hover:border-indigo-500/50 text-xs font-semibold flex items-center justify-center gap-2 transition-all shadow-sm"
+              >
+                <svg className="w-4 h-4 text-indigo-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                </svg>
+                <span>Переглянути електронний чек та квитанцію</span>
+              </button>
+
               {/* Повідомлення про Direct */}
               <div className="bg-indigo-500/10 border border-indigo-500/20 rounded-xl p-3 flex items-center gap-3">
                 <div className="w-8 h-8 rounded-lg bg-indigo-500/20 text-indigo-400 flex items-center justify-center flex-shrink-0">
@@ -299,11 +313,20 @@ export default function App() {
             {/* Нижня плашка завершення */}
             <div className="p-4 border-t border-slate-800/80 bg-slate-900/95 space-y-2">
               {isInstagramBrowser ? (
-                <div className="w-full py-3.5 px-4 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs text-center font-medium flex items-center justify-center gap-2">
-                  <svg className="w-4 h-4 text-emerald-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M5 13l4 4L19 7" />
-                  </svg>
-                  <span>Замовлення завершено • Натисніть <strong>✕</strong> угорі для виходу</span>
+                <div className="space-y-2">
+                  <div className="w-full py-3 px-4 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs text-center font-medium flex items-center justify-center gap-2">
+                    <svg className="w-4 h-4 text-emerald-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M5 13l4 4L19 7" />
+                    </svg>
+                    <span>Замовлення завершено • Натисніть <strong>✕</strong> угорі для виходу</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setIsReceiptModalOpen(true)}
+                    className="w-full py-2.5 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium border border-slate-700 flex items-center justify-center gap-1.5 transition-colors"
+                  >
+                    <span>Переглянути електронний чек</span>
+                  </button>
                 </div>
               ) : (
                 <div className="space-y-2">
@@ -367,10 +390,30 @@ export default function App() {
       <SuccessModal
         isOpen={isSuccessModalOpen}
         onClose={() => setIsSuccessModalOpen(false)}
+        onViewReceipt={() => {
+          setIsSuccessModalOpen(false);
+          setIsReceiptModalOpen(true);
+        }}
         ttnNumber={generatedTtn || order.ttnNumber || '2045 0912 3456 78'}
         customerName={fullName}
         cityName={selectedCity?.name || 'Київ'}
         warehouseName={selectedWarehouse?.name || 'Відділення'}
+        shopUsername={order.shop?.username}
+      />
+
+      {/* Модальне вікно електронного чека та демонстрації */}
+      <ReceiptModal
+        isOpen={isReceiptModalOpen}
+        onClose={() => setIsReceiptModalOpen(false)}
+        orderId={order.id}
+        orderAmount={order.amount}
+        orderDescription={order.description}
+        ttnNumber={generatedTtn || order.ttnNumber || '2045 0912 3456 78'}
+        customerName={fullName}
+        customerPhone={phone ? `+380${phone.replace(/\s+/g, '')}` : undefined}
+        cityName={selectedCity?.name || order.deliveryCityName || 'Київ'}
+        warehouseName={selectedWarehouse?.name || order.deliveryWarehouseRef || 'Відділення №1'}
+        shopName={order.shop?.name || '@linen_mood.ua'}
         shopUsername={order.shop?.username}
       />
     </>
