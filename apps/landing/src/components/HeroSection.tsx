@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { ArrowRight, Check, Play, Smartphone, LayoutDashboard } from 'lucide-react';
 
 interface HeroSectionProps {
@@ -11,6 +12,8 @@ export function HeroSection({
   checkoutDemoUrl = 'http://localhost:5173/k9x2w1',
   dashboardDemoUrl = 'http://localhost:5174?demo=true',
 }: HeroSectionProps) {
+  const [isDemoPaid, setIsDemoPaid] = useState(false);
+  const [isCopied, setIsCopied] = useState(false);
   return (
     <section className="relative pt-12 pb-20 md:pt-20 md:pb-32 px-4 sm:px-6 max-w-6xl mx-auto flex flex-col items-center text-center">
       {/* Бейдж з актуальною фічею */}
@@ -122,14 +125,69 @@ export function HeroSection({
                     </span>
                   </a>
                 </div>
+
+                {/* Кнопки дій під повідомленням з рахунком: Копіювати посилання та Підтвердити оплату вручну */}
+                <div className="mt-2.5 pt-2 border-t border-white/20 flex flex-wrap items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      navigator.clipboard?.writeText(checkoutDemoUrl);
+                      setIsCopied(true);
+                      setTimeout(() => setIsCopied(false), 2000);
+                    }}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all shadow-sm bg-white/15 hover:bg-white/25 text-white border border-white/25 active:scale-95"
+                    title="Скопіювати посилання на рахунок"
+                  >
+                    <svg className="w-3.5 h-3.5 opacity-90 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        strokeWidth="2"
+                        d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3"
+                      />
+                    </svg>
+                    <span>{isCopied ? 'Скопійовано!' : 'Копіювати посилання'}</span>
+                  </button>
+
+                  {isDemoPaid ? (
+                    <button
+                      type="button"
+                      onClick={() => setIsDemoPaid(false)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-500/20 text-emerald-200 border border-emerald-400/30 text-xs font-semibold transition-all active:scale-95"
+                      title="Клікніть щоб скинути статус"
+                    >
+                      <svg className="w-3.5 h-3.5 text-emerald-300 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M5 13l4 4L19 7" />
+                      </svg>
+                      Оплачено
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setIsDemoPaid(true)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-500/30 hover:bg-emerald-500/45 text-emerald-100 border border-emerald-400/40 text-xs font-medium transition-all active:scale-95 shadow-sm"
+                      title="Підтвердити оплату замовлення вручну"
+                    >
+                      <svg className="w-3.5 h-3.5 text-emerald-300 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          strokeWidth="2"
+                          d="M13 10V3L4 14h7v7l9-11h-7z"
+                        />
+                      </svg>
+                      Підтвердити оплату вручну
+                    </button>
+                  )}
+                </div>
               </div>
-              <div className="max-w-[80%] bg-slate-800 text-slate-200 p-2.5 rounded-2xl rounded-bl-none text-[11px]">
-                Оплатила через Apple Pay та вказала 42 відділення!
-              </div>
-              <div className="max-w-[85%] ml-auto bg-emerald-950/80 border border-emerald-500/30 text-emerald-200 p-2.5 rounded-2xl rounded-br-none text-[11px]">
-                🎉 Оплату отримано! Ваша ТТН Нової Пошти:{' '}
-                <strong className="text-white font-mono">2045 0912 3456 78</strong>. Дякуємо!
-              </div>
+
+              {isDemoPaid && (
+                <div className="max-w-[85%] ml-auto bg-indigo-600 text-white p-3 rounded-2xl rounded-br-none space-y-1.5 text-xs shadow-md animate-in fade-in duration-200">
+                  🎉 Оплату отримано! Ми створили для вас ТТН Нової Пошти:{' '}
+                  <strong className="text-white font-mono underline">2045 0912 3456 78</strong>.
+                </div>
+              )}
             </div>
           </div>
 
@@ -145,11 +203,15 @@ export function HeroSection({
             <div className="space-y-2 text-xs text-slate-300">
               <div className="p-2.5 rounded-xl bg-slate-900 border border-slate-800 flex items-center justify-between">
                 <span className="text-slate-400">Гроші на рахунку:</span>
-                <span className="font-bold text-emerald-400 font-mono">+1 450.00 грн</span>
+                <span className={`font-bold font-mono transition-colors ${isDemoPaid ? 'text-emerald-400' : 'text-slate-400'}`}>
+                  {isDemoPaid ? '+1 450.00 грн' : 'Очікується оплата'}
+                </span>
               </div>
               <div className="p-2.5 rounded-xl bg-slate-900 border border-slate-800 flex items-center justify-between">
                 <span className="text-slate-400">ТТН Нової Пошти:</span>
-                <span className="font-bold text-white font-mono text-[11px]">Створено автоматично</span>
+                <span className={`font-bold font-mono text-[11px] transition-colors ${isDemoPaid ? 'text-white' : 'text-slate-500'}`}>
+                  {isDemoPaid ? 'Створено автоматично' : 'Створиться після оплати'}
+                </span>
               </div>
               <div className="p-2.5 rounded-xl bg-slate-900 border border-slate-800 flex items-center justify-between">
                 <span className="text-slate-400">Час менеджера:</span>

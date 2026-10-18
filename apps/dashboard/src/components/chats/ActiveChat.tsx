@@ -133,66 +133,11 @@ export const ActiveChat: React.FC<ActiveChatProps> = ({
     lastTapRef.current = { time: now, id: msgId };
   };
 
-  // Фільтруємо та очищаємо повідомлення:
-  // 1. Прибираємо нереальні фейкові повідомлення клієнта про Apple Pay.
-  // 2. Прибираємо застарілі системні заглушки "Рахунок на оплату: ..." без посилань.
-  // 3. Дедуплікуємо повторні повідомлення продавця про оплату (залишаємо лише одне).
-  // 4. Видаляємо фразу "Відправка сьогодні." з тексту повідомлень.
-  const displayedMessages = messages
-    .filter((msg, idx, arr) => {
-      const text = msg.text?.trim() || '';
-
-      // Прибираємо фейкове повідомлення клієнта про Apple Pay
-      if (
-        msg.sender === 'customer' &&
-        (text.includes('Apple Pay') || text.includes('Оплату успішно здійснено'))
-      ) {
-        return false;
-      }
-
-      // Прибираємо заглушки без посилання на оплату
-      const hasLink = /(?:https?:\/\/)?pay\.(?:indirect|mbnk)\.biz/i.test(text);
-      const isStub = /^💳?\s*Рахунок на оплату:\s*.+$/i.test(text) && !hasLink;
-      if (isStub) {
-        const hasFullInvoiceMsg = arr.some((other) => {
-          if (other.id === msg.id) return false;
-          const otherText = other.text || '';
-          const otherHasLink = /(?:https?:\/\/)?pay\.(?:indirect|mbnk)\.biz/i.test(otherText);
-          if (msg.orderId && (other.orderId === msg.orderId || otherText.includes(msg.orderId))) {
-            return otherHasLink;
-          }
-          return otherHasLink;
-        });
-        if (hasFullInvoiceMsg) return false;
-      }
-
-      // Дедуплікуємо повідомлення продавця про отриману оплату
-      const isPaidConfirm = msg.sender === 'seller' && text.includes('Оплату') && text.includes('отримано');
-      if (isPaidConfirm) {
-        const hasLaterPaidConfirm = arr.slice(idx + 1).some((other) => {
-          const otherText = other.text || '';
-          return other.sender === 'seller' && otherText.includes('Оплату') && otherText.includes('отримано');
-        });
-        if (hasLaterPaidConfirm) return false;
-      }
-
-      return true;
-    })
-    .map((msg) => {
-      if (msg.text && msg.text.includes('Відправка сьогодні')) {
-        const cleanedText = msg.text
-          .replace(/\s*Відправка сьогодні\.?/gi, '')
-          .trim();
-        return { ...msg, text: cleanedText };
-      }
-      return msg;
-    });
-
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [displayedMessages]);
+  }, [messages]);
 
   const handleSendText = () => {
     const clean = inputText.trim();
@@ -290,17 +235,10 @@ export const ActiveChat: React.FC<ActiveChatProps> = ({
           />
         )}
 
-        {displayedMessages.map((msg) => {
+        {messages.map((msg) => {
           const isMe = msg.sender === 'seller';
           const isPickerOpen = activeReactionMsgId === msg.id;
           const invoiceInfo = getInvoiceInfo(msg, orders);
-
-          const hasLinkInText = /(?:https?:\/\/)?pay\.(?:indirect|mbnk)\.biz/i.test(msg.text || '');
-          const displayText = hasLinkInText
-            ? msg.text
-            : msg.orderId
-            ? `💳 Рахунок на оплату: ${msg.item || 'Замовлення'}${msg.amount ? ` (${msg.amount} грн)` : ''}\n👉 Оформити доставку та сплатити: https://pay.indirect.biz/${msg.orderId}`
-            : msg.text || '';
 
           return (
             <div
@@ -374,7 +312,7 @@ export const ActiveChat: React.FC<ActiveChatProps> = ({
                   isPickerOpen ? 'ring-2 ring-indigo-500/80 shadow-2xl scale-[1.01]' : 'active:scale-[0.98]'
                 }`}
               >
-                <p className="leading-relaxed whitespace-pre-wrap">{displayText}</p>
+                <p className="leading-relaxed whitespace-pre-wrap">{msg.text}</p>
                 <span
                   className={`block text-[9px] mt-1 text-right ${
                     isMe ? 'text-indigo-200' : 'text-slate-500'
@@ -435,7 +373,7 @@ export const ActiveChat: React.FC<ActiveChatProps> = ({
                           }
                         }}
                         className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-500/30 hover:bg-emerald-500/45 text-emerald-100 border border-emerald-400/40 text-xs font-medium transition-all active:scale-95 shadow-sm"
-                        title="Підтвердити успішну оплату замовлення"
+                        title="Підтвердити оплату замовлення вручну"
                       >
                         <svg className="w-3.5 h-3.5 text-emerald-300 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                           <path
@@ -445,7 +383,7 @@ export const ActiveChat: React.FC<ActiveChatProps> = ({
                             d="M13 10V3L4 14h7v7l9-11h-7z"
                           />
                         </svg>
-                        Підтвердити вручну
+                        Підтвердити оплату вручну
                       </button>
                     )}
                   </div>

@@ -2,6 +2,7 @@ import { FastifyPluginAsync } from 'fastify';
 import { eq, orders, sellers, conversations } from '@crm/db';
 import { MonobankService, MonobankWebhookPayload } from '../services/monobank';
 import { MetaService, MetaWebhookPayload } from '../services/meta';
+import { broadcastSellerEvent } from '../services/events';
 import { env } from '../config/env';
 
 export const webhookRoutes: FastifyPluginAsync = async (fastify) => {
@@ -152,6 +153,15 @@ export const webhookRoutes: FastifyPluginAsync = async (fastify) => {
         .where(eq(orders.id, order.id));
 
       fastify.log.info(`Order ${order.id} successfully updated to PAID`);
+
+      await broadcastSellerEvent({
+        type: 'ORDER_UPDATED',
+        sellerId: order.sellerId,
+        data: {
+          orderId: order.id,
+          status: 'PAID',
+        },
+      });
 
       // Відправка події в чергу BullMQ для створення ТТН і сповіщення в Direct
       await fastify.orderQueue.add('create-ttn-and-notify', {

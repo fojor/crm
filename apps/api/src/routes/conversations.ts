@@ -123,55 +123,8 @@ export const conversationRoutes: FastifyPluginAsync = async (fastify) => {
       .where(eq(messages.conversationId, id))
       .orderBy(asc(messages.createdAt));
 
-    // Дедуплікація та очищення повідомлень
-    const filteredDbMessages = dbMessages.filter((m, _idx, arr) => {
-      const text = m.text?.trim() || '';
-
-      // Прибираємо фейкові повідомлення клієнта про Apple Pay
-      if (
-        m.senderType !== 'SELLER' &&
-        (text.includes('Apple Pay') || text.includes('Оплату успішно здійснено'))
-      ) {
-        return false;
-      }
-
-      // Прибираємо старі системні заглушки "Рахунок на оплату: ..." без посилань
-      const hasLink = /(?:https?:\/\/)?pay\.(?:indirect|mbnk)\.biz/i.test(text);
-      const isStub = /^💳?\s*Рахунок на оплату:\s*.+$/i.test(text) && !hasLink;
-
-      if (isStub) {
-        const hasFullMsg = arr.some(
-          (other) =>
-            other.id !== m.id &&
-            other.text &&
-            /(?:https?:\/\/)?pay\.(?:indirect|mbnk)\.biz/i.test(other.text) &&
-            (!m.orderId || other.orderId === m.orderId || other.text.includes(m.orderId))
-        );
-        if (hasFullMsg) return false;
-      }
-
-      // Дедуплікуємо повідомлення продавця про отриману оплату
-      const isPaidConfirm =
-        m.senderType === 'SELLER' &&
-        text.includes('Оплату') &&
-        text.includes('отримано');
-      if (isPaidConfirm) {
-        const hasLaterPaidConfirm = arr.slice(_idx + 1).some((other) => {
-          const otherText = other.text?.trim() || '';
-          return (
-            other.senderType === 'SELLER' &&
-            otherText.includes('Оплату') &&
-            otherText.includes('отримано')
-          );
-        });
-        if (hasLaterPaidConfirm) return false;
-      }
-
-      return true;
-    });
-
     const enrichedMessages = await Promise.all(
-      filteredDbMessages.map(async (m) => {
+      dbMessages.map(async (m) => {
         let orderDetails = null;
         if (m.orderId) {
           const [foundOrder] = await fastify.db
@@ -189,23 +142,10 @@ export const conversationRoutes: FastifyPluginAsync = async (fastify) => {
           }
         }
 
-        const hasLinkInText = /(?:https?:\/\/)?pay\.(?:indirect|mbnk)\.biz/i.test(m.text || '');
-        let textToReturn = hasLinkInText
-          ? m.text
-          : m.orderId
-          ? `💳 Рахунок на оплату: ${orderDetails?.item || 'Замовлення'}${orderDetails?.amount ? ` (${orderDetails.amount} грн)` : ''}\n👉 Оформити доставку та сплатити: https://pay.indirect.biz/${m.orderId}`
-          : m.text;
-
-        if (textToReturn && textToReturn.includes('Відправка сьогодні')) {
-          textToReturn = textToReturn
-            .replace(/\s*Відправка сьогодні\.?/gi, '')
-            .trim();
-        }
-
         return {
           id: m.id,
-          sender: m.senderType === 'SELLER' ? 'seller' : 'customer',
-          text: textToReturn,
+          sender: m.senderType === 'CUSTOMER' ? 'customer' : 'seller',
+          text: m.text,
           reaction: m.reaction || undefined,
           time: new Date(m.createdAt).toLocaleTimeString('uk-UA', {
             hour: '2-digit',

@@ -1,7 +1,8 @@
 import { Worker, Job } from 'bullmq';
-import { eq, DbClient, orders, sellers, messages } from '@crm/db';
+import { eq, and, DbClient, orders, sellers, messages, conversations } from '@crm/db';
 import { NovaPoshtaService } from '../services/nova-poshta';
 import { MetaService } from '../services/meta';
+import { broadcastSellerEvent } from '../services/events';
 import { CreateTtnJobData } from './order-queue';
 import { env } from '../config/env';
 
@@ -33,12 +34,6 @@ export function createOrderWorker(
         return { ttnNumber: order.ttnNumber, status: 'already_generated' };
       }
 
-      // Перевіряємо наявність даних для доставки
-      if (!order.deliveryCityRef || !order.deliveryWarehouseRef) {
-        console.warn(`[BullMQ] Order ${orderId} missing delivery details. Waiting for customer input.`);
-        return { status: 'waiting_delivery_details' };
-      }
-
       // 3. Отримуємо дані продавця (ключі Нової Пошти)
       const [seller] = await db
         .select()
@@ -49,6 +44,12 @@ export function createOrderWorker(
       const orderMetadata = (order.metadata as Record<string, unknown>) || {};
       const shouldAutoCreateTtn = orderMetadata.autoCreateTtn !== false;
       const sellerApiKey = seller?.npApiKey?.trim() || '';
+
+      // Перевіряємо наявність даних для доставки (лише якщо увімкнено створення ТТН)
+      if (shouldAutoCreateTtn && (!order.deliveryCityRef || !order.deliveryWarehouseRef)) {
+        console.warn(`[BullMQ] Order ${orderId} missing delivery details. Waiting for customer input.`);
+        return { status: 'waiting_delivery_details' };
+      }
 
       let createdTtnNumber: string | null = null;
 
@@ -92,7 +93,7 @@ export function createOrderWorker(
         const senderWarehouseRef =
           seller?.senderWarehouseRef || '1ec09d88-e1c2-11e3-8c4a-0050568002cf';
 
-        if (senderRef && contactSenderRef) {
+        if (senderRef && contactSenderRef && order.deliveryCityRef && order.deliveryWarehouseRef) {
           try {
             const waybillResult = await npService.createWaybill({
               apiKey: sellerApiKey,
@@ -133,45 +134,113 @@ export function createOrderWorker(
       // 5. Формуємо повідомлення для Instagram Direct
       let directNotification: string;
       if (createdTtnNumber) {
-        directNotification =
-          `Дякуємо! Оплату ${order.amount / 100} грн отримано.\n` +
-          `Ми вже готуємо відправку. Ваша ТТН Нової Пошти: ${createdTtnNumber}\n` +
-          `Відстежити доставку можна у додатку Нової Пошти.`;
+        directNotification = `🎉 Оплату отримано! Ми створили для вас ТТН Нової Пошти: ${createdTtnNumber}.`;
       } else {
-        directNotification =
-          `Дякуємо! Оплату ${order.amount / 100} грн отримано.\n` +
-          `Ми вже готуємо ваше замовлення до відправки! Деталі доставки зафіксовано.`;
+        directNotification = `🎉 Оплату отримано!`;
       }
 
       // 6. Відправка повідомлення в Instagram Direct через Meta Send API
       const token = seller?.igAccessToken || 'mock-token';
+      let sendResult: { messageId?: string } | null = null;
       try {
-        const sendResult = await metaService.sendDirectMessage(
+        sendResult = await metaService.sendDirectMessage(
           token,
           order.igRecipientId,
           directNotification
         );
         console.log(
-          `[BullMQ] Sent Direct message to ${order.igRecipientId} (messageId: ${sendResult.messageId})`
+          `[BullMQ] Sent Direct message to ${order.igRecipientId} (messageId: ${sendResult?.messageId})`
         );
-
-        if (order.conversationId) {
-          const validMessageId = sendResult?.messageId || `msg_sys_${Date.now()}`;
-          await db.insert(messages).values({
-            id: validMessageId,
-            conversationId: order.conversationId,
-            senderType: 'SYSTEM',
-            text: directNotification,
-            orderId: order.id,
-            createdAt: new Date(),
-          });
-        }
       } catch (sendErr: any) {
         console.error(
           `[BullMQ] Failed to send Direct message to ${order.igRecipientId}:`,
           sendErr.message
         );
       }
+
+      let convId = order.conversationId;
+      if (!convId) {
+        const [foundConv] = await db
+          .select()
+          .from(conversations)
+          .where(
+            and(
+              eq(conversations.sellerId, order.sellerId),
+              eq(conversations.customerIgId, order.igRecipientId)
+            )
+          )
+          .limit(1);
+        if (foundConv) {
+          convId = foundConv.id;
+        }
+      }
+
+      const validMessageId = sendResult?.messageId || `msg_paid_sell_${order.id}`;
+      const now = new Date();
+      const timeStr = now.toLocaleTimeString('uk-UA', { hour: '2-digit', minute: '2-digit' });
+
+      if (convId) {
+        const [existingMsg] = await db
+          .select()
+          .from(messages)
+          .where(eq(messages.id, validMessageId))
+          .limit(1);
+
+        if (!existingMsg) {
+          await db.insert(messages).values({
+            id: validMessageId,
+            conversationId: convId,
+            senderType: 'SELLER',
+            text: directNotification,
+            orderId: order.id,
+            createdAt: now,
+          });
+        }
+
+        await db
+          .update(conversations)
+          .set({
+            lastMessageText: directNotification,
+            lastMessageAt: now,
+          })
+          .where(eq(conversations.id, convId));
+
+        await broadcastSellerEvent({
+          type: 'NEW_MESSAGE',
+          sellerId: order.sellerId,
+          data: {
+            conversationId: convId,
+            message: {
+              id: validMessageId,
+              sender: 'seller',
+              text: directNotification,
+              time: timeStr,
+              type: 'text',
+              orderId: order.id,
+            },
+          },
+        });
+
+        await broadcastSellerEvent({
+          type: 'CONVERSATION_UPDATED',
+          sellerId: order.sellerId,
+          data: {
+            conversationId: convId,
+            lastMessageText: directNotification,
+            lastTime: timeStr,
+          },
+        });
+      }
+
+      await broadcastSellerEvent({
+        type: 'ORDER_UPDATED',
+        sellerId: order.sellerId,
+        data: {
+          orderId: order.id,
+          status: 'PAID',
+          ttn: createdTtnNumber,
+        },
+      });
 
       return {
         ttnNumber: createdTtnNumber,
