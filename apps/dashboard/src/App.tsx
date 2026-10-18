@@ -488,7 +488,6 @@ export const App: React.FC = () => {
             text: confirmationText,
             time: timeStr,
             type: 'text',
-            orderId,
           });
         }
 

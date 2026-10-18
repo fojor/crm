@@ -23,6 +23,16 @@ interface InvoiceInfo {
 }
 
 function getInvoiceInfo(msg: Message, orders?: Order[]): InvoiceInfo | null {
+  // Не відображати блок дій / кнопки на повідомленнях з підтвердженням оплати
+  if (
+    msg.text &&
+    (msg.text.includes('Оплату отримано') ||
+      msg.text.includes('Оплата підтверджена') ||
+      msg.text.includes('ТТН Нової Пошти'))
+  ) {
+    return null;
+  }
+
   let orderId = msg.orderId;
   let link = '';
 
@@ -43,6 +53,10 @@ function getInvoiceInfo(msg: Message, orders?: Order[]): InvoiceInfo | null {
   }
 
   if (!orderId && !link) {
+    return null;
+  }
+
+  if (!link && msg.type !== 'invoice') {
     return null;
   }
 
@@ -332,30 +346,6 @@ export const ActiveChat: React.FC<ActiveChatProps> = ({
                     onTouchStart={(e) => e.stopPropagation()}
                     onTouchEnd={(e) => e.stopPropagation()}
                   >
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onCopyLink(invoiceInfo.link);
-                      }}
-                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all shadow-sm ${
-                        isMe
-                          ? 'bg-white/15 hover:bg-white/25 text-white border border-white/25 active:scale-95'
-                          : 'bg-slate-700/80 hover:bg-slate-700 text-slate-200 border border-slate-600 active:scale-95'
-                      }`}
-                      title="Скопіювати посилання на рахунок"
-                    >
-                      <svg className="w-3.5 h-3.5 opacity-90 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          strokeWidth="2"
-                          d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3"
-                        />
-                      </svg>
-                      <span>Копіювати посилання</span>
-                    </button>
-
                     {invoiceInfo.isPaid ? (
                       <span className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-500/20 text-emerald-200 border border-emerald-400/30 text-xs font-semibold">
                         <svg className="w-3.5 h-3.5 text-emerald-300 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -364,27 +354,53 @@ export const ActiveChat: React.FC<ActiveChatProps> = ({
                         Оплачено
                       </span>
                     ) : (
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          if (invoiceInfo.orderId) {
-                            onSimulatePaid(invoiceInfo.orderId);
-                          }
-                        }}
-                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-500/30 hover:bg-emerald-500/45 text-emerald-100 border border-emerald-400/40 text-xs font-medium transition-all active:scale-95 shadow-sm"
-                        title="Підтвердити оплату замовлення вручну"
-                      >
-                        <svg className="w-3.5 h-3.5 text-emerald-300 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                          <path
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            strokeWidth="2"
-                            d="M13 10V3L4 14h7v7l9-11h-7z"
-                          />
-                        </svg>
-                        Підтвердити оплату вручну
-                      </button>
+                      <>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onCopyLink(invoiceInfo.link);
+                          }}
+                          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all shadow-sm ${
+                            isMe
+                              ? 'bg-white/15 hover:bg-white/25 text-white border border-white/25 active:scale-95'
+                              : 'bg-slate-700/80 hover:bg-slate-700 text-slate-200 border border-slate-600 active:scale-95'
+                          }`}
+                          title="Скопіювати посилання на рахунок"
+                        >
+                          <svg className="w-3.5 h-3.5 opacity-90 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                              strokeWidth="2"
+                              d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3"
+                            />
+                          </svg>
+                          <span>Копіювати посилання</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            if (invoiceInfo.orderId) {
+                              onSimulatePaid(invoiceInfo.orderId);
+                            }
+                          }}
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-500/30 hover:bg-emerald-500/45 text-emerald-100 border border-emerald-400/40 text-xs font-medium transition-all active:scale-95 shadow-sm"
+                          title="Підтвердити оплату замовлення вручну"
+                        >
+                          <svg className="w-3.5 h-3.5 text-emerald-300 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                              strokeWidth="2"
+                              d="M13 10V3L4 14h7v7l9-11h-7z"
+                            />
+                          </svg>
+                          Підтвердити оплату вручну
+                        </button>
+                      </>
                     )}
                   </div>
                 )}
