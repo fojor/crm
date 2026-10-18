@@ -67,6 +67,14 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ settings, onSave, on
       const res = await deleteSellerAccount();
       if (res.success) {
         setIsDeleteModalOpen(false);
+        setMonoToken('');
+        setNpApiKey('');
+        setSenderCity('');
+        setSenderCityRef('');
+        setSenderWarehouse('');
+        setSenderWarehouseRef('');
+        setCityInput('');
+        setWarehouseInput('');
         onAccountDeleted?.();
       } else {
         setDeleteError(res.message || 'Помилка видалення акаунта');

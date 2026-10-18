@@ -25,6 +25,7 @@ import {
   exchangeInstagramCode,
   connectDashboardWebSocket,
   isDemoMode,
+  DEFAULT_DEMO_SETTINGS,
   AuthSeller,
 } from './api/client';
 
@@ -55,17 +56,22 @@ export const App: React.FC = () => {
   });
 
   // Стан налаштувань продавця
-  const [settings, setSettings] = useState<SellerSettings>({
-    igUsername: authSeller?.igUsername || 'indirect.demo.shop',
-    igConnected: true,
-    monoConnected: false,
-    monoTokenMasked: '',
-    npConnected: false,
-    npApiKeyMasked: '',
-    senderCity: '',
-    senderCityRef: '',
-    senderWarehouse: '',
-    senderWarehouseRef: '',
+  const [settings, setSettings] = useState<SellerSettings>(() => {
+    if (isDemoMode()) {
+      return { ...DEFAULT_DEMO_SETTINGS };
+    }
+    return {
+      igUsername: authSeller?.igUsername || 'indirect.demo.shop',
+      igConnected: true,
+      monoConnected: false,
+      monoTokenMasked: '',
+      npConnected: false,
+      npApiKeyMasked: '',
+      senderCity: '',
+      senderCityRef: '',
+      senderWarehouse: '',
+      senderWarehouseRef: '',
+    };
   });
 
   // Тост-сповіщення
@@ -288,11 +294,32 @@ export const App: React.FC = () => {
     setMessagesMap({});
     setOrders([]);
     setActiveChatId(null);
+    setSettings({
+      igUsername: '',
+      igConnected: false,
+      monoConnected: false,
+      monoTokenMasked: '',
+      npConnected: false,
+      npApiKeyMasked: '',
+      senderCity: '',
+      senderCityRef: '',
+      senderWarehouse: '',
+      senderWarehouseRef: '',
+    });
+    if (typeof window !== 'undefined' && window.location.search.includes('demo=true')) {
+      const url = new URL(window.location.href);
+      url.searchParams.delete('demo');
+      window.history.replaceState({}, '', url.pathname + (url.search ? url.search : ''));
+    }
   };
 
   const handleAccountDeleted = () => {
-    handleLogout();
-    showToast('Акаунт та всі повʼязані дані успішно видалено');
+    clearAuthSession();
+    setAuthSeller(null);
+    if (typeof window !== 'undefined') {
+      sessionStorage.removeItem('indirect_demo_settings');
+      window.location.href = window.location.pathname + '?demo=true';
+    }
   };
 
   // Вибір діалогу: негайно завантажуємо повну історію

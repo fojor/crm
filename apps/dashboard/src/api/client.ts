@@ -397,20 +397,43 @@ export async function simulateOrderPaid(
   };
 }
 
+export const DEFAULT_DEMO_SETTINGS: SellerSettings = {
+  igUsername: 'indirect.demo.shop',
+  igConnected: true,
+  monoConnected: true,
+  monoTokenMasked: 'uqcPtKqZ••••••••••••••••',
+  monoToken: 'uqcPtKqZazR2cLTuXSMzsozT5KFI3o7SmCq0VQlPHhPk',
+  npConnected: true,
+  npApiKeyMasked: '2d08b79e••••••••••••••••',
+  npApiKey: '2d08b79ea02ece89588a10ccd9a46b60',
+  senderCity: "Кам'янець-Подільський",
+  senderCityRef: 'db5c8914-391c-11dd-90d9-001a92567626',
+  senderWarehouse: 'Відділення №1: вул. Князів Коріатовичів (ран. Чкалова), 25/1',
+  senderWarehouseRef: '6bbda3ea-e1c2-11e3-8c4a-0050568002cf',
+};
+
 export async function fetchSettings(): Promise<SellerSettings> {
-  const storedSeller = getStoredSeller();
-  if (!isDemoMode()) {
+  if (isDemoMode()) {
     try {
-      const res = await fetch(`${API_BASE}/seller/settings`, {
-        headers: getAuthHeaders(),
-      });
-      if (res.ok) {
-        const json = await res.json();
-        return json.data;
+      const saved = sessionStorage.getItem('indirect_demo_settings');
+      if (saved) {
+        return JSON.parse(saved);
       }
-    } catch {
-      // fallback
+    } catch {}
+    return { ...DEFAULT_DEMO_SETTINGS };
+  }
+
+  const storedSeller = getStoredSeller();
+  try {
+    const res = await fetch(`${API_BASE}/seller/settings`, {
+      headers: getAuthHeaders(),
+    });
+    if (res.ok) {
+      const json = await res.json();
+      return json.data;
     }
+  } catch {
+    // fallback
   }
 
   return {
@@ -488,6 +511,20 @@ export async function resolveNpSenderProfile(
   };
   message?: string;
 }> {
+  if (isDemoMode()) {
+    return {
+      success: true,
+      data: {
+        senderRef: 'demo_sender_ref',
+        contactSenderRef: 'demo_contact_ref',
+        senderCityRef: 'db5c8914-391c-11dd-90d9-001a92567626',
+        senderCityName: "Кам'янець-Подільський",
+        senderWarehouseRef: '6bbda3ea-e1c2-11e3-8c4a-0050568002cf',
+        senderWarehouseName: 'Відділення №1: вул. Князів Коріатовичів (ран. Чкалова), 25/1',
+      },
+    };
+  }
+
   try {
     const res = await fetch(`${API_BASE}/seller/np/resolve-sender`, {
       method: 'POST',
@@ -512,6 +549,17 @@ export async function validateMonoToken(
   };
   message?: string;
 }> {
+  if (isDemoMode()) {
+    return {
+      success: true,
+      data: {
+        merchantId: 'demo_merchant_1',
+        merchantName: 'ФОП Демо Магазин',
+        edrpou: '12345678',
+      },
+    };
+  }
+
   try {
     const res = await fetch(`${API_BASE}/seller/mono/validate-token`, {
       method: 'POST',
@@ -531,19 +579,39 @@ export async function validateMonoToken(
 export async function updateSettings(
   settings: Partial<SellerSettings>
 ): Promise<{ success: boolean; message: string }> {
-  if (!isDemoMode()) {
+  if (isDemoMode()) {
     try {
-      const res = await fetch(`${API_BASE}/seller/settings`, {
-        method: 'PUT',
-        headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
-        body: JSON.stringify(settings),
-      });
-      if (res.ok) {
-        return await res.json();
-      }
-    } catch {
-      // fallback
+      const current = await fetchSettings();
+      const updated: SellerSettings = {
+        ...current,
+        ...settings,
+        monoConnected: settings.monoToken !== undefined ? Boolean(settings.monoToken) : current.monoConnected,
+        monoTokenMasked: settings.monoToken ? settings.monoToken.substring(0, 8) + '••••••••••••••••' : current.monoTokenMasked,
+        npConnected: (settings.npApiKey !== undefined || settings.senderCity !== undefined || settings.senderWarehouse !== undefined)
+          ? Boolean(
+              (settings.npApiKey !== undefined ? settings.npApiKey : current.npApiKey) &&
+              (settings.senderCity !== undefined ? settings.senderCity : current.senderCity) &&
+              (settings.senderWarehouse !== undefined ? settings.senderWarehouse : current.senderWarehouse)
+            )
+          : current.npConnected,
+        npApiKeyMasked: settings.npApiKey ? settings.npApiKey.substring(0, 8) + '••••••••••••••••' : current.npApiKeyMasked,
+      };
+      sessionStorage.setItem('indirect_demo_settings', JSON.stringify(updated));
+    } catch {}
+    return { success: true, message: 'Налаштування успішно збережено!' };
+  }
+
+  try {
+    const res = await fetch(`${API_BASE}/seller/settings`, {
+      method: 'PUT',
+      headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify(settings),
+    });
+    if (res.ok) {
+      return await res.json();
     }
+  } catch {
+    // fallback
   }
 
   return { success: true, message: 'Налаштування успішно збережено!' };

@@ -1,6 +1,6 @@
 import { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
-import { eq, sellers, orders, conversations } from '@crm/db';
+import { eq, inArray, sellers, orders, conversations, messages } from '@crm/db';
 import { env } from '../config/env';
 import { extractSellerFromRequest } from '../utils/jwt';
 import { NovaPoshtaService } from '../services/nova-poshta';
@@ -275,28 +275,47 @@ export const sellerRoutes: FastifyPluginAsync = async (fastify) => {
       return reply.notFound('Профіль продавця не знайдено');
     }
 
-    fastify.log.info({ sellerId, igUsername: seller.igUsername }, 'Starting full account deletion');
+    try {
+      fastify.log.info({ sellerId, igUsername: seller.igUsername }, 'Starting full account deletion');
 
-    // 1. Видаляємо всі замовлення продавця
-    await fastify.db.delete(orders).where(eq(orders.sellerId, sellerId));
+      // 1. Отримуємо ID усіх діалогів продавця
+      const sellerConversations = await fastify.db
+        .select({ id: conversations.id })
+        .from(conversations)
+        .where(eq(conversations.sellerId, sellerId));
 
-    // 2. Видаляємо діалоги продавця (messages каскадно видаляться за FK)
-    await fastify.db.delete(conversations).where(eq(conversations.sellerId, sellerId));
+      const convIds = sellerConversations.map((c) => c.id);
 
-    // 3. Видаляємо профіль продавця
-    await fastify.db.delete(sellers).where(eq(sellers.id, sellerId));
+      // 2. Явно видаляємо всі повідомлення у цих діалогах
+      if (convIds.length > 0) {
+        await fastify.db.delete(messages).where(inArray(messages.conversationId, convIds));
+      }
 
-    // 4. Очищаємо пов'язаний кеш у Redis
-    if (fastify.redis) {
-      await fastify.redis.del(`seller:${sellerId}:session`).catch(() => {});
-      await fastify.redis.del(`seller:${sellerId}:settings`).catch(() => {});
+      // 3. Видаляємо всі замовлення продавця
+      await fastify.db.delete(orders).where(eq(orders.sellerId, sellerId));
+
+      // 4. Видаляємо діалоги продавця
+      await fastify.db.delete(conversations).where(eq(conversations.sellerId, sellerId));
+
+      // 5. Видаляємо профіль продавця з бази (разом із токенами npApiKey, monoToken, igAccessToken)
+      await fastify.db.delete(sellers).where(eq(sellers.id, sellerId));
+
+      // 6. Очищаємо пов'язаний кеш у Redis
+      if (fastify.redis) {
+        await fastify.redis.del(`seller:${sellerId}:session`).catch(() => {});
+        await fastify.redis.del(`seller:${sellerId}:settings`).catch(() => {});
+        await fastify.redis.del(`seller:${sellerId}:token`).catch(() => {});
+      }
+
+      fastify.log.info({ sellerId }, 'Seller account and related data successfully purged');
+
+      return {
+        success: true,
+        message: 'Акаунт, токени та всі повʼязані дані успішно видалено',
+      };
+    } catch (err: any) {
+      fastify.log.error({ err, sellerId }, 'Failed to delete seller account');
+      return reply.internalServerError(`Помилка видалення акаунта: ${err?.message || 'DB Error'}`);
     }
-
-    fastify.log.info({ sellerId }, 'Seller account and related data successfully purged');
-
-    return {
-      success: true,
-      message: 'Акаунт та всі повʼязані дані успішно видалено',
-    };
   });
 };
