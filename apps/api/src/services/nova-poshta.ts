@@ -372,8 +372,9 @@ export class NovaPoshtaService {
       const senderPhone = contactJson.data?.[0]?.Phones || '380671112233';
 
       // 3. Автоматично підтягуємо місто та відділення відправника з останніх накладних
+      // API Нової Пошти обмежує інтервал між DateTimeFrom та DateTimeTo максимум 3 місяцями (до 90 днів)
       const now = new Date();
-      const past = new Date(Date.now() - 365 * 24 * 3600 * 1000); // Останній 1 рік
+      const past = new Date(Date.now() - 85 * 24 * 3600 * 1000); // 85 днів (до 3 місяців)
       const formatDate = (d: Date) =>
         String(d.getDate()).padStart(2, '0') +
         '.' +
