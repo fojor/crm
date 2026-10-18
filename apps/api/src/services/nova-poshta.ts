@@ -441,6 +441,56 @@ export class NovaPoshtaService {
         }
       }
 
+      // 4b. Додатковий fallback: якщо місто відправника не визначено, перевіряємо адресну книгу Одержувача (адреси з мобільного додатку / кабінету)
+      if (!senderCityRef) {
+        try {
+          const recCpRes = await fetch(NP_API_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              apiKey,
+              modelName: 'Counterparty',
+              calledMethod: 'getCounterparties',
+              methodProperties: {
+                CounterpartyProperty: 'Recipient',
+              },
+            }),
+          });
+          const recCpJson = (await recCpRes.json()) as any;
+          if (recCpJson.success && Array.isArray(recCpJson.data)) {
+            for (const recCp of recCpJson.data) {
+              const recAddrRes = await fetch(NP_API_URL, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  apiKey,
+                  modelName: 'Counterparty',
+                  calledMethod: 'getCounterpartyAddresses',
+                  methodProperties: {
+                    Ref: recCp.Ref,
+                    CounterpartyProperty: 'Recipient',
+                  },
+                }),
+              });
+              const recAddrJson = (await recAddrRes.json()) as any;
+              if (recAddrJson.success && Array.isArray(recAddrJson.data) && recAddrJson.data.length > 0) {
+                const validAddrs = recAddrJson.data.filter(
+                  (a: any) => a.CityRef && a.CityRef !== '00000000-0000-0000-0000-000000000000'
+                );
+                const bestAddr = validAddrs[validAddrs.length - 1];
+                if (bestAddr) {
+                  senderCityRef = bestAddr.CityRef;
+                  if (bestAddr.CityDescription) senderCityName = bestAddr.CityDescription;
+                  break;
+                }
+              }
+            }
+          }
+        } catch {
+          // ignore
+        }
+      }
+
       // 5. Якщо WarehouseRef є, але назва відділення порожня або потрібне місто — запитуємо довідник відділень (Address.getWarehouses)
       if (senderWarehouseRef && (!senderWarehouseName || !senderCityName || !senderCityRef)) {
         try {
