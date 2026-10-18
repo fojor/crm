@@ -79,7 +79,14 @@ export const sellerRoutes: FastifyPluginAsync = async (fastify) => {
     }
 
     const hasSellerMono = Boolean(seller.monoToken && seller.monoToken.trim());
-    const hasSellerNp = Boolean(seller.npApiKey && seller.npApiKey.trim());
+    const hasSellerNp = Boolean(
+      seller.npApiKey &&
+      seller.npApiKey.trim() &&
+      seller.senderCity &&
+      seller.senderCity.trim() &&
+      seller.senderWarehouse &&
+      seller.senderWarehouse.trim()
+    );
 
     return {
       data: {

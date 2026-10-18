@@ -190,6 +190,33 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ settings, onSave, on
     });
   }, [warehouses, warehouseInput, senderWarehouse]);
 
+  // Стан доступності кнопки "Зберегти зміни" (заблокована при ворнінгах або незаповненій формі)
+  const isFormValidToSave = useMemo(() => {
+    if (isResolving) return false;
+    if (resolveStatus.type === 'error' || resolveStatus.type === 'warning') return false;
+    if (validationErrors.city || validationErrors.warehouse) return false;
+
+    const hasNp = Boolean(npApiKey && npApiKey.trim());
+    if (hasNp) {
+      if (!senderCity.trim() || !senderCityRef.trim()) return false;
+      if (!senderWarehouse.trim() || !senderWarehouseRef.trim()) return false;
+      if (!cityInput.trim() || !warehouseInput.trim()) return false;
+    }
+
+    return true;
+  }, [
+    isResolving,
+    resolveStatus.type,
+    validationErrors,
+    npApiKey,
+    senderCity,
+    senderCityRef,
+    senderWarehouse,
+    senderWarehouseRef,
+    cityInput,
+    warehouseInput,
+  ]);
+
   // Функція авто-заповнення даних відправника за API-ключем
   const handleResolveSender = async (keyToTest?: string) => {
     const targetKey = (keyToTest || npApiKey).trim();
@@ -227,10 +254,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ settings, onSave, on
         }
 
         if (cityApplied && whApplied) {
-          setResolveStatus({
-            type: 'success',
-            message: `✓ Автоматично визначено: ${res.data.senderCityName}, ${res.data.senderWarehouseName}`,
-          });
+          // Якщо обидва поля автоматично визначено — ворнінгу немає
+          setResolveStatus({ type: null, message: '' });
+          setValidationErrors({});
         } else if (cityApplied) {
           setResolveStatus({
             type: 'warning',
@@ -273,6 +299,21 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ settings, onSave, on
     if (!clean) {
       setValidationErrors({});
       setResolveStatus({ type: null, message: '' });
+      setSenderCity('');
+      setSenderCityRef('');
+      setCityInput('');
+      setSenderWarehouse('');
+      setSenderWarehouseRef('');
+      setWarehouseInput('');
+    } else if (clean !== settings.npApiKeyMasked) {
+      setSenderCity('');
+      setSenderCityRef('');
+      setCityInput('');
+      setSenderWarehouse('');
+      setSenderWarehouseRef('');
+      setWarehouseInput('');
+      setValidationErrors({});
+      setResolveStatus({ type: null, message: '' });
     }
     if (clean.length === 32 && !clean.includes('••••')) {
       handleResolveSender(clean);
@@ -294,6 +335,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ settings, onSave, on
     setTimeout(() => {
       warehouseInputRef.current?.focus();
     }, 100);
+
+    // Показуємо ворнінг, що необхідно вибрати відділення
+    setResolveStatus({
+      type: 'warning',
+      message: `✓ Місто обрано: ${city.name}. Будь ласка, оберіть відділення зі списку нижче.`,
+    });
   };
 
   const handleWarehousePick = (wh: WarehouseOption) => {
@@ -302,36 +349,23 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ settings, onSave, on
     setWarehouseInput(wh.name);
     setWarehouseDropdownOpen(false);
     setValidationErrors((prev) => ({ ...prev, warehouse: undefined }));
+
+    // Ворнінг зникає, коли форма повністю заповнена (є і місто, і відділення)
+    if (senderCity.trim() && senderCityRef.trim()) {
+      setResolveStatus({ type: null, message: '' });
+      setValidationErrors({});
+    }
   };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
 
-    const hasNpKey = Boolean(npApiKey && npApiKey.trim());
-    const errors: { city?: string; warehouse?: string } = {};
-
-    if (hasNpKey) {
-      if (!senderCity.trim() || !senderCityRef.trim()) {
-        errors.city = cityInput.trim()
-          ? 'Будь ласка, оберіть місто зі списку підказок'
-          : 'Оберіть місто відправника зі списку';
-      }
-      if (!senderWarehouse.trim() || !senderWarehouseRef.trim()) {
-        errors.warehouse = 'Оберіть відділення відправки зі списку';
-      }
-    }
-
-    if (Object.keys(errors).length > 0) {
-      setValidationErrors(errors);
-      if (errors.city && cityInputRef.current) {
-        cityInputRef.current.focus();
-      } else if (errors.warehouse && warehouseInputRef.current) {
-        warehouseInputRef.current.focus();
-      }
+    if (!isFormValidToSave) {
       return;
     }
 
     setValidationErrors({});
+    setResolveStatus({ type: null, message: '' });
 
     onSave({
       monoToken: monoToken.includes('••••') ? undefined : monoToken.trim(),
@@ -428,7 +462,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ settings, onSave, on
               </span>
             ) : (
               <span className="text-[10px] font-medium text-slate-400 bg-slate-800/80 px-2.5 py-1 rounded-full border border-slate-700">
-                Не налаштовано
+                Не підключено
               </span>
             )}
           </div>
@@ -493,17 +527,32 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ settings, onSave, on
                     type="text"
                     value={cityInput}
                     onChange={(e) => {
-                      setCityInput(e.target.value);
+                      const val = e.target.value;
+                      setCityInput(val);
                       setCityDropdownOpen(true);
                       if (validationErrors.city) {
                         setValidationErrors((prev) => ({ ...prev, city: undefined }));
                       }
-                      if (!e.target.value.trim()) {
+                      if (!val.trim()) {
                         setSenderCity('');
                         setSenderCityRef('');
                         setSenderWarehouse('');
                         setSenderWarehouseRef('');
                         setWarehouseInput('');
+                        setResolveStatus({
+                          type: 'warning',
+                          message: 'Оберіть місто відправника зі списку',
+                        });
+                      } else if (senderCity && val.trim().toLowerCase() !== senderCity.trim().toLowerCase()) {
+                        setSenderCity('');
+                        setSenderCityRef('');
+                        setSenderWarehouse('');
+                        setSenderWarehouseRef('');
+                        setWarehouseInput('');
+                        setResolveStatus({
+                          type: 'warning',
+                          message: 'Будь ласка, оберіть місто зі списку підказок',
+                        });
                       }
                     }}
                     onFocus={() => {
@@ -565,14 +614,28 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ settings, onSave, on
                     value={warehouseInput}
                     disabled={!senderCityRef && !senderCity}
                     onChange={(e) => {
-                      setWarehouseInput(e.target.value);
+                      const val = e.target.value;
+                      setWarehouseInput(val);
                       setWarehouseDropdownOpen(true);
                       if (validationErrors.warehouse) {
                         setValidationErrors((prev) => ({ ...prev, warehouse: undefined }));
                       }
-                      if (!e.target.value.trim()) {
+                      if (!val.trim()) {
                         setSenderWarehouse('');
                         setSenderWarehouseRef('');
+                        if (senderCityRef) {
+                          setResolveStatus({
+                            type: 'warning',
+                            message: 'Будь ласка, оберіть відділення відправки зі списку',
+                          });
+                        }
+                      } else if (senderWarehouse && val.trim().toLowerCase() !== senderWarehouse.trim().toLowerCase()) {
+                        setSenderWarehouse('');
+                        setSenderWarehouseRef('');
+                        setResolveStatus({
+                          type: 'warning',
+                          message: 'Будь ласка, оберіть відділення зі списку підказок',
+                        });
                       }
                     }}
                     onFocus={() => {
@@ -643,7 +706,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ settings, onSave, on
 
         <button
           type="submit"
-          className="w-full sm:w-auto px-6 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-xs transition-all shadow-md active:scale-95"
+          disabled={!isFormValidToSave}
+          className="w-full sm:w-auto px-6 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-xs transition-all shadow-md active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-indigo-600 disabled:active:scale-100"
         >
           Зберегти зміни
         </button>
