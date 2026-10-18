@@ -106,10 +106,10 @@ export function HeroSection({
 
             {/* Бульбашки діалогу */}
             <div className="space-y-2 text-xs">
-              <div className="max-w-[80%] bg-slate-800 text-slate-200 p-2.5 rounded-2xl rounded-bl-none">
+              <div className="w-fit bg-slate-800 text-slate-200 p-2.5 rounded-2xl rounded-bl-none">
                 Доброго дня! Хочу замовити лляну сорочку M. Як оплатити?
               </div>
-              <div className="max-w-[85%] ml-auto bg-indigo-600 text-white p-3 rounded-2xl rounded-br-none space-y-1.5 text-xs shadow-md">
+              <div className="w-fit max-w-[85%] ml-auto bg-indigo-600 text-white p-3 rounded-2xl rounded-br-none space-y-1.5 text-xs shadow-md">
                 <div>💳 Рахунок на оплату: Лляна сорочка (M) (1 450 грн)</div>
                 <div>
                   👉 Оформити доставку та сплатити:{' '}
@@ -127,7 +127,7 @@ export function HeroSection({
                 </div>
 
                 {/* Кнопки дій під повідомленням з рахунком: Копіювати посилання та Підтвердити оплату вручну */}
-                <div className="mt-2.5 pt-2 border-t border-white/20 flex flex-wrap items-center gap-1.5">
+                {/* <div className="mt-2.5 pt-2 border-t border-white/20 flex flex-wrap items-center gap-1.5">
                   <button
                     type="button"
                     onClick={() => {
@@ -179,15 +179,20 @@ export function HeroSection({
                       Підтвердити оплату вручну
                     </button>
                   )}
-                </div>
+                </div> */}
               </div>
 
-              {isDemoPaid && (
-                <div className="max-w-[85%] ml-auto bg-indigo-600 text-white p-3 rounded-2xl rounded-br-none space-y-1.5 text-xs shadow-md animate-in fade-in duration-200">
-                  🎉 Оплату отримано! Ми створили для вас ТТН Нової Пошти:{' '}
-                  <strong className="text-white font-mono underline">2045 0912 3456 78</strong>.
-                </div>
-              )}
+              <div className="w-fit bg-slate-800 text-slate-200 p-2.5 rounded-2xl rounded-bl-none">
+                Оплатила
+              </div>
+
+              <div className="w-fit max-w-[85%] ml-auto bg-indigo-600 text-white p-3 rounded-2xl rounded-br-none space-y-1.5 text-xs shadow-md animate-in fade-in duration-200">
+                🎉 Оплату отримано!<br />
+                Ми створили ТТН Нової Пошти:{' '}
+                <strong className="text-white font-mono underline">20450912345678</strong>. <br />
+                Дякуємо за замовлення!
+              </div>
+              
             </div>
           </div>
 
