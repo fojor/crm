@@ -123,8 +123,27 @@ export const conversationRoutes: FastifyPluginAsync = async (fastify) => {
       .where(eq(messages.conversationId, id))
       .orderBy(asc(messages.createdAt));
 
+    // Дедуплікація та очищення повідомлень від старих системних заглушок "Рахунок на оплату: ..." без посилань
+    const filteredDbMessages = dbMessages.filter((m, _idx, arr) => {
+      const text = m.text?.trim() || '';
+      const hasLink = /(?:https?:\/\/)?pay\.(?:indirect|mbnk)\.biz/i.test(text);
+      const isStub = /^💳?\s*Рахунок на оплату:\s*.+$/i.test(text) && !hasLink;
+
+      if (isStub) {
+        const hasFullMsg = arr.some(
+          (other) =>
+            other.id !== m.id &&
+            other.text &&
+            /(?:https?:\/\/)?pay\.(?:indirect|mbnk)\.biz/i.test(other.text) &&
+            (!m.orderId || other.orderId === m.orderId || other.text.includes(m.orderId))
+        );
+        if (hasFullMsg) return false;
+      }
+      return true;
+    });
+
     const enrichedMessages = await Promise.all(
-      dbMessages.map(async (m) => {
+      filteredDbMessages.map(async (m) => {
         let orderDetails = null;
         if (m.orderId) {
           const [foundOrder] = await fastify.db
@@ -142,10 +161,17 @@ export const conversationRoutes: FastifyPluginAsync = async (fastify) => {
           }
         }
 
+        const hasLinkInText = /(?:https?:\/\/)?pay\.(?:indirect|mbnk)\.biz/i.test(m.text || '');
+        const textToReturn = hasLinkInText
+          ? m.text
+          : m.orderId
+          ? `💳 Рахунок на оплату: ${orderDetails?.item || 'Замовлення'}${orderDetails?.amount ? ` (${orderDetails.amount} грн)` : ''}\n👉 Оформити доставку та сплатити: https://pay.indirect.biz/${m.orderId}`
+          : m.text;
+
         return {
           id: m.id,
           sender: m.senderType === 'SELLER' ? 'seller' : 'customer',
-          text: m.text,
+          text: textToReturn,
           reaction: m.reaction || undefined,
           time: new Date(m.createdAt).toLocaleTimeString('uk-UA', {
             hour: '2-digit',

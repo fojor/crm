@@ -216,31 +216,39 @@ export function createMetaWorker(db: DbClient): Worker<MetaWebhookPayload> {
           // Якщо це echo повідомлення (відправлене від імені продавця/сторінки),
           // перевіряємо, чи ми вже зберегли його з кабінету за останні 60 секунд
           if (isEcho) {
-            const [recentSellerMsg] = await db
+            const urlMatch = text.match(/pay\.(?:indirect|mbnk)\.biz\/([a-zA-Z0-9_\-]+)/i);
+            const orderSlugFromEcho = urlMatch ? urlMatch[1] : null;
+
+            const recentSellerMsgs = await db
               .select()
               .from(messages)
               .where(
                 and(
                   eq(messages.conversationId, conversationId),
-                  eq(messages.senderType, 'SELLER'),
-                  eq(messages.text, text)
+                  eq(messages.senderType, 'SELLER')
                 )
               )
               .orderBy(desc(messages.createdAt))
-              .limit(1);
+              .limit(5);
+
+            const recentSellerMsg = recentSellerMsgs.find((m) => {
+              if (m.text === text) return true;
+              if (orderSlugFromEcho && (m.orderId === orderSlugFromEcho || (m.text && m.text.includes(orderSlugFromEcho)))) return true;
+              return false;
+            });
 
             const isRecentMatch =
               recentSellerMsg &&
-              Date.now() - new Date(recentSellerMsg.createdAt).getTime() < 60_000;
+              Date.now() - new Date(recentSellerMsg.createdAt).getTime() < 120_000;
 
             if (isRecentMatch) {
               console.log(
                 `[BullMQ:meta-worker] Echo matched recent CRM seller message ${recentSellerMsg.id}, syncing to MID ${mid}`
               );
-              if (recentSellerMsg.id !== mid) {
+              if (recentSellerMsg.id !== mid || recentSellerMsg.text !== text) {
                 await db
                   .update(messages)
-                  .set({ id: mid })
+                  .set({ id: mid, text })
                   .where(eq(messages.id, recentSellerMsg.id));
               }
               // Повідомлення вже є в чаті продавця, не створюємо дубль і не бродкастимо повторно

@@ -176,18 +176,20 @@ export const App: React.FC = () => {
         const { conversationId, message } = event.data;
         setMessagesMap((prev) => {
           const current = prev[conversationId] || [];
-          if (
-            current.some(
-              (m) =>
-                m.id === message.id ||
-                (m.sender === message.sender && m.text === message.text)
-            )
-          ) {
+          const exists = current.some(
+            (m) =>
+              m.id === message.id ||
+              (message.orderId && (m.orderId === message.orderId || (m.text && m.text.includes(message.orderId)))) ||
+              (m.sender === message.sender && m.text === message.text)
+          );
+          if (exists) {
             return {
               ...prev,
               [conversationId]: current.map((m) =>
-                m.sender === message.sender && m.text === message.text
-                  ? { ...m, id: message.id, time: message.time || m.time }
+                m.id === message.id ||
+                (message.orderId && (m.orderId === message.orderId || (m.text && m.text.includes(message.orderId)))) ||
+                (m.sender === message.sender && m.text === message.text)
+                  ? { ...m, ...message, id: message.id, time: message.time || m.time }
                   : m
               ),
             };
@@ -397,10 +399,29 @@ export const App: React.FC = () => {
 
     const { message, order } = await createInvoice(activeChatId, amount, description, autoCreateTtn);
 
-    setMessagesMap((prev) => ({
-      ...prev,
-      [activeChatId]: [...(prev[activeChatId] || []), message],
-    }));
+    setMessagesMap((prev) => {
+      const current = prev[activeChatId] || [];
+      const exists = current.some(
+        (m) =>
+          m.id === message.id ||
+          (message.orderId && (m.orderId === message.orderId || (m.text && m.text.includes(message.orderId))))
+      );
+      if (exists) {
+        return {
+          ...prev,
+          [activeChatId]: current.map((m) =>
+            m.id === message.id ||
+            (message.orderId && (m.orderId === message.orderId || (m.text && m.text.includes(message.orderId))))
+              ? message
+              : m
+          ),
+        };
+      }
+      return {
+        ...prev,
+        [activeChatId]: [...current, message],
+      };
+    });
 
     setConversations((prev) =>
       prev.map((c) =>

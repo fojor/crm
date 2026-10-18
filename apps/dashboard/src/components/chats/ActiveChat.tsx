@@ -133,11 +133,34 @@ export const ActiveChat: React.FC<ActiveChatProps> = ({
     lastTapRef.current = { time: now, id: msgId };
   };
 
+  // Фільтруємо повідомлення: прибираємо застарілі системні заглушки "Рахунок на оплату: ..." без посилань,
+  // залишаючи лише одне повне повідомлення з текстом і посиланням на оплату
+  const displayedMessages = messages.filter((msg, _idx, arr) => {
+    const text = msg.text?.trim() || '';
+    const hasLink = /(?:https?:\/\/)?pay\.(?:indirect|mbnk)\.biz/i.test(text);
+    const isStub = /^💳?\s*Рахунок на оплату:\s*.+$/i.test(text) && !hasLink;
+
+    if (isStub) {
+      // Якщо в чаті є хоч одне інше повідомлення з цим orderId або з посиланням на оплату
+      const hasFullInvoiceMsg = arr.some((other) => {
+        if (other.id === msg.id) return false;
+        const otherText = other.text || '';
+        const otherHasLink = /(?:https?:\/\/)?pay\.(?:indirect|mbnk)\.biz/i.test(otherText);
+        if (msg.orderId && (other.orderId === msg.orderId || otherText.includes(msg.orderId))) {
+          return otherHasLink;
+        }
+        return otherHasLink;
+      });
+      if (hasFullInvoiceMsg) return false;
+    }
+    return true;
+  });
+
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [messages]);
+  }, [displayedMessages]);
 
   const handleSendText = () => {
     const clean = inputText.trim();
@@ -235,16 +258,17 @@ export const ActiveChat: React.FC<ActiveChatProps> = ({
           />
         )}
 
-        {messages.map((msg) => {
+        {displayedMessages.map((msg) => {
           const isMe = msg.sender === 'seller';
           const isPickerOpen = activeReactionMsgId === msg.id;
           const invoiceInfo = getInvoiceInfo(msg, orders);
 
-          const displayText =
-            msg.text ||
-            (msg.item
-              ? `💳 Рахунок на оплату: ${msg.item}${msg.amount ? ` (${msg.amount} грн)` : ''}`
-              : 'Рахунок на оплату');
+          const hasLinkInText = /(?:https?:\/\/)?pay\.(?:indirect|mbnk)\.biz/i.test(msg.text || '');
+          const displayText = hasLinkInText
+            ? msg.text
+            : msg.orderId
+            ? `💳 Рахунок на оплату: ${msg.item || 'Замовлення'}${msg.amount ? ` (${msg.amount} грн)` : ''}\n👉 Оформити доставку та сплатити: https://pay.indirect.biz/${msg.orderId}`
+            : msg.text || '';
 
           return (
             <div
@@ -344,7 +368,7 @@ export const ActiveChat: React.FC<ActiveChatProps> = ({
                         e.stopPropagation();
                         onCopyLink(invoiceInfo.link);
                       }}
-                      className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium transition-all shadow-sm ${
+                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all shadow-sm ${
                         isMe
                           ? 'bg-white/15 hover:bg-white/25 text-white border border-white/25 active:scale-95'
                           : 'bg-slate-700/80 hover:bg-slate-700 text-slate-200 border border-slate-600 active:scale-95'
@@ -359,7 +383,7 @@ export const ActiveChat: React.FC<ActiveChatProps> = ({
                           d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3"
                         />
                       </svg>
-                      Копіювати
+                      <span>Копіювати посилання</span>
                     </button>
 
                     {invoiceInfo.isPaid ? (
