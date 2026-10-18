@@ -469,12 +469,15 @@ export const conversationRoutes: FastifyPluginAsync = async (fastify) => {
       updatedAt: now,
     });
 
-    // 2. Створюємо повідомлення з типом invoice
+    // 2. Створюємо повідомлення з посиланням на оплату
+    const invoiceUrl = `https://pay.indirect.biz/${orderSlug}`;
+    const invoiceMsg = `💳 Рахунок на оплату: ${description} (${amount} грн)\n👉 Оформити доставку та сплатити: ${invoiceUrl}`;
+
     await fastify.db.insert(messages).values({
       id: messageId,
       conversationId: conv.id,
       senderType: 'SELLER',
-      text: `Рахунок на оплату: ${description} (${amount} грн)`,
+      text: invoiceMsg,
       orderId: orderSlug,
       createdAt: now,
     });
@@ -489,8 +492,6 @@ export const conversationRoutes: FastifyPluginAsync = async (fastify) => {
       .where(eq(conversations.id, conv.id));
 
     // 4. Відправка посилання на оплату в Instagram Direct
-    const invoiceUrl = `https://pay.indirect.biz/${orderSlug}`;
-    const invoiceMsg = `💳 Рахунок на оплату: ${description} (${amount} грн)\n👉 Оформити доставку та сплатити: ${invoiceUrl}`;
     const token = seller?.igAccessToken || 'mock-token';
     await metaService.sendDirectMessage(token, conv.customerIgId, invoiceMsg).catch((err) => {
       fastify.log.warn({ err: err.message }, 'Failed to send Meta Direct invoice message');
@@ -512,7 +513,7 @@ export const conversationRoutes: FastifyPluginAsync = async (fastify) => {
           item: description,
           orderStatus: 'DRAFT',
           time: timeStr,
-          text: `Рахунок на оплату: ${description} (${amount} грн)`,
+          text: invoiceMsg,
         },
       },
     });
@@ -545,6 +546,7 @@ export const conversationRoutes: FastifyPluginAsync = async (fastify) => {
       item: description,
       orderStatus: 'DRAFT',
       time: timeStr,
+      text: invoiceMsg,
     };
   });
 };

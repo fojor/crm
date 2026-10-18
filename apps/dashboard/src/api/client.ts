@@ -159,6 +159,15 @@ export const INITIAL_MOCK_MESSAGES: Record<string, Message[]> = {
     { id: 'm1_3', sender: 'customer', text: 'Чудово! Хочу оформити замовлення.', time: '14:24', type: 'text' },
   ],
   chat_2: [
+    {
+      id: 'm2_0',
+      sender: 'seller',
+      text: '💳 Рахунок на оплату: Штани льон Casual (Хакі, 32) (1800 грн)\n👉 Оформити доставку та сплатити: https://pay.indirect.biz/m8v3b2',
+      time: '13:05',
+      type: 'text',
+      orderId: 'm8v3b2',
+      orderStatus: 'PAID',
+    },
     { id: 'm2_1', sender: 'customer', text: 'Дякую, щойно отримав повідомлення з ТТН!', time: '13:10', type: 'text' },
   ],
   chat_3: [
@@ -301,6 +310,9 @@ export async function createInvoice(
     }
   }
 
+  const invoiceUrl = `https://pay.indirect.biz/${slug}`;
+  const invoiceText = `💳 Рахунок на оплату: ${description} (${amount} грн)\n👉 Оформити доставку та сплатити: ${invoiceUrl}`;
+
   const fallbackMsg: Message = {
     id: `msg_inv_${Date.now()}`,
     sender: 'seller',
@@ -310,7 +322,7 @@ export async function createInvoice(
     orderId: slug,
     orderStatus: 'DRAFT',
     time: timeStr,
-    text: `Рахунок на оплату: ${description} (${amount} грн)`,
+    text: invoiceText,
   };
 
   const fallbackOrder: Order = {

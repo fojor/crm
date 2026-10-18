@@ -1,6 +1,7 @@
 import { FastifyPluginAsync } from 'fastify';
 import { eq, and, desc, orders, messages, conversations } from '@crm/db';
 import { extractSellerFromRequest } from '../utils/jwt';
+import { broadcastSellerEvent } from '../services/events';
 
 export const orderRoutes: FastifyPluginAsync = async (fastify) => {
   /**
@@ -87,19 +88,25 @@ export const orderRoutes: FastifyPluginAsync = async (fastify) => {
     }
 
     if (updatedOrder.conversationId) {
+      const custMsgId = `msg_paid_cust_${Date.now()}`;
+      const sellMsgId = `msg_paid_sell_${Date.now() + 1}`;
+      const custText = 'Оплату успішно здійснено через Apple Pay! Дякую.';
+      const sellText = `🎉 Оплату ${Math.round(updatedOrder.amount / 100)} грн отримано! Ми створили для вас ТТН Нової Пошти: ${generatedTtn}. Відправка сьогодні.`;
+      const timeStr = new Date(now.getTime() + 1000).toLocaleTimeString('uk-UA', { hour: '2-digit', minute: '2-digit' });
+
       await fastify.db.insert(messages).values([
         {
-          id: `msg_paid_cust_${Date.now()}`,
+          id: custMsgId,
           conversationId: updatedOrder.conversationId,
           senderType: 'CUSTOMER',
-          text: 'Оплату успішно здійснено через Apple Pay! Дякую.',
+          text: custText,
           createdAt: now,
         },
         {
-          id: `msg_paid_sell_${Date.now() + 1}`,
+          id: sellMsgId,
           conversationId: updatedOrder.conversationId,
           senderType: 'SELLER',
-          text: `🎉 Оплату ${Math.round(updatedOrder.amount / 100)} грн отримано! Ми створили для вас ТТН Нової Пошти: ${generatedTtn}. Відправка сьогодні.`,
+          text: sellText,
           createdAt: new Date(now.getTime() + 1000),
         },
       ]);
@@ -111,7 +118,42 @@ export const orderRoutes: FastifyPluginAsync = async (fastify) => {
           lastMessageAt: new Date(now.getTime() + 1000),
         })
         .where(eq(conversations.id, updatedOrder.conversationId));
+
+      await broadcastSellerEvent({
+        type: 'NEW_MESSAGE',
+        sellerId: authSeller.sellerId,
+        data: {
+          conversationId: updatedOrder.conversationId,
+          message: {
+            id: sellMsgId,
+            sender: 'seller',
+            type: 'text',
+            time: timeStr,
+            text: sellText,
+          },
+        },
+      });
+
+      await broadcastSellerEvent({
+        type: 'CONVERSATION_UPDATED',
+        sellerId: authSeller.sellerId,
+        data: {
+          conversationId: updatedOrder.conversationId,
+          lastMessageText: `🎉 Оплату ${Math.round(updatedOrder.amount / 100)} грн отримано! ТТН: ${generatedTtn}`,
+          lastTime: timeStr,
+        },
+      });
     }
+
+    await broadcastSellerEvent({
+      type: 'ORDER_UPDATED',
+      sellerId: authSeller.sellerId,
+      data: {
+        orderId: id,
+        status: 'PAID',
+        ttn: generatedTtn,
+      },
+    });
 
     return {
       id,

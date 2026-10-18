@@ -438,9 +438,10 @@ export const App: React.FC = () => {
         const now = new Date();
         const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
 
-        const updated = chatMsgs.map((m) =>
-          m.orderId === orderId ? { ...m, orderStatus: 'PAID' as const } : m
-        );
+        const updated = chatMsgs.map((m) => {
+          const matchesOrder = m.orderId === orderId || (m.text && m.text.includes(orderId));
+          return matchesOrder ? { ...m, orderId, orderStatus: 'PAID' as const } : m;
+        });
 
         updated.push({
           id: `msg_paid_cust_${Date.now()}`,
@@ -582,6 +583,7 @@ export const App: React.FC = () => {
                 <ActiveChat
                   chat={activeChat}
                   messages={activeMessages}
+                  orders={orders}
                   onBack={() => setIsMobileChatOpen(false)}
                   onSendMessage={handleSendMessage}
                   onCreateInvoice={handleCreateInvoice}

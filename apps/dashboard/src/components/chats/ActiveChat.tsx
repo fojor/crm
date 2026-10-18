@@ -1,9 +1,10 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Conversation, Message } from '../../types';
+import { Conversation, Message, Order } from '../../types';
 
 interface ActiveChatProps {
   chat: Conversation;
   messages: Message[];
+  orders?: Order[];
   onBack: () => void;
   onSendMessage: (text: string) => void;
   onCreateInvoice: (amount: number, description: string, autoCreateTtn?: boolean) => void;
@@ -15,9 +16,54 @@ interface ActiveChatProps {
   onOpenSettings?: () => void;
 }
 
+interface InvoiceInfo {
+  orderId?: string;
+  link: string;
+  isPaid: boolean;
+}
+
+function getInvoiceInfo(msg: Message, orders?: Order[]): InvoiceInfo | null {
+  let orderId = msg.orderId;
+  let link = '';
+
+  if (msg.text) {
+    const urlMatch = msg.text.match(/(https?:\/\/[^\s]+|pay\.(?:indirect|mbnk)\.biz\/[a-zA-Z0-9_\-]+)/i);
+    if (urlMatch) {
+      link = urlMatch[0];
+      if (!link.startsWith('http')) {
+        link = `https://${link}`;
+      }
+      if (!orderId) {
+        const slugMatch = link.match(/pay\.(?:indirect|mbnk)\.biz\/([a-zA-Z0-9_\-]+)/i);
+        if (slugMatch) {
+          orderId = slugMatch[1];
+        }
+      }
+    }
+  }
+
+  if (!orderId && !link) {
+    return null;
+  }
+
+  if (!link && orderId) {
+    link = `https://pay.indirect.biz/${orderId}`;
+  }
+
+  const matchedOrder = orders?.find((o) => o.id === orderId);
+  const isPaid = msg.orderStatus === 'PAID' || matchedOrder?.status === 'PAID';
+
+  return {
+    orderId,
+    link,
+    isPaid,
+  };
+}
+
 export const ActiveChat: React.FC<ActiveChatProps> = ({
   chat,
   messages,
+  orders = [],
   onBack,
   onSendMessage,
   onCreateInvoice,
@@ -192,127 +238,13 @@ export const ActiveChat: React.FC<ActiveChatProps> = ({
         {messages.map((msg) => {
           const isMe = msg.sender === 'seller';
           const isPickerOpen = activeReactionMsgId === msg.id;
+          const invoiceInfo = getInvoiceInfo(msg, orders);
 
-          if (msg.type === 'invoice' && msg.orderId) {
-            const isPaid = msg.orderStatus === 'PAID';
-            return (
-              <div
-                key={msg.id}
-                className="flex justify-end animate-in fade-in duration-200 relative"
-                onTouchStart={(e) => {
-                  const t = e.touches[0];
-                  startLongPress(msg.id, t?.clientX, t?.clientY);
-                }}
-                onTouchMove={handleTouchMove}
-                onTouchEnd={cancelLongPress}
-                onMouseDown={(e) => startLongPress(msg.id, e.clientX, e.clientY)}
-                onMouseUp={cancelLongPress}
-                onMouseLeave={cancelLongPress}
-                onContextMenu={(e) => {
-                  e.preventDefault();
-                  cancelLongPress();
-                  setActiveReactionMsgId(msg.id);
-                }}
-              >
-                {/* Плаваюча плашка реакцій для рахунку */}
-                {isPickerOpen && (
-                  <div
-                    className="absolute z-40 -top-12 right-0 flex items-center gap-1 sm:gap-1.5 bg-slate-900/95 border border-slate-700/80 rounded-full px-2.5 sm:px-3 py-1 shadow-2xl backdrop-blur-xl animate-in zoom-in-90 duration-150 select-none"
-                    onClick={(e) => e.stopPropagation()}
-                  >
-                    {['❤️', '👍', '😂', '🔥', '😮', '😢', '🙏', '👏'].map((emoji) => (
-                      <button
-                        key={emoji}
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onReactMessage?.(msg.id, msg.reaction === emoji ? undefined : emoji);
-                          setActiveReactionMsgId(null);
-                        }}
-                        className={`text-lg sm:text-xl p-1 transition-transform hover:scale-130 active:scale-90 rounded-full ${
-                          msg.reaction === emoji ? 'bg-indigo-500/30 ring-1 ring-indigo-400' : 'hover:bg-slate-800'
-                        }`}
-                      >
-                        {emoji}
-                      </button>
-                    ))}
-                  </div>
-                )}
-
-                <div className={`max-w-xs sm:max-w-sm rounded-2xl p-4 bg-gradient-to-br from-indigo-900/40 to-slate-900 border border-indigo-500/40 shadow-lg space-y-2.5 relative select-none md:select-text ${
-                  isPickerOpen ? 'ring-2 ring-indigo-500/80 shadow-2xl scale-[1.01]' : ''
-                }`}>
-                  <div className="flex items-center justify-between text-xs pb-1.5 border-b border-indigo-500/20">
-                    <span className="font-bold text-indigo-300 flex items-center gap-1.5">
-                      <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          strokeWidth="2"
-                          d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"
-                        />
-                      </svg>
-                      Рахунок на оплату
-                    </span>
-                    {isPaid ? (
-                      <span className="text-[10px] text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-full border border-emerald-500/20">
-                        Оплачено
-                      </span>
-                    ) : (
-                      <span className="text-[10px] text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded-full border border-amber-500/20">
-                        Очікує оплати
-                      </span>
-                    )}
-                  </div>
-
-                  <div>
-                    <h4 className="font-bold text-sm text-white">{msg.item || 'Замовлення'}</h4>
-                    <div className="text-lg font-display font-bold text-white mt-0.5">
-                      {msg.amount} <span className="text-xs font-sans text-slate-400">грн</span>
-                    </div>
-                  </div>
-
-                  <div className="p-2 rounded-xl bg-slate-950/60 border border-slate-800 text-[11px] font-mono text-indigo-300 flex items-center justify-between">
-                    <span className="truncate">pay.indirect.biz/{msg.orderId}</span>
-                    <button
-                      type="button"
-                      onClick={() => onCopyLink(`pay.indirect.biz/${msg.orderId}`)}
-                      className="text-slate-400 hover:text-white ml-2"
-                      title="Скопіювати лінк"
-                    >
-                      📋
-                    </button>
-                  </div>
-
-                  {!isPaid && (
-                    <div className="flex gap-2">
-                      <button
-                        type="button"
-                        onClick={() => onSimulatePaid(msg.orderId!)}
-                        className="w-full text-center py-1.5 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/30 text-[11px] font-medium transition-colors"
-                      >
-                        ⚡ Симулювати успішну оплату
-                      </button>
-                    </div>
-                  )}
-
-                  {msg.reaction && (
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onReactMessage?.(msg.id, undefined);
-                      }}
-                      title="Скасувати реакцію"
-                      className="absolute -bottom-2.5 right-2 px-1.5 py-0.5 rounded-full bg-slate-900 border border-slate-700 text-xs shadow-md flex items-center gap-0.5 hover:scale-115 active:scale-95 transition-transform z-10"
-                    >
-                      <span>{msg.reaction}</span>
-                    </button>
-                  )}
-                </div>
-              </div>
-            );
-          }
+          const displayText =
+            msg.text ||
+            (msg.item
+              ? `💳 Рахунок на оплату: ${msg.item}${msg.amount ? ` (${msg.amount} грн)` : ''}`
+              : 'Рахунок на оплату');
 
           return (
             <div
@@ -386,7 +318,7 @@ export const ActiveChat: React.FC<ActiveChatProps> = ({
                   isPickerOpen ? 'ring-2 ring-indigo-500/80 shadow-2xl scale-[1.01]' : 'active:scale-[0.98]'
                 }`}
               >
-                <p className="leading-relaxed whitespace-pre-wrap">{msg.text}</p>
+                <p className="leading-relaxed whitespace-pre-wrap">{displayText}</p>
                 <span
                   className={`block text-[9px] mt-1 text-right ${
                     isMe ? 'text-indigo-200' : 'text-slate-500'
@@ -394,6 +326,74 @@ export const ActiveChat: React.FC<ActiveChatProps> = ({
                 >
                   {msg.time}
                 </span>
+
+                {/* Кнопки дій під повідомленням з рахунком: Копіювати та Підтвердити вручну */}
+                {invoiceInfo && (
+                  <div
+                    className={`mt-2.5 pt-2 border-t flex flex-wrap items-center gap-1.5 ${
+                      isMe ? 'border-white/20' : 'border-slate-700'
+                    }`}
+                    onClick={(e) => e.stopPropagation()}
+                    onMouseDown={(e) => e.stopPropagation()}
+                    onTouchStart={(e) => e.stopPropagation()}
+                    onTouchEnd={(e) => e.stopPropagation()}
+                  >
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onCopyLink(invoiceInfo.link);
+                      }}
+                      className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium transition-all shadow-sm ${
+                        isMe
+                          ? 'bg-white/15 hover:bg-white/25 text-white border border-white/25 active:scale-95'
+                          : 'bg-slate-700/80 hover:bg-slate-700 text-slate-200 border border-slate-600 active:scale-95'
+                      }`}
+                      title="Скопіювати посилання на рахунок"
+                    >
+                      <svg className="w-3.5 h-3.5 opacity-90 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          strokeWidth="2"
+                          d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3"
+                        />
+                      </svg>
+                      Копіювати
+                    </button>
+
+                    {invoiceInfo.isPaid ? (
+                      <span className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-500/20 text-emerald-200 border border-emerald-400/30 text-xs font-semibold">
+                        <svg className="w-3.5 h-3.5 text-emerald-300 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M5 13l4 4L19 7" />
+                        </svg>
+                        Оплачено
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          if (invoiceInfo.orderId) {
+                            onSimulatePaid(invoiceInfo.orderId);
+                          }
+                        }}
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-500/30 hover:bg-emerald-500/45 text-emerald-100 border border-emerald-400/40 text-xs font-medium transition-all active:scale-95 shadow-sm"
+                        title="Симулювати успішну оплату замовлення"
+                      >
+                        <svg className="w-3.5 h-3.5 text-emerald-300 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                          <path
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            strokeWidth="2"
+                            d="M13 10V3L4 14h7v7l9-11h-7z"
+                          />
+                        </svg>
+                        Підтвердити вручну
+                      </button>
+                    )}
+                  </div>
+                )}
 
                 {/* Чіп виставленої реакції на повідомленні */}
                 {msg.reaction && (
