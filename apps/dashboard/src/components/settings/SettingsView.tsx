@@ -277,14 +277,66 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ settings, onSave, on
     }
   };
 
-  // Стан доступності кнопки "Зберегти зміни" (заблокована при ворнінгах або незаповненій формі)
+  // Перевірка наявності змін у полях форм (dirty state)
+  const isFormChanged = useMemo(() => {
+    const initialMono = (settings.monoTokenMasked || '').trim();
+    const currentMono = monoToken.trim();
+    if (currentMono !== initialMono) return true;
+
+    const initialNpKey = (settings.npApiKeyMasked || '').trim();
+    const currentNpKey = npApiKey.trim();
+    if (currentNpKey !== initialNpKey) return true;
+
+    const initialCity = (settings.senderCity || '').trim();
+    const currentCity = senderCity.trim();
+    const currentCityInput = cityInput.trim();
+    if (currentCity !== initialCity || currentCityInput !== initialCity) return true;
+
+    const initialCityRef = (settings.senderCityRef || '').trim();
+    const currentCityRef = senderCityRef.trim();
+    if (currentCityRef !== initialCityRef) return true;
+
+    const initialWh = (settings.senderWarehouse || '').trim();
+    const currentWh = senderWarehouse.trim();
+    const currentWhInput = warehouseInput.trim();
+    if (currentWh !== initialWh || currentWhInput !== initialWh) return true;
+
+    const initialWhRef = (settings.senderWarehouseRef || '').trim();
+    const currentWhRef = senderWarehouseRef.trim();
+    if (currentWhRef !== initialWhRef) return true;
+
+    return false;
+  }, [
+    settings.monoTokenMasked,
+    settings.npApiKeyMasked,
+    settings.senderCity,
+    settings.senderCityRef,
+    settings.senderWarehouse,
+    settings.senderWarehouseRef,
+    monoToken,
+    npApiKey,
+    senderCity,
+    senderCityRef,
+    cityInput,
+    senderWarehouse,
+    senderWarehouseRef,
+    warehouseInput,
+  ]);
+
+  // Стан доступності кнопки "Зберегти зміни" (активна ТІЛЬКИ при наявності змін та валідності форми)
   const isFormValidToSave = useMemo(() => {
+    // 1. Якщо змін немає взагалі — кнопка неактивна
+    if (!isFormChanged) return false;
+
+    // 2. Якщо триває процес валідації чи резолвінгу
     if (isResolving || isMonoValidating) return false;
+
+    // 3. Якщо є активні попередження або помилки
     if (resolveStatus.type === 'error' || resolveStatus.type === 'warning') return false;
     if (monoStatus.type === 'error' || monoStatus.type === 'warning') return false;
     if (validationErrors.city || validationErrors.warehouse) return false;
 
-    // Перевірка Нової Пошти
+    // 4. Перевірка Нової Пошти: якщо ключ заповнено, місто і відділення повинні бути обрані
     const hasNp = Boolean(npApiKey && npApiKey.trim());
     if (hasNp) {
       if (!senderCity.trim() || !senderCityRef.trim()) return false;
@@ -292,7 +344,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ settings, onSave, on
       if (!cityInput.trim() || !warehouseInput.trim()) return false;
     }
 
-    // Перевірка Monobank
+    // 5. Перевірка Monobank: якщо токен заповнено і він новий, він має бути підтверджений
     const hasMono = Boolean(monoToken && monoToken.trim());
     if (hasMono && !monoToken.includes('••••')) {
       if (!isMonoValidated) return false;
@@ -300,6 +352,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ settings, onSave, on
 
     return true;
   }, [
+    isFormChanged,
     isResolving,
     isMonoValidating,
     resolveStatus.type,
