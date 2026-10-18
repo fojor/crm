@@ -10,6 +10,7 @@ interface ActiveChatProps {
   onSimulatePaid: (orderId: string) => void;
   onCopyLink: (link: string) => void;
   onReactMessage?: (messageId: string, reaction?: string) => void;
+  isMonoConfigured?: boolean;
   isNpConfigured?: boolean;
   onOpenSettings?: () => void;
 }
@@ -23,6 +24,7 @@ export const ActiveChat: React.FC<ActiveChatProps> = ({
   onSimulatePaid,
   onCopyLink,
   onReactMessage,
+  isMonoConfigured = false,
   isNpConfigured = false,
   onOpenSettings,
 }) => {
@@ -99,6 +101,7 @@ export const ActiveChat: React.FC<ActiveChatProps> = ({
   };
 
   const handleSendInvoice = () => {
+    if (!isMonoConfigured) return;
     const numAmount = parseFloat(quickAmount);
     const cleanDesc = quickDesc.trim();
 
@@ -450,8 +453,9 @@ export const ActiveChat: React.FC<ActiveChatProps> = ({
                 type="number"
                 placeholder="Сума (грн)"
                 value={quickAmount}
+                disabled={!isMonoConfigured}
                 onChange={(e) => setQuickAmount(e.target.value)}
-                className="w-full bg-slate-800/80 border border-slate-700 rounded-xl px-3 py-2 text-xs font-display font-bold text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                className="w-full bg-slate-800/80 border border-slate-700 rounded-xl px-3 py-2 text-xs font-display font-bold text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:opacity-40 disabled:cursor-not-allowed"
               />
             </div>
             <div className="sm:col-span-6 relative">
@@ -459,15 +463,17 @@ export const ActiveChat: React.FC<ActiveChatProps> = ({
                 type="text"
                 placeholder="Назва речі (напр. Лляна сорочка M)"
                 value={quickDesc}
+                disabled={!isMonoConfigured}
                 onChange={(e) => setQuickDesc(e.target.value)}
-                className="w-full bg-slate-800/80 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                className="w-full bg-slate-800/80 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:opacity-40 disabled:cursor-not-allowed"
               />
             </div>
             <div className="sm:col-span-3">
               <button
                 type="button"
+                disabled={!isMonoConfigured}
                 onClick={handleSendInvoice}
-                className="w-full h-full bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-xs py-2 px-3 rounded-xl flex items-center justify-center gap-1.5 shadow-sm active:scale-95 transition-all"
+                className="w-full h-full bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-xs py-2 px-3 rounded-xl flex items-center justify-center gap-1.5 shadow-sm active:scale-95 transition-all disabled:opacity-40 disabled:cursor-not-allowed disabled:active:scale-100"
               >
                 <span>Надіслати лінк</span>
                 <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -477,18 +483,46 @@ export const ActiveChat: React.FC<ActiveChatProps> = ({
             </div>
           </div>
 
+          {/* Попередження про неналаштований Monobank */}
+          {!isMonoConfigured && (
+            <div className="mt-2 flex items-center gap-1.5 text-[11px] text-amber-400 bg-amber-500/10 border border-amber-500/20 px-2.5 py-1.5 rounded-lg">
+              <svg className="w-3.5 h-3.5 shrink-0 text-amber-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth="2"
+                  d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"
+                />
+              </svg>
+              <span>
+                Для створення посилання на оплату необхідно налаштувати API-ключ Monobank в{' '}
+                {onOpenSettings ? (
+                  <button
+                    type="button"
+                    onClick={onOpenSettings}
+                    className="underline hover:text-amber-300 font-semibold text-amber-300"
+                  >
+                    Налаштуваннях
+                  </button>
+                ) : (
+                  <span className="font-semibold text-amber-300">Налаштуваннях</span>
+                )}
+              </span>
+            </div>
+          )}
+
           {/* Чекбокс автоматичного створення накладної Нової Пошти */}
           <div className="mt-2.5 pt-2 border-t border-slate-800/80 flex flex-col gap-1.5">
             <label
               className={`flex items-center gap-2 text-xs select-none ${
-                isNpConfigured ? 'cursor-pointer text-slate-200' : 'cursor-not-allowed text-slate-500'
+                isNpConfigured && isMonoConfigured ? 'cursor-pointer text-slate-200' : 'cursor-not-allowed text-slate-500'
               }`}
             >
               <input
                 type="checkbox"
-                checked={isNpConfigured ? autoCreateTtn : false}
-                disabled={!isNpConfigured}
-                onChange={(e) => isNpConfigured && setAutoCreateTtn(e.target.checked)}
+                checked={isNpConfigured && isMonoConfigured ? autoCreateTtn : false}
+                disabled={!isNpConfigured || !isMonoConfigured}
+                onChange={(e) => isNpConfigured && isMonoConfigured && setAutoCreateTtn(e.target.checked)}
                 className="w-4 h-4 rounded border-slate-700 bg-slate-800 text-indigo-600 focus:ring-indigo-500 focus:ring-offset-slate-900 disabled:opacity-40"
               />
               <span className="font-medium">Автоматично створити накладну Нової Пошти</span>

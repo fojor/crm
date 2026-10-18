@@ -451,6 +451,10 @@ export const conversationRoutes: FastifyPluginAsync = async (fastify) => {
       .where(eq(sellers.id, authSeller.sellerId))
       .limit(1);
 
+    if (!seller?.monoToken || !seller.monoToken.trim()) {
+      return reply.badRequest('Для створення посилання на оплату необхідно налаштувати API-ключ Monobank');
+    }
+
     // 1. Створюємо замовлення зі статусом DRAFT
     await fastify.db.insert(orders).values({
       id: orderSlug,

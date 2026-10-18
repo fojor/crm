@@ -366,7 +366,7 @@ export const App: React.FC = () => {
 
   // Створення та надсилання рахунку на оплату в чат
   const handleCreateInvoice = async (amount: number, description: string, autoCreateTtn: boolean = true) => {
-    if (!activeChatId) return;
+    if (!activeChatId || !settings.monoConnected) return;
 
     const { message, order } = await createInvoice(activeChatId, amount, description, autoCreateTtn);
 
@@ -561,6 +561,7 @@ export const App: React.FC = () => {
                   onSimulatePaid={handleSimulatePaid}
                   onCopyLink={handleCopyText}
                   onReactMessage={handleReactMessage}
+                  isMonoConfigured={settings.monoConnected}
                   isNpConfigured={settings.npConnected}
                   onOpenSettings={() => setCurrentTab('settings')}
                 />
