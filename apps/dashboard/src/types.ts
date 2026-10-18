@@ -37,6 +37,7 @@ export interface Order {
   city: string;
   warehouse: string;
   ttn: string | null;
+  autoCreateTtn?: boolean;
   date: string;
 }
 

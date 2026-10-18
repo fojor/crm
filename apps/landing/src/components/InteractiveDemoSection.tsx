@@ -112,7 +112,7 @@ export function InteractiveDemoSection({
 
               <p className="text-xs text-slate-400 leading-relaxed">
                 Погляньте на робоче місце менеджера Instagram-магазину. Створіть рахунок на будь-яку суму в один клік,
-                надішліть його в чат та симулюйте надходження коштів, щоб побачити як формується ТТН.
+                надішліть його в чат та підтвердіть вручну надходження коштів, щоб побачити як формується ТТН.
               </p>
 
               <div className="p-3.5 rounded-2xl bg-slate-950/60 border border-slate-800 space-y-2">
@@ -128,7 +128,7 @@ export function InteractiveDemoSection({
                   </li>
                   <li className="flex items-center gap-2">
                     <CheckCircle2 className="w-3.5 h-3.5 text-indigo-400 flex-shrink-0" />
-                    <span>Кнопка «Симулювати оплату» та миттєве оновлення статусу замовлення</span>
+                    <span>Кнопка «Підтвердити вручну» та миттєве оновлення статусу замовлення</span>
                   </li>
                 </ul>
               </div>

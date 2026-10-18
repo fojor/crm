@@ -32,6 +32,7 @@ export const orderRoutes: FastifyPluginAsync = async (fastify) => {
       city: o.deliveryCityName || 'Не вказано',
       warehouse: o.deliveryWarehouseNum ? `№${o.deliveryWarehouseNum}` : 'Не вказано',
       ttn: o.ttnNumber || null,
+      autoCreateTtn: (o.metadata as { autoCreateTtn?: boolean } | null)?.autoCreateTtn ?? true,
       date: new Date(o.createdAt).toLocaleString('uk-UA', {
         day: 'numeric',
         month: 'short',
@@ -70,7 +71,22 @@ export const orderRoutes: FastifyPluginAsync = async (fastify) => {
 
     const { id } = request.params as { id: string };
 
-    const generatedTtn = `2045 ${Math.floor(1000 + Math.random() * 9000)} ${Math.floor(1000 + Math.random() * 9000)} ${Math.floor(10 + Math.random() * 90)}`;
+    const [existingOrder] = await fastify.db
+      .select()
+      .from(orders)
+      .where(and(eq(orders.id, id), eq(orders.sellerId, authSeller.sellerId)))
+      .limit(1);
+
+    if (!existingOrder) {
+      return reply.notFound('Замовлення не знайдено');
+    }
+
+    const metadata = (existingOrder.metadata || {}) as { autoCreateTtn?: boolean };
+    const shouldCreateTtn = metadata.autoCreateTtn !== false;
+
+    const generatedTtn = shouldCreateTtn
+      ? `2045 ${Math.floor(1000 + Math.random() * 9000)} ${Math.floor(1000 + Math.random() * 9000)} ${Math.floor(10 + Math.random() * 90)}`
+      : null;
     const now = new Date();
 
     const [updatedOrder] = await fastify.db
@@ -87,35 +103,43 @@ export const orderRoutes: FastifyPluginAsync = async (fastify) => {
       return reply.notFound('Замовлення не знайдено');
     }
 
-    if (updatedOrder.conversationId) {
-      const custMsgId = `msg_paid_cust_${Date.now()}`;
-      const sellMsgId = `msg_paid_sell_${Date.now() + 1}`;
-      const custText = 'Оплату успішно здійснено через Apple Pay! Дякую.';
-      const sellText = `🎉 Оплату ${Math.round(updatedOrder.amount / 100)} грн отримано! Ми створили для вас ТТН Нової Пошти: ${generatedTtn}. Відправка сьогодні.`;
-      const timeStr = new Date(now.getTime() + 1000).toLocaleTimeString('uk-UA', { hour: '2-digit', minute: '2-digit' });
+    const sellText = generatedTtn
+      ? `🎉 Оплату отримано! Ми створили для вас ТТН Нової Пошти: ${generatedTtn}.`
+      : `🎉 Оплату отримано!`;
 
-      await fastify.db.insert(messages).values([
-        {
-          id: custMsgId,
-          conversationId: updatedOrder.conversationId,
-          senderType: 'CUSTOMER',
-          text: custText,
-          createdAt: now,
-        },
-        {
+    if (updatedOrder.conversationId) {
+      const sellMsgId = `msg_paid_sell_${id}`;
+      const timeStr = now.toLocaleTimeString('uk-UA', { hour: '2-digit', minute: '2-digit' });
+
+      // Перевіряємо, чи повідомлення про оплату не було вже створено раніше
+      const [existingPaidMsg] = await fastify.db
+        .select()
+        .from(messages)
+        .where(
+          and(
+            eq(messages.conversationId, updatedOrder.conversationId),
+            eq(messages.senderType, 'SELLER'),
+            eq(messages.orderId, id)
+          )
+        )
+        .limit(1);
+
+      if (!existingPaidMsg) {
+        await fastify.db.insert(messages).values({
           id: sellMsgId,
           conversationId: updatedOrder.conversationId,
           senderType: 'SELLER',
           text: sellText,
-          createdAt: new Date(now.getTime() + 1000),
-        },
-      ]);
+          orderId: id,
+          createdAt: now,
+        });
+      }
 
       await fastify.db
         .update(conversations)
         .set({
-          lastMessageText: `🎉 Оплату ${Math.round(updatedOrder.amount / 100)} грн отримано! ТТН: ${generatedTtn}`,
-          lastMessageAt: new Date(now.getTime() + 1000),
+          lastMessageText: sellText,
+          lastMessageAt: now,
         })
         .where(eq(conversations.id, updatedOrder.conversationId));
 
@@ -128,6 +152,7 @@ export const orderRoutes: FastifyPluginAsync = async (fastify) => {
             id: sellMsgId,
             sender: 'seller',
             type: 'text',
+            orderId: id,
             time: timeStr,
             text: sellText,
           },
@@ -139,7 +164,7 @@ export const orderRoutes: FastifyPluginAsync = async (fastify) => {
         sellerId: authSeller.sellerId,
         data: {
           conversationId: updatedOrder.conversationId,
-          lastMessageText: `🎉 Оплату ${Math.round(updatedOrder.amount / 100)} грн отримано! ТТН: ${generatedTtn}`,
+          lastMessageText: sellText,
           lastTime: timeStr,
         },
       });
@@ -159,7 +184,9 @@ export const orderRoutes: FastifyPluginAsync = async (fastify) => {
       id,
       status: 'PAID',
       ttn: generatedTtn,
-      message: 'Замовлення позначено як оплачене, ТТН сформовано',
+      message: generatedTtn
+        ? 'Замовлення позначено як оплачене, ТТН сформовано'
+        : 'Замовлення позначено як оплачене',
     };
   });
 };

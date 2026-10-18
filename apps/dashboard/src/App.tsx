@@ -447,10 +447,14 @@ export const App: React.FC = () => {
 
   // Симуляція успішної оплати клієнтом
   const handleSimulatePaid = async (orderId: string) => {
-    const res = await simulateOrderPaid(orderId);
+    const targetOrder = orders.find((o) => o.id === orderId);
+    const shouldCreateTtn = targetOrder?.autoCreateTtn !== false;
+
+    const res = await simulateOrderPaid(orderId, shouldCreateTtn);
+    const finalTtn = res.ttn || (shouldCreateTtn && targetOrder?.ttn ? targetOrder.ttn : null);
 
     setOrders((prev) =>
-      prev.map((o) => (o.id === orderId ? { ...o, status: 'PAID', ttn: res.ttn } : o))
+      prev.map((o) => (o.id === orderId ? { ...o, status: 'PAID', ttn: finalTtn } : o))
     );
 
     if (activeChatId) {
@@ -464,21 +468,29 @@ export const App: React.FC = () => {
           return matchesOrder ? { ...m, orderId, orderStatus: 'PAID' as const } : m;
         });
 
-        updated.push({
-          id: `msg_paid_cust_${Date.now()}`,
-          sender: 'customer',
-          text: 'Оплату успішно здійснено через Apple Pay! Дякую.',
-          time: timeStr,
-          type: 'text',
-        });
+        const confirmationText = finalTtn
+          ? `🎉 Оплату отримано! Ми створили для вас ТТН Нової Пошти: ${finalTtn}.`
+          : `🎉 Оплату отримано!`;
 
-        updated.push({
-          id: `msg_paid_sell_${Date.now() + 1}`,
-          sender: 'seller',
-          text: `🎉 Оплату отримано! Ми створили для вас ТТН Нової Пошти: ${res.ttn}. Відправка сьогодні.`,
-          time: timeStr,
-          type: 'text',
-        });
+        const confirmationMsgId = `msg_paid_sell_${orderId}`;
+
+        const alreadyExists = updated.some(
+          (m) =>
+            m.id === confirmationMsgId ||
+            (m.orderId === orderId && m.sender === 'seller' && m.text.includes('Оплату')) ||
+            (m.sender === 'seller' && m.text === confirmationText)
+        );
+
+        if (!alreadyExists) {
+          updated.push({
+            id: confirmationMsgId,
+            sender: 'seller',
+            text: confirmationText,
+            time: timeStr,
+            type: 'text',
+            orderId,
+          });
+        }
 
         return { ...prev, [activeChatId]: updated };
       });
@@ -490,7 +502,7 @@ export const App: React.FC = () => {
       draftCount: Math.max(0, prev.draftCount - 1),
     }));
 
-    showToast(`Замовлення #${orderId} оплачено! ТТН створено.`);
+    showToast(finalTtn ? `Замовлення #${orderId} оплачено! ТТН створено.` : `Замовлення #${orderId} оплачено!`);
   };
 
   // Зміна фільтра замовлень
@@ -560,7 +572,7 @@ export const App: React.FC = () => {
               <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
               <span className="font-semibold text-white">✨ Демо-режим продавця:</span>
               <span className="text-slate-400 hidden sm:inline">
-                Тестові діалоги Instagram Direct. Створюйте рахунки та симулюйте оплату для авто-генерації ТТН.
+                Тестові діалоги Instagram Direct. Створюйте рахунки та підтверджуйте оплату для авто-генерації ТТН.
               </span>
             </div>
             <a

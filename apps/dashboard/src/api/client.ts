@@ -301,6 +301,7 @@ export async function createInvoice(
           city: 'Не вказано',
           warehouse: 'Не вказано',
           ttn: null,
+          autoCreateTtn: autoCreateTtn ?? true,
           date: 'Щойно',
         };
         return { message: json, order: newOrder };
@@ -335,6 +336,7 @@ export async function createInvoice(
     city: 'Київ',
     warehouse: 'Відділення №42',
     ttn: null,
+    autoCreateTtn: autoCreateTtn ?? true,
     date: 'Щойно',
   };
 
@@ -385,8 +387,9 @@ export async function fetchOrders(filter: OrderStatusFilter = 'ALL'): Promise<{
 }
 
 export async function simulateOrderPaid(
-  orderId: string
-): Promise<{ id: string; status: 'PAID'; ttn: string }> {
+  orderId: string,
+  autoCreateTtn: boolean = true
+): Promise<{ id: string; status: 'PAID'; ttn: string | null }> {
   if (!isDemoMode()) {
     try {
       const res = await fetch(`${API_BASE}/orders/${orderId}/simulate-paid`, {
@@ -401,7 +404,9 @@ export async function simulateOrderPaid(
     }
   }
 
-  const generatedTtn = `2045 ${Math.floor(1000 + Math.random() * 9000)} ${Math.floor(1000 + Math.random() * 9000)} ${Math.floor(10 + Math.random() * 90)}`;
+  const generatedTtn = autoCreateTtn
+    ? `2045 ${Math.floor(1000 + Math.random() * 9000)} ${Math.floor(1000 + Math.random() * 9000)} ${Math.floor(10 + Math.random() * 90)}`
+    : null;
   return {
     id: orderId,
     status: 'PAID',

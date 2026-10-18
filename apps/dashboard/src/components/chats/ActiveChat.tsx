@@ -133,28 +133,60 @@ export const ActiveChat: React.FC<ActiveChatProps> = ({
     lastTapRef.current = { time: now, id: msgId };
   };
 
-  // Фільтруємо повідомлення: прибираємо застарілі системні заглушки "Рахунок на оплату: ..." без посилань,
-  // залишаючи лише одне повне повідомлення з текстом і посиланням на оплату
-  const displayedMessages = messages.filter((msg, _idx, arr) => {
-    const text = msg.text?.trim() || '';
-    const hasLink = /(?:https?:\/\/)?pay\.(?:indirect|mbnk)\.biz/i.test(text);
-    const isStub = /^💳?\s*Рахунок на оплату:\s*.+$/i.test(text) && !hasLink;
+  // Фільтруємо та очищаємо повідомлення:
+  // 1. Прибираємо нереальні фейкові повідомлення клієнта про Apple Pay.
+  // 2. Прибираємо застарілі системні заглушки "Рахунок на оплату: ..." без посилань.
+  // 3. Дедуплікуємо повторні повідомлення продавця про оплату (залишаємо лише одне).
+  // 4. Видаляємо фразу "Відправка сьогодні." з тексту повідомлень.
+  const displayedMessages = messages
+    .filter((msg, idx, arr) => {
+      const text = msg.text?.trim() || '';
 
-    if (isStub) {
-      // Якщо в чаті є хоч одне інше повідомлення з цим orderId або з посиланням на оплату
-      const hasFullInvoiceMsg = arr.some((other) => {
-        if (other.id === msg.id) return false;
-        const otherText = other.text || '';
-        const otherHasLink = /(?:https?:\/\/)?pay\.(?:indirect|mbnk)\.biz/i.test(otherText);
-        if (msg.orderId && (other.orderId === msg.orderId || otherText.includes(msg.orderId))) {
+      // Прибираємо фейкове повідомлення клієнта про Apple Pay
+      if (
+        msg.sender === 'customer' &&
+        (text.includes('Apple Pay') || text.includes('Оплату успішно здійснено'))
+      ) {
+        return false;
+      }
+
+      // Прибираємо заглушки без посилання на оплату
+      const hasLink = /(?:https?:\/\/)?pay\.(?:indirect|mbnk)\.biz/i.test(text);
+      const isStub = /^💳?\s*Рахунок на оплату:\s*.+$/i.test(text) && !hasLink;
+      if (isStub) {
+        const hasFullInvoiceMsg = arr.some((other) => {
+          if (other.id === msg.id) return false;
+          const otherText = other.text || '';
+          const otherHasLink = /(?:https?:\/\/)?pay\.(?:indirect|mbnk)\.biz/i.test(otherText);
+          if (msg.orderId && (other.orderId === msg.orderId || otherText.includes(msg.orderId))) {
+            return otherHasLink;
+          }
           return otherHasLink;
-        }
-        return otherHasLink;
-      });
-      if (hasFullInvoiceMsg) return false;
-    }
-    return true;
-  });
+        });
+        if (hasFullInvoiceMsg) return false;
+      }
+
+      // Дедуплікуємо повідомлення продавця про отриману оплату
+      const isPaidConfirm = msg.sender === 'seller' && text.includes('Оплату') && text.includes('отримано');
+      if (isPaidConfirm) {
+        const hasLaterPaidConfirm = arr.slice(idx + 1).some((other) => {
+          const otherText = other.text || '';
+          return other.sender === 'seller' && otherText.includes('Оплату') && otherText.includes('отримано');
+        });
+        if (hasLaterPaidConfirm) return false;
+      }
+
+      return true;
+    })
+    .map((msg) => {
+      if (msg.text && msg.text.includes('Відправка сьогодні')) {
+        const cleanedText = msg.text
+          .replace(/\s*Відправка сьогодні\.?/gi, '')
+          .trim();
+        return { ...msg, text: cleanedText };
+      }
+      return msg;
+    });
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
 

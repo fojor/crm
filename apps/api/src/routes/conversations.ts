@@ -123,9 +123,19 @@ export const conversationRoutes: FastifyPluginAsync = async (fastify) => {
       .where(eq(messages.conversationId, id))
       .orderBy(asc(messages.createdAt));
 
-    // Дедуплікація та очищення повідомлень від старих системних заглушок "Рахунок на оплату: ..." без посилань
+    // Дедуплікація та очищення повідомлень
     const filteredDbMessages = dbMessages.filter((m, _idx, arr) => {
       const text = m.text?.trim() || '';
+
+      // Прибираємо фейкові повідомлення клієнта про Apple Pay
+      if (
+        m.senderType !== 'SELLER' &&
+        (text.includes('Apple Pay') || text.includes('Оплату успішно здійснено'))
+      ) {
+        return false;
+      }
+
+      // Прибираємо старі системні заглушки "Рахунок на оплату: ..." без посилань
       const hasLink = /(?:https?:\/\/)?pay\.(?:indirect|mbnk)\.biz/i.test(text);
       const isStub = /^💳?\s*Рахунок на оплату:\s*.+$/i.test(text) && !hasLink;
 
@@ -139,6 +149,24 @@ export const conversationRoutes: FastifyPluginAsync = async (fastify) => {
         );
         if (hasFullMsg) return false;
       }
+
+      // Дедуплікуємо повідомлення продавця про отриману оплату
+      const isPaidConfirm =
+        m.senderType === 'SELLER' &&
+        text.includes('Оплату') &&
+        text.includes('отримано');
+      if (isPaidConfirm) {
+        const hasLaterPaidConfirm = arr.slice(_idx + 1).some((other) => {
+          const otherText = other.text?.trim() || '';
+          return (
+            other.senderType === 'SELLER' &&
+            otherText.includes('Оплату') &&
+            otherText.includes('отримано')
+          );
+        });
+        if (hasLaterPaidConfirm) return false;
+      }
+
       return true;
     });
 
@@ -162,11 +190,17 @@ export const conversationRoutes: FastifyPluginAsync = async (fastify) => {
         }
 
         const hasLinkInText = /(?:https?:\/\/)?pay\.(?:indirect|mbnk)\.biz/i.test(m.text || '');
-        const textToReturn = hasLinkInText
+        let textToReturn = hasLinkInText
           ? m.text
           : m.orderId
           ? `💳 Рахунок на оплату: ${orderDetails?.item || 'Замовлення'}${orderDetails?.amount ? ` (${orderDetails.amount} грн)` : ''}\n👉 Оформити доставку та сплатити: https://pay.indirect.biz/${m.orderId}`
           : m.text;
+
+        if (textToReturn && textToReturn.includes('Відправка сьогодні')) {
+          textToReturn = textToReturn
+            .replace(/\s*Відправка сьогодні\.?/gi, '')
+            .trim();
+        }
 
         return {
           id: m.id,
