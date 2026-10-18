@@ -426,6 +426,55 @@ export class NovaPoshtaService {
         }
       }
 
+      // 5. Якщо CityRef є, але назва міста порожня — дотягуємо назву з довідника міст
+      if (senderCityRef && !senderCityName) {
+        try {
+          const cityRes = await fetch(NP_API_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              apiKey,
+              modelName: 'Address',
+              calledMethod: 'getCities',
+              methodProperties: {
+                Ref: senderCityRef,
+              },
+            }),
+          });
+          const cityJson = (await cityRes.json()) as any;
+          if (cityJson.success && cityJson.data?.[0]?.Description) {
+            senderCityName = cityJson.data[0].Description;
+          }
+        } catch {
+          // ignore
+        }
+      }
+
+      // 6. Якщо WarehouseRef є, але назва відділення порожня — дотягуємо з довідника відділень
+      if (senderCityRef && senderWarehouseRef && !senderWarehouseName) {
+        try {
+          const whRes = await fetch(NP_API_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              apiKey,
+              modelName: 'AddressGeneral',
+              calledMethod: 'getWarehouses',
+              methodProperties: {
+                CityRef: senderCityRef,
+                Ref: senderWarehouseRef,
+              },
+            }),
+          });
+          const whJson = (await whRes.json()) as any;
+          if (whJson.success && whJson.data?.[0]?.Description) {
+            senderWarehouseName = whJson.data[0].Description;
+          }
+        } catch {
+          // ignore
+        }
+      }
+
       return {
         senderRef,
         contactSenderRef,

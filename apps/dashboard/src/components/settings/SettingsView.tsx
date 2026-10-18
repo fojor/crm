@@ -35,9 +35,15 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ settings, onSave, on
   // Стан авто-розпізнавання даних відправника за API-ключем
   const [isResolving, setIsResolving] = useState(false);
   const [resolveStatus, setResolveStatus] = useState<{
-    type: 'success' | 'error' | null;
+    type: 'success' | 'warning' | 'error' | null;
     message: string;
   }>({ type: null, message: '' });
+
+  // Стан валідації полів адреси відправника при збереженні
+  const [validationErrors, setValidationErrors] = useState<{
+    city?: string;
+    warehouse?: string;
+  }>({});
 
   // Стан видалення облікового запису (Danger Zone)
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
@@ -79,6 +85,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ settings, onSave, on
     setSenderWarehouse(settings.senderWarehouse || '');
     setSenderWarehouseRef(settings.senderWarehouseRef || '');
     setWarehouseInput(settings.senderWarehouse || '');
+    setValidationErrors({});
   }, [settings]);
 
   // Закриття дропдаунів при кліку поза їх межами
@@ -199,18 +206,20 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ settings, onSave, on
         let cityApplied = false;
         let whApplied = false;
 
-        if (res.data.senderCityName) {
+        if (res.data.senderCityName && res.data.senderCityRef) {
           setSenderCity(res.data.senderCityName);
           setCityInput(res.data.senderCityName);
           setSenderCityRef(res.data.senderCityRef);
           cityApplied = true;
+          setValidationErrors((prev) => ({ ...prev, city: undefined }));
         }
 
-        if (res.data.senderWarehouseName) {
+        if (res.data.senderWarehouseName && res.data.senderWarehouseRef) {
           setSenderWarehouse(res.data.senderWarehouseName);
           setWarehouseInput(res.data.senderWarehouseName);
           setSenderWarehouseRef(res.data.senderWarehouseRef);
           whApplied = true;
+          setValidationErrors((prev) => ({ ...prev, warehouse: undefined }));
         }
 
         if (cityApplied && whApplied) {
@@ -220,13 +229,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ settings, onSave, on
           });
         } else if (cityApplied) {
           setResolveStatus({
-            type: 'success',
-            message: `✓ Місто визначено: ${res.data.senderCityName}. Оберіть зручне відділення зі списку.`,
+            type: 'warning',
+            message: `✓ Місто визначено: ${res.data.senderCityName}. Будь ласка, оберіть відділення зі списку нижче.`,
           });
         } else {
           setResolveStatus({
-            type: 'success',
-            message: '✓ Ключ перевірено. Будь ласка, оберіть ваше місто та відділення зі списку нижче.',
+            type: 'warning',
+            message: '✓ Ключ дійсний. Будь ласка, оберіть ваше місто та відділення відправника зі списку нижче.',
           });
         }
       } else {
@@ -249,6 +258,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ settings, onSave, on
   const handleApiKeyChange = (val: string) => {
     setNpApiKey(val);
     const clean = val.trim();
+    if (!clean) {
+      setValidationErrors({});
+      setResolveStatus({ type: null, message: '' });
+    }
     if (clean.length === 32 && !clean.includes('••••')) {
       handleResolveSender(clean);
     }
@@ -259,6 +272,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ settings, onSave, on
     setSenderCityRef(city.ref);
     setCityInput(city.present || city.name);
     setCityDropdownOpen(false);
+    setValidationErrors((prev) => ({ ...prev, city: undefined }));
 
     // Скидаємо попередньо обране відділення іншого міста
     setSenderWarehouse('');
@@ -275,10 +289,38 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ settings, onSave, on
     setSenderWarehouseRef(wh.ref);
     setWarehouseInput(wh.name);
     setWarehouseDropdownOpen(false);
+    setValidationErrors((prev) => ({ ...prev, warehouse: undefined }));
   };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+
+    const hasNpKey = Boolean(npApiKey && npApiKey.trim());
+    const errors: { city?: string; warehouse?: string } = {};
+
+    if (hasNpKey) {
+      if (!senderCity.trim() || !senderCityRef.trim()) {
+        errors.city = cityInput.trim()
+          ? 'Будь ласка, оберіть місто зі списку підказок'
+          : 'Оберіть місто відправника зі списку';
+      }
+      if (!senderWarehouse.trim() || !senderWarehouseRef.trim()) {
+        errors.warehouse = 'Оберіть відділення відправки зі списку';
+      }
+    }
+
+    if (Object.keys(errors).length > 0) {
+      setValidationErrors(errors);
+      if (errors.city && cityInputRef.current) {
+        cityInputRef.current.focus();
+      } else if (errors.warehouse && warehouseInputRef.current) {
+        warehouseInputRef.current.focus();
+      }
+      return;
+    }
+
+    setValidationErrors({});
+
     onSave({
       monoToken: monoToken.includes('••••') ? undefined : monoToken.trim(),
       npApiKey: npApiKey.includes('••••') ? undefined : npApiKey.trim(),
@@ -413,11 +455,16 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ settings, onSave, on
               />
               {resolveStatus.message && (
                 <p
-                  className={`text-[11px] mt-1.5 ${
-                    resolveStatus.type === 'success' ? 'text-emerald-400 font-medium' : 'text-amber-400'
+                  className={`text-[11px] mt-1.5 flex items-center gap-1.5 font-medium ${
+                    resolveStatus.type === 'success'
+                      ? 'text-emerald-400'
+                      : resolveStatus.type === 'warning'
+                      ? 'text-amber-400'
+                      : 'text-rose-400'
                   }`}
                 >
-                  {resolveStatus.message}
+                  {resolveStatus.type === 'warning' && <AlertTriangle className="w-3.5 h-3.5 shrink-0 text-amber-400" />}
+                  <span>{resolveStatus.message}</span>
                 </p>
               )}
             </div>
@@ -426,7 +473,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ settings, onSave, on
               {/* Поле вибору міста зі списку API Нової Пошти */}
               <div className="relative">
                 <label className="block text-[11px] font-medium text-slate-400 mb-1">
-                  Місто відправника
+                  Місто відправника {Boolean(npApiKey && npApiKey.trim()) && <span className="text-rose-400">*</span>}
                 </label>
                 <div className="relative">
                   <input
@@ -436,6 +483,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ settings, onSave, on
                     onChange={(e) => {
                       setCityInput(e.target.value);
                       setCityDropdownOpen(true);
+                      if (validationErrors.city) {
+                        setValidationErrors((prev) => ({ ...prev, city: undefined }));
+                      }
                       if (!e.target.value.trim()) {
                         setSenderCity('');
                         setSenderCityRef('');
@@ -450,7 +500,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ settings, onSave, on
                       }
                     }}
                     placeholder="Почніть вводити назву міста..."
-                    className="w-full bg-slate-800/80 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    className={`w-full bg-slate-800/80 border rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:ring-2 transition-colors ${
+                      validationErrors.city
+                        ? 'border-rose-500/80 focus:ring-rose-500 bg-rose-500/5'
+                        : 'border-slate-700 focus:ring-indigo-500'
+                    }`}
                   />
                   {loadingCities && (
                     <div className="absolute right-3 top-2.5 text-slate-400 text-xs animate-spin">
@@ -458,6 +512,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ settings, onSave, on
                     </div>
                   )}
                 </div>
+
+                {validationErrors.city && (
+                  <p className="text-[11px] text-rose-400 mt-1 flex items-center gap-1 font-medium animate-in fade-in duration-150">
+                    <AlertTriangle className="w-3 h-3 shrink-0" />
+                    <span>{validationErrors.city}</span>
+                  </p>
+                )}
 
                 {cityDropdownOpen && citySuggestions.length > 0 && (
                   <div
@@ -483,7 +544,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ settings, onSave, on
               {/* Поле вибору відділення зі списку API Нової Пошти */}
               <div className="relative">
                 <label className="block text-[11px] font-medium text-slate-400 mb-1">
-                  Відділення відправки
+                  Відділення відправки {Boolean(npApiKey && npApiKey.trim()) && <span className="text-rose-400">*</span>}
                 </label>
                 <div className="relative">
                   <input
@@ -494,6 +555,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ settings, onSave, on
                     onChange={(e) => {
                       setWarehouseInput(e.target.value);
                       setWarehouseDropdownOpen(true);
+                      if (validationErrors.warehouse) {
+                        setValidationErrors((prev) => ({ ...prev, warehouse: undefined }));
+                      }
                       if (!e.target.value.trim()) {
                         setSenderWarehouse('');
                         setSenderWarehouseRef('');
@@ -509,7 +573,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ settings, onSave, on
                         ? 'Спочатку оберіть місто'
                         : 'Введіть номер або адресу відділення...'
                     }
-                    className="w-full bg-slate-800/80 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:opacity-50 disabled:cursor-not-allowed"
+                    className={`w-full bg-slate-800/80 border rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:ring-2 transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${
+                      validationErrors.warehouse
+                        ? 'border-rose-500/80 focus:ring-rose-500 bg-rose-500/5'
+                        : 'border-slate-700 focus:ring-indigo-500'
+                    }`}
                   />
                   {loadingWarehouses && (
                     <div className="absolute right-3 top-2.5 text-slate-400 text-xs animate-spin">
@@ -517,6 +585,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ settings, onSave, on
                     </div>
                   )}
                 </div>
+
+                {validationErrors.warehouse && (
+                  <p className="text-[11px] text-rose-400 mt-1 flex items-center gap-1 font-medium animate-in fade-in duration-150">
+                    <AlertTriangle className="w-3 h-3 shrink-0" />
+                    <span>{validationErrors.warehouse}</span>
+                  </p>
+                )}
 
                 {warehouseDropdownOpen && filteredWarehouses.length > 0 && (
                   <div
@@ -543,6 +618,16 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ settings, onSave, on
             </div>
           </div>
         </div>
+
+        {/* Загальне попередження при наявності помилок валідації */}
+        {(validationErrors.city || validationErrors.warehouse) && (
+          <div className="flex items-center gap-2.5 p-3 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-300 text-xs animate-in fade-in duration-200">
+            <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0" />
+            <span>
+              Для збереження налаштувань Нової Пошти оберіть місто та відділення відправника зі списку.
+            </span>
+          </div>
+        )}
 
         <button
           type="submit"
