@@ -435,7 +435,7 @@ export const ActiveChat: React.FC<ActiveChatProps> = ({
                           }
                         }}
                         className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-500/30 hover:bg-emerald-500/45 text-emerald-100 border border-emerald-400/40 text-xs font-medium transition-all active:scale-95 shadow-sm"
-                        title="Симулювати успішну оплату замовлення"
+                        title="Підтвердити успішну оплату замовлення"
                       >
                         <svg className="w-3.5 h-3.5 text-emerald-300 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                           <path
