@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { SellerSettings, CityOption, WarehouseOption } from '../../types';
 import { InstagramIcon, NovaPoshtaIcon } from '../Icons';
-import { searchCities, fetchWarehouses, resolveNpSenderProfile, deleteSellerAccount } from '../../api/client';
+import { searchCities, fetchWarehouses, resolveNpSenderProfile, validateMonoToken, deleteSellerAccount } from '../../api/client';
 import { AlertTriangle, Trash2, Loader2, X } from 'lucide-react';
 
 interface SettingsViewProps {
@@ -13,6 +13,14 @@ interface SettingsViewProps {
 export const SettingsView: React.FC<SettingsViewProps> = ({ settings, onSave, onAccountDeleted }) => {
   const [monoToken, setMonoToken] = useState(settings.monoTokenMasked || '');
   const [npApiKey, setNpApiKey] = useState(settings.npApiKeyMasked || '');
+
+  // Стан перевірки токена Monobank
+  const [isMonoValidating, setIsMonoValidating] = useState(false);
+  const [monoStatus, setMonoStatus] = useState<{
+    type: 'success' | 'warning' | 'error' | null;
+    message: string;
+  }>({ type: null, message: '' });
+  const [isMonoValidated, setIsMonoValidated] = useState<boolean>(true);
 
   // Дані відправника Нової Пошти
   const [senderCity, setSenderCity] = useState(settings.senderCity || '');
@@ -78,6 +86,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ settings, onSave, on
   // Синхронізація з пропсами при першому завантаженні або оновленні
   useEffect(() => {
     setMonoToken(settings.monoTokenMasked || '');
+    setMonoStatus({ type: null, message: '' });
+    setIsMonoValidated(true);
     setNpApiKey(settings.npApiKeyMasked || '');
     setSenderCity(settings.senderCity || '');
     setSenderCityRef(settings.senderCityRef || '');
@@ -190,12 +200,83 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ settings, onSave, on
     });
   }, [warehouses, warehouseInput, senderWarehouse]);
 
+  // Обробник зміни токена Monobank
+  const handleMonoTokenChange = (val: string) => {
+    setMonoToken(val);
+    const clean = val.trim();
+    if (!clean) {
+      setMonoStatus({ type: null, message: '' });
+      setIsMonoValidated(true);
+    } else if (clean === settings.monoTokenMasked) {
+      setMonoStatus({ type: null, message: '' });
+      setIsMonoValidated(true);
+    } else {
+      setIsMonoValidated(false);
+      setMonoStatus({
+        type: 'warning',
+        message: 'Токен змінено. Натисніть «Перевірити токен» або перейдіть до наступного поля.',
+      });
+      if (clean.length >= 30 && !clean.includes('••••')) {
+        handleValidateMonoToken(clean);
+      }
+    }
+  };
+
+  // Функція перевірки токена еквайрингу Monobank
+  const handleValidateMonoToken = async (tokenToTest?: string): Promise<boolean> => {
+    const targetToken = (tokenToTest !== undefined ? tokenToTest : monoToken).trim();
+    if (!targetToken) {
+      setMonoStatus({ type: null, message: '' });
+      setIsMonoValidated(true);
+      return true;
+    }
+    if (targetToken.includes('••••')) {
+      setMonoStatus({ type: null, message: '' });
+      setIsMonoValidated(true);
+      return true;
+    }
+
+    setIsMonoValidating(true);
+    setMonoStatus({ type: null, message: '' });
+
+    try {
+      const res = await validateMonoToken(targetToken);
+      if (res.success && res.data) {
+        setIsMonoValidated(true);
+        const merchantInfo = res.data.merchantName ? `: ${res.data.merchantName}` : '';
+        setMonoStatus({
+          type: 'success',
+          message: `✓ Токен підтверджено банком${merchantInfo}`,
+        });
+        return true;
+      } else {
+        setIsMonoValidated(false);
+        setMonoStatus({
+          type: 'error',
+          message: res.message || 'Недійсний токен еквайрингу Monobank (банк відхилив доступ)',
+        });
+        return false;
+      }
+    } catch {
+      setIsMonoValidated(false);
+      setMonoStatus({
+        type: 'error',
+        message: 'Помилка з’єднання при перевірці токена Monobank',
+      });
+      return false;
+    } finally {
+      setIsMonoValidating(false);
+    }
+  };
+
   // Стан доступності кнопки "Зберегти зміни" (заблокована при ворнінгах або незаповненій формі)
   const isFormValidToSave = useMemo(() => {
-    if (isResolving) return false;
+    if (isResolving || isMonoValidating) return false;
     if (resolveStatus.type === 'error' || resolveStatus.type === 'warning') return false;
+    if (monoStatus.type === 'error' || monoStatus.type === 'warning') return false;
     if (validationErrors.city || validationErrors.warehouse) return false;
 
+    // Перевірка Нової Пошти
     const hasNp = Boolean(npApiKey && npApiKey.trim());
     if (hasNp) {
       if (!senderCity.trim() || !senderCityRef.trim()) return false;
@@ -203,10 +284,18 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ settings, onSave, on
       if (!cityInput.trim() || !warehouseInput.trim()) return false;
     }
 
+    // Перевірка Monobank
+    const hasMono = Boolean(monoToken && monoToken.trim());
+    if (hasMono && !monoToken.includes('••••')) {
+      if (!isMonoValidated) return false;
+    }
+
     return true;
   }, [
     isResolving,
+    isMonoValidating,
     resolveStatus.type,
+    monoStatus.type,
     validationErrors,
     npApiKey,
     senderCity,
@@ -215,6 +304,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ settings, onSave, on
     senderWarehouseRef,
     cityInput,
     warehouseInput,
+    monoToken,
+    isMonoValidated,
   ]);
 
   // Функція авто-заповнення даних відправника за API-ключем
@@ -366,6 +457,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ settings, onSave, on
 
     setValidationErrors({});
     setResolveStatus({ type: null, message: '' });
+    setMonoStatus({ type: null, message: '' });
 
     onSave({
       monoToken: monoToken.includes('••••') ? undefined : monoToken.trim(),
@@ -430,14 +522,51 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ settings, onSave, on
           </div>
 
           <div className="space-y-1.5">
-            <label className="block text-xs font-semibold text-slate-300">X-Token інтернет-еквайрингу</label>
+            <div className="flex items-center justify-between mb-1">
+              <label className="block text-xs font-semibold text-slate-300">X-Token інтернет-еквайрингу</label>
+              {monoToken && !monoToken.includes('••••') && (
+                <button
+                  type="button"
+                  onClick={() => handleValidateMonoToken()}
+                  disabled={isMonoValidating}
+                  className="text-[11px] text-indigo-400 hover:text-indigo-300 transition-colors flex items-center gap-1 font-medium disabled:opacity-50"
+                >
+                  {isMonoValidating ? (
+                    <span className="inline-block animate-spin">⟳</span>
+                  ) : (
+                    <span>⚡</span>
+                  )}
+                  {isMonoValidating ? 'Перевіряємо токен...' : 'Перевірити токен'}
+                </button>
+              )}
+            </div>
             <input
               type="password"
               value={monoToken}
-              onChange={(e) => setMonoToken(e.target.value)}
+              onChange={(e) => handleMonoTokenChange(e.target.value)}
+              onBlur={() => {
+                if (monoToken.trim().length >= 10 && !monoToken.includes('••••') && !isMonoValidated) {
+                  handleValidateMonoToken();
+                }
+              }}
               placeholder="Введіть токен інтернет-еквайрингу"
               className="w-full bg-slate-800/80 border border-slate-700 rounded-xl px-3.5 py-2.5 text-xs text-white font-mono focus:outline-none focus:ring-2 focus:ring-indigo-500"
             />
+            {monoStatus.message && (
+              <p
+                className={`text-[11px] mt-1.5 flex items-center gap-1.5 font-medium ${
+                  monoStatus.type === 'success'
+                    ? 'text-emerald-400'
+                    : monoStatus.type === 'warning'
+                    ? 'text-amber-400'
+                    : 'text-rose-400'
+                }`}
+              >
+                {monoStatus.type === 'warning' && <AlertTriangle className="w-3.5 h-3.5 shrink-0 text-amber-400" />}
+                {monoStatus.type === 'error' && <AlertTriangle className="w-3.5 h-3.5 shrink-0 text-rose-400" />}
+                <span>{monoStatus.message}</span>
+              </p>
+            )}
             <p className="text-[11px] text-slate-500">
               Отримується в особистому кабінеті ФОП у веб-версії Monobank.
             </p>

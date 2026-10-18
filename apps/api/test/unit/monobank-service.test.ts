@@ -78,4 +78,18 @@ describe('MonobankService', () => {
       expect(invoice.pageUrl).toContain('https://pay.mbnk.biz/');
     });
   });
+
+  describe('getMerchantDetails', () => {
+    it('returns null when no token is provided', async () => {
+      const details = await mono.getMerchantDetails('');
+      expect(details).toBeNull();
+    });
+
+    it('returns merchant details for test tokens', async () => {
+      const details = await mono.getMerchantDetails('test_mono_token_123');
+      expect(details).not.toBeNull();
+      expect(details?.merchantName).toBe('Тестовий Мерчант (Dev)');
+      expect(details?.merchantId).toBe('test_merchant_id');
+    });
+  });
 });

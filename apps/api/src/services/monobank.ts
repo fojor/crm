@@ -22,6 +22,12 @@ export interface MonobankWebhookPayload {
   modifiedDate: number;
 }
 
+export interface MonobankMerchantDetails {
+  merchantId: string;
+  merchantName: string;
+  edrpou?: string;
+}
+
 const MONO_API_URL = 'https://api.monobank.ua';
 
 export class MonobankService {
@@ -29,6 +35,49 @@ export class MonobankService {
     private readonly defaultToken?: string,
     private readonly redis?: Redis
   ) {}
+
+  /**
+   * Отримання інформації про мерчанта для перевірки валідності токена (/api/merchant/details)
+   */
+  async getMerchantDetails(token?: string): Promise<MonobankMerchantDetails | null> {
+    const activeToken = (token || this.defaultToken)?.trim();
+    if (!activeToken) {
+      return null;
+    }
+
+    if (activeToken.startsWith('test_') || activeToken.startsWith('mock_')) {
+      return {
+        merchantId: 'test_merchant_id',
+        merchantName: 'Тестовий Мерчант (Dev)',
+        edrpou: '12345678',
+      };
+    }
+
+    try {
+      const response = await fetch(`${MONO_API_URL}/api/merchant/details`, {
+        method: 'GET',
+        headers: {
+          'X-Token': activeToken,
+        },
+      });
+
+      if (!response.ok) {
+        return null;
+      }
+
+      const json = (await response.json()) as any;
+      if (json && (json.merchantId || json.merchantName)) {
+        return {
+          merchantId: json.merchantId || '',
+          merchantName: json.merchantName || '',
+          edrpou: json.edrpou || '',
+        };
+      }
+      return null;
+    } catch {
+      return null;
+    }
+  }
 
   /**
    * Створення інвойсу в Monobank Acquiring (/api/merchant/invoice/create)

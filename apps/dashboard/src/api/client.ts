@@ -501,6 +501,33 @@ export async function resolveNpSenderProfile(
   }
 }
 
+export async function validateMonoToken(
+  token: string
+): Promise<{
+  success: boolean;
+  data?: {
+    merchantId: string;
+    merchantName: string;
+    edrpou?: string;
+  };
+  message?: string;
+}> {
+  try {
+    const res = await fetch(`${API_BASE}/seller/mono/validate-token`, {
+      method: 'POST',
+      headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({ token }),
+    });
+    const json = await res.json();
+    if (!res.ok) {
+      return { success: false, message: json?.message || 'Недійсний токен еквайрингу Monobank' };
+    }
+    return json;
+  } catch (err: any) {
+    return { success: false, message: err?.message || 'Помилка перевірки токена' };
+  }
+}
+
 export async function updateSettings(
   settings: Partial<SellerSettings>
 ): Promise<{ success: boolean; message: string }> {

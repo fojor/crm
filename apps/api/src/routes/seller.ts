@@ -4,6 +4,7 @@ import { eq, sellers, orders, conversations } from '@crm/db';
 import { env } from '../config/env';
 import { extractSellerFromRequest } from '../utils/jwt';
 import { NovaPoshtaService } from '../services/nova-poshta';
+import { MonobankService } from '../services/monobank';
 
 const updateSettingsSchema = z.object({
   monoToken: z.string().trim().optional(),
@@ -21,7 +22,40 @@ const resolveNpSenderSchema = z.object({
   apiKey: z.string().trim().min(1, 'API-ключ обов’язковий'),
 });
 
+const validateMonoTokenSchema = z.object({
+  token: z.string().trim().min(1, 'Токен обов’язковий'),
+});
+
 export const sellerRoutes: FastifyPluginAsync = async (fastify) => {
+  /**
+   * POST /api/seller/mono/validate-token
+   * Перевірка валідності токена еквайрингу Monobank та отримання даних мерчанта
+   */
+  fastify.post('/mono/validate-token', async (request, reply) => {
+    const authSeller = extractSellerFromRequest(request);
+    if (!authSeller) {
+      return reply.unauthorized('Необхідна авторизація через Instagram');
+    }
+
+    const parseResult = validateMonoTokenSchema.safeParse(request.body);
+    if (!parseResult.success) {
+      return reply.badRequest(parseResult.error.errors[0]?.message);
+    }
+
+    const { token } = parseResult.data;
+    const monoService = new MonobankService(token, fastify.redis);
+    const details = await monoService.getMerchantDetails(token);
+
+    if (!details) {
+      return reply.badRequest('Недійсний токен еквайрингу Monobank (банк відхилив доступ)');
+    }
+
+    return {
+      success: true,
+      data: details,
+    };
+  });
+
   /**
    * POST /api/seller/np/resolve-sender
    * Отримання профілю та авто-заповнення міста і відділення за введеним API-ключем Нової Пошти
@@ -150,7 +184,17 @@ export const sellerRoutes: FastifyPluginAsync = async (fastify) => {
     };
 
     if (monoToken !== undefined) {
-      updateData.monoToken = monoToken ? monoToken : null;
+      const trimmedMono = monoToken ? monoToken.trim() : '';
+      if (trimmedMono && !trimmedMono.includes('••••')) {
+        const monoService = new MonobankService(trimmedMono, fastify.redis);
+        const details = await monoService.getMerchantDetails(trimmedMono);
+        if (!details) {
+          return reply.badRequest('Недійсний токен еквайрингу Monobank (банк відхилив доступ)');
+        }
+        updateData.monoToken = trimmedMono;
+      } else if (!trimmedMono) {
+        updateData.monoToken = null;
+      }
     }
 
     if (npApiKey !== undefined) {
