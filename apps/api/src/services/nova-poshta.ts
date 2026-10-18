@@ -314,8 +314,20 @@ export class NovaPoshtaService {
   } | null> {
     if (!apiKey) return null;
 
+    if (apiKey.includes('mock') || apiKey.startsWith('test_') || apiKey === 'test') {
+      return {
+        senderRef: 'mock-sender-ref',
+        contactSenderRef: 'mock-contact-sender-ref',
+        senderPhone: '380671112233',
+        senderCityRef: '8d5a980d-391c-11dd-90d9-001a92567626',
+        senderCityName: 'Київ',
+        senderWarehouseRef: '1ec09d88-e1c2-11e3-8c4a-0050568002cf',
+        senderWarehouseName: 'Відділення №1: вул. Пирогівський шлях, 135',
+      };
+    }
+
     try {
-      // 1. Отримуємо контрагента відправника
+      // 1. Отримуємо контрагента відправника (Counterparty.getCounterparties)
       const cpResponse = await fetch(NP_API_URL, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -338,11 +350,11 @@ export class NovaPoshtaService {
         cpJson.data[0].City && cpJson.data[0].City !== '00000000-0000-0000-0000-000000000000'
           ? cpJson.data[0].City
           : '';
-      let senderCityName = cpJson.data[0].CityDescription || '';
+      let senderCityName = '';
       let senderWarehouseRef = '';
       let senderWarehouseName = '';
 
-      // 2. Отримуємо контактну особу відправника
+      // 2. Отримуємо контактну особу відправника (Counterparty.getCounterpartyContactPersons)
       const contactResponse = await fetch(NP_API_URL, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -359,9 +371,9 @@ export class NovaPoshtaService {
       const contactSenderRef = contactJson.data?.[0]?.Ref || '';
       const senderPhone = contactJson.data?.[0]?.Phones || '380671112233';
 
-      // 3. Автоматично підтягуємо місто та відділення відправника з останніх відправок
+      // 3. Автоматично підтягуємо місто та відділення відправника з останніх накладних
       const now = new Date();
-      const past = new Date(Date.now() - 85 * 24 * 3600 * 1000);
+      const past = new Date(Date.now() - 365 * 24 * 3600 * 1000); // Останній 1 рік
       const formatDate = (d: Date) =>
         String(d.getDate()).padStart(2, '0') +
         '.' +
@@ -381,17 +393,19 @@ export class NovaPoshtaService {
               DateTimeFrom: formatDate(past),
               DateTimeTo: formatDate(now),
               Page: '1',
-              GetFullList: '0',
+              GetFullList: '1', // Обов'язково '1' для отримання повної історії відправок за період
             },
           }),
         });
         const docsJson = (await docsRes.json()) as any;
-        if (docsJson.success && docsJson.data && docsJson.data.length > 0) {
-          const doc = docsJson.data[0];
-          if (doc.CitySender) senderCityRef = doc.CitySender;
-          if (doc.CitySenderDescription) senderCityName = doc.CitySenderDescription;
-          if (doc.SenderAddress) senderWarehouseRef = doc.SenderAddress;
-          if (doc.SenderAddressDescription) senderWarehouseName = doc.SenderAddressDescription;
+        if (docsJson.success && Array.isArray(docsJson.data) && docsJson.data.length > 0) {
+          const doc = docsJson.data.find((d: any) => d.CitySender || d.SenderAddress) || docsJson.data[0];
+          if (doc) {
+            if (doc.CitySender) senderCityRef = doc.CitySender;
+            if (doc.SenderAddress) senderWarehouseRef = doc.SenderAddress;
+            if (doc.CitySenderDescription) senderCityName = doc.CitySenderDescription;
+            if (doc.SenderAddressDescription) senderWarehouseName = doc.SenderAddressDescription;
+          }
         }
       } catch (docErr) {
         console.warn('[NovaPoshta] Could not fetch recent documents for sender profile:', docErr);
@@ -414,19 +428,61 @@ export class NovaPoshtaService {
             }),
           });
           const addrJson = (await addrRes.json()) as any;
-          if (addrJson.success && addrJson.data && addrJson.data.length > 0) {
+          if (addrJson.success && Array.isArray(addrJson.data) && addrJson.data.length > 0) {
             const addr = addrJson.data[0];
-            if (addr.CityRef && !senderCityRef) senderCityRef = addr.CityRef;
-            if (addr.CityDescription && !senderCityName) senderCityName = addr.CityDescription;
             if (addr.Ref) senderWarehouseRef = addr.Ref;
             if (addr.Description) senderWarehouseName = addr.Description;
+            if (addr.CityRef && !senderCityRef) senderCityRef = addr.CityRef;
+            if (addr.CityDescription && !senderCityName) senderCityName = addr.CityDescription;
           }
         } catch {
           // ignore
         }
       }
 
-      // 5. Якщо CityRef є, але назва міста порожня — дотягуємо назву з довідника міст
+      // 5. Якщо WarehouseRef є, але назва відділення порожня або потрібне місто — запитуємо довідник відділень (Address.getWarehouses)
+      if (senderWarehouseRef && (!senderWarehouseName || !senderCityName || !senderCityRef)) {
+        try {
+          const fetchWh = async (props: Record<string, string>) => {
+            const res = await fetch(NP_API_URL, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                apiKey,
+                modelName: 'Address', // Офіційна назва моделі Nova Poshta
+                calledMethod: 'getWarehouses',
+                methodProperties: props,
+              }),
+            });
+            return (await res.json()) as any;
+          };
+
+          let whJson: any = null;
+          if (senderCityRef) {
+            whJson = await fetchWh({
+              CityRef: senderCityRef,
+              Ref: senderWarehouseRef,
+            });
+          }
+
+          if (!whJson?.success || !whJson?.data?.length) {
+            whJson = await fetchWh({
+              Ref: senderWarehouseRef,
+            });
+          }
+
+          if (whJson?.success && Array.isArray(whJson.data) && whJson.data[0]) {
+            const wh = whJson.data[0];
+            if (wh.Description) senderWarehouseName = wh.Description;
+            if (!senderCityRef && wh.CityRef) senderCityRef = wh.CityRef;
+            if (!senderCityName && wh.CityDescription) senderCityName = wh.CityDescription;
+          }
+        } catch (whErr) {
+          console.warn('[NovaPoshta] Could not resolve warehouse description:', whErr);
+        }
+      }
+
+      // 6. Якщо CityRef є, але назва міста порожня — дотягуємо назву з довідника міст (Address.getCities)
       if (senderCityRef && !senderCityName) {
         try {
           const cityRes = await fetch(NP_API_URL, {
@@ -445,30 +501,29 @@ export class NovaPoshtaService {
           if (cityJson.success && cityJson.data?.[0]?.Description) {
             senderCityName = cityJson.data[0].Description;
           }
-        } catch {
-          // ignore
+        } catch (cityErr) {
+          console.warn('[NovaPoshta] Could not resolve city description from getCities:', cityErr);
         }
       }
 
-      // 6. Якщо WarehouseRef є, але назва відділення порожня — дотягуємо з довідника відділень
-      if (senderCityRef && senderWarehouseRef && !senderWarehouseName) {
+      // 7. Fallback для міста через getSettlements (якщо senderCityRef це SettlementRef)
+      if (senderCityRef && !senderCityName) {
         try {
-          const whRes = await fetch(NP_API_URL, {
+          const settlRes = await fetch(NP_API_URL, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
               apiKey,
               modelName: 'AddressGeneral',
-              calledMethod: 'getWarehouses',
+              calledMethod: 'getSettlements',
               methodProperties: {
-                CityRef: senderCityRef,
-                Ref: senderWarehouseRef,
+                Ref: senderCityRef,
               },
             }),
           });
-          const whJson = (await whRes.json()) as any;
-          if (whJson.success && whJson.data?.[0]?.Description) {
-            senderWarehouseName = whJson.data[0].Description;
+          const settlJson = (await settlRes.json()) as any;
+          if (settlJson.success && settlJson.data?.[0]?.Description) {
+            senderCityName = settlJson.data[0].Description;
           }
         } catch {
           // ignore
@@ -480,9 +535,9 @@ export class NovaPoshtaService {
         contactSenderRef,
         senderPhone,
         senderCityRef,
-        senderCityName,
-        senderWarehouseRef,
-        senderWarehouseName,
+        senderCityName: senderCityName || undefined,
+        senderWarehouseRef: senderWarehouseRef || undefined,
+        senderWarehouseName: senderWarehouseName || undefined,
       };
     } catch (err) {
       console.error('[NovaPoshta] Failed to get sender profile:', err);

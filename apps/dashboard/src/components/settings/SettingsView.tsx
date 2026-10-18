@@ -206,18 +206,22 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ settings, onSave, on
         let cityApplied = false;
         let whApplied = false;
 
-        if (res.data.senderCityName && res.data.senderCityRef) {
+        if (res.data.senderCityName) {
           setSenderCity(res.data.senderCityName);
           setCityInput(res.data.senderCityName);
-          setSenderCityRef(res.data.senderCityRef);
+          if (res.data.senderCityRef) {
+            setSenderCityRef(res.data.senderCityRef);
+          }
           cityApplied = true;
           setValidationErrors((prev) => ({ ...prev, city: undefined }));
         }
 
-        if (res.data.senderWarehouseName && res.data.senderWarehouseRef) {
+        if (res.data.senderWarehouseName) {
           setSenderWarehouse(res.data.senderWarehouseName);
           setWarehouseInput(res.data.senderWarehouseName);
-          setSenderWarehouseRef(res.data.senderWarehouseRef);
+          if (res.data.senderWarehouseRef) {
+            setSenderWarehouseRef(res.data.senderWarehouseRef);
+          }
           whApplied = true;
           setValidationErrors((prev) => ({ ...prev, warehouse: undefined }));
         }
@@ -232,11 +236,19 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ settings, onSave, on
             type: 'warning',
             message: `✓ Місто визначено: ${res.data.senderCityName}. Будь ласка, оберіть відділення зі списку нижче.`,
           });
+          setWarehouseDropdownOpen(true);
+          setTimeout(() => {
+            warehouseInputRef.current?.focus();
+          }, 150);
         } else {
           setResolveStatus({
             type: 'warning',
             message: '✓ Ключ дійсний. Будь ласка, оберіть ваше місто та відділення відправника зі списку нижче.',
           });
+          setCityDropdownOpen(true);
+          setTimeout(() => {
+            cityInputRef.current?.focus();
+          }, 150);
         }
       } else {
         setResolveStatus({

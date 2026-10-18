@@ -71,4 +71,21 @@ describe('NovaPoshtaService (Unit & Mock Mode)', () => {
       );
     });
   });
+
+  describe('getSenderProfile', () => {
+    it('returns null for empty apiKey', async () => {
+      const profile = await np.getSenderProfile('');
+      expect(profile).toBeNull();
+    });
+
+    it('returns mock sender profile for test or mock keys', async () => {
+      const profile = await np.getSenderProfile('test_key');
+      expect(profile).toBeDefined();
+      expect(profile?.senderCityName).toBe('Київ');
+      expect(profile?.senderCityRef).toBe('8d5a980d-391c-11dd-90d9-001a92567626');
+      expect(profile?.senderWarehouseRef).toBe('1ec09d88-e1c2-11e3-8c4a-0050568002cf');
+      expect(profile?.senderWarehouseName).toBe('Відділення №1: вул. Пирогівський шлях, 135');
+    });
+  });
 });
+
