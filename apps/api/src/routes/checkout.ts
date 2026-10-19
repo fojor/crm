@@ -24,12 +24,12 @@ export const checkoutRoutes: FastifyPluginAsync = async (fastify) => {
         amount: 145000, // 1 450 грн
         description: 'Лляна сорочка Oversize (Беж, L)',
         status: 'DRAFT',
-        customerName: 'Коваль Олена',
-        customerPhone: '+380971234567',
-        deliveryCityRef: '8d5a980d-391c-11dd-90d9-001a92567626',
-        deliveryCityName: 'Київ',
-        deliveryWarehouseRef: 'wh-1-kyiv',
-        deliveryWarehouseNum: '1',
+        customerName: null,
+        customerPhone: null,
+        deliveryCityRef: null,
+        deliveryCityName: null,
+        deliveryWarehouseRef: null,
+        deliveryWarehouseNum: null,
         ttnNumber: null,
         shop: {
           id: 'linen_mood',

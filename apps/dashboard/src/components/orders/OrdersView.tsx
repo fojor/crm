@@ -105,7 +105,8 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
                   <div>
                     {isPaid ? (
                       <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-emerald-400 bg-emerald-500/10 px-2.5 py-0.5 rounded-full border border-emerald-500/20">
-                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> Оплачено • ТТН готова
+                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>{' '}
+                        {order.ttn ? 'Оплачено • ТТН готова' : 'Оплачено'}
                       </span>
                     ) : (
                       <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-amber-400 bg-amber-500/10 px-2.5 py-0.5 rounded-full border border-amber-500/20">
@@ -134,7 +135,7 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
                   </div>
                 </div>
 
-                {/* Нижня плашка ТТН або посилання на чекаут */}
+                {/* Нижня плашка ТТН або статус оплати / посилання на чекаут */}
                 {isPaid && order.ttn ? (
                   <div className="pt-2 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 bg-slate-950/60 p-2.5 rounded-xl border border-slate-800/80 text-xs">
                     <div className="flex items-center gap-2">
@@ -157,6 +158,13 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
                       >
                         Друк маркування
                       </button>
+                    </div>
+                  </div>
+                ) : isPaid ? (
+                  <div className="pt-2 flex items-center justify-between gap-2 bg-emerald-950/40 p-2.5 rounded-xl border border-emerald-500/25 text-xs text-emerald-300">
+                    <div className="flex items-center gap-2">
+                      <span className="w-2 h-2 rounded-full bg-emerald-400"></span>
+                      <span>Оплату отримано через Monobank (без створення ТТН)</span>
                     </div>
                   </div>
                 ) : (

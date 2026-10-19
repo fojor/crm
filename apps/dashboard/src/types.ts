@@ -2,6 +2,8 @@ export type TabId = 'chats' | 'orders' | 'settings';
 
 export type OrderStatusFilter = 'ALL' | 'PAID' | 'DRAFT';
 
+export type OrderStatus = 'PAID' | 'DRAFT' | 'PROCESSING' | 'FAILED';
+
 export interface Message {
   id: string;
   sender: 'seller' | 'customer';

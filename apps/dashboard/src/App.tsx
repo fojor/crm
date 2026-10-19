@@ -1,5 +1,5 @@
-import React, { useState, useEffect, useCallback } from 'react';
-import { TabId, OrderStatusFilter, Conversation, Message, Order, SellerSettings } from './types';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { TabId, OrderStatusFilter, OrderStatus, Conversation, Message, Order, SellerSettings } from './types';
 import { Sidebar } from './components/Sidebar';
 import { BottomNav } from './components/BottomNav';
 import { Toast } from './components/Toast';
@@ -167,119 +167,193 @@ export const App: React.FC = () => {
     });
   }, [isAuthenticated, activeChatId]);
 
+  const [isWsConnected, setIsWsConnected] = useState(false);
+  const hasEverConnectedRef = useRef(false);
+
+  // Синхронізація свіжих даних (викликається при реконекті WebSocket або резервному полінгу)
+  const syncFreshData = useCallback(() => {
+    fetchConversations().then((data) => {
+      if (data && data.length > 0) {
+        setConversations((prev) =>
+          data.map((fresh) => {
+            if (fresh.id === activeChatId && isMobileChatOpen) {
+              return { ...fresh, unread: 0 };
+            }
+            return fresh;
+          })
+        );
+      }
+    });
+    fetchOrders(orderFilter).then((res) => {
+      if (res?.data) {
+        setOrders(res.data);
+        setOrderStats({
+          totalCount: res.totalCount,
+          paidCount: res.paidCount,
+          draftCount: res.draftCount,
+          totalPaidAmount: res.totalPaidAmount,
+        });
+      }
+    });
+    if (activeChatId && isMobileChatOpen) {
+      fetchMessages(activeChatId).then((msgs) => {
+        if (msgs && msgs.length > 0) {
+          setMessagesMap((prev) => ({ ...prev, [activeChatId]: msgs }));
+        }
+      });
+    }
+  }, [activeChatId, isMobileChatOpen, orderFilter]);
+
   // WebSocket підключення для отримання подій у реальному часі
   useEffect(() => {
     if (!isAuthenticated || isDemoMode()) return;
 
-    const disconnect = connectDashboardWebSocket((event) => {
-      if (event.type === 'NEW_MESSAGE') {
-        const { conversationId, message } = event.data;
-        setMessagesMap((prev) => {
-          const current = prev[conversationId] || [];
-          const exists = current.some(
-            (m) =>
-              m.id === message.id ||
-              (message.orderId && (m.orderId === message.orderId || (m.text && m.text.includes(message.orderId)))) ||
-              (m.sender === message.sender && m.text === message.text)
-          );
-          if (exists) {
+    const disconnect = connectDashboardWebSocket(
+      (event) => {
+        if (event.type === 'NEW_MESSAGE') {
+          const { conversationId, message } = event.data;
+          setMessagesMap((prev) => {
+            const current = prev[conversationId] || [];
+            const exists = current.some(
+              (m) =>
+                m.id === message.id ||
+                (m.sender === message.sender && m.text === message.text)
+            );
+            if (exists) {
+              return {
+                ...prev,
+                [conversationId]: current.map((m) =>
+                  m.id === message.id ||
+                  (m.sender === message.sender && m.text === message.text)
+                    ? { ...m, ...message, id: message.id, time: message.time || m.time }
+                    : m
+                ),
+              };
+            }
+            return {
+              ...prev,
+              [conversationId]: [...current, message],
+            };
+          });
+
+          // Якщо прийшло повідомлення про успішну оплату, оновлюємо статус рахунку в чаті та статус замовлення
+          if (
+            message.orderId &&
+            (message.text?.includes('Оплату отримано') || message.text?.includes('Оплату здійснено'))
+          ) {
+            setMessagesMap((prev) => {
+              const current = prev[conversationId] || [];
+              return {
+                ...prev,
+                [conversationId]: current.map((m) =>
+                  m.orderId === message.orderId ? { ...m, orderStatus: 'PAID' as const } : m
+                ),
+              };
+            });
+
+            setOrders((prev) =>
+              prev.map((o) =>
+                o.id === message.orderId ? { ...o, status: 'PAID' } : o
+              )
+            );
+
+            fetchOrders(orderFilter).then((res) => {
+              setOrders(res.data);
+              setOrderStats({
+                totalCount: res.totalCount,
+                paidCount: res.paidCount,
+                draftCount: res.draftCount,
+                totalPaidAmount: res.totalPaidAmount,
+              });
+            });
+          }
+
+          // Якщо користувач прямо зараз дивиться цей чат, скидаємо unread на сервері
+          if (activeChatId === conversationId && isMobileChatOpen) {
+            markConversationAsRead(conversationId);
+          }
+        } else if (event.type === 'MESSAGE_REACTION_UPDATED') {
+          const { conversationId, messageId, reaction } = event.data;
+          setMessagesMap((prev) => {
+            const current = prev[conversationId] || [];
             return {
               ...prev,
               [conversationId]: current.map((m) =>
-                m.id === message.id ||
-                (message.orderId && (m.orderId === message.orderId || (m.text && m.text.includes(message.orderId)))) ||
-                (m.sender === message.sender && m.text === message.text)
-                  ? { ...m, ...message, id: message.id, time: message.time || m.time }
-                  : m
+                m.id === messageId ? { ...m, reaction } : m
               ),
             };
-          }
-          return {
-            ...prev,
-            [conversationId]: [...current, message],
-          };
-        });
-
-        // Якщо користувач прямо зараз дивиться цей чат, скидаємо unread на сервері
-        if (activeChatId === conversationId && isMobileChatOpen) {
-          markConversationAsRead(conversationId);
-        }
-      } else if (event.type === 'MESSAGE_REACTION_UPDATED') {
-        const { conversationId, messageId, reaction } = event.data;
-        setMessagesMap((prev) => {
-          const current = prev[conversationId] || [];
-          return {
-            ...prev,
-            [conversationId]: current.map((m) =>
-              m.id === messageId ? { ...m, reaction } : m
-            ),
-          };
-        });
-      } else if (event.type === 'CONVERSATION_UPDATED') {
-        const { conversationId, lastMessageText, lastTime, username, avatar, unread } = event.data;
-        setConversations((prev) =>
-          prev.map((c) =>
-            c.id === conversationId
-              ? {
-                  ...c,
-                  lastMessageText: lastMessageText || c.lastMessageText,
-                  lastTime: lastTime || c.lastTime,
-                  ...(typeof unread === 'number'
-                    ? { unread: (c.id === activeChatId && isMobileChatOpen) ? 0 : unread }
-                    : {}),
-                  ...(username ? { username, fullName: username } : {}),
-                  ...(avatar ? { avatar } : {}),
-                }
-              : c
-          )
-        );
-      } else if (event.type === 'ORDER_UPDATED') {
-        fetchOrders('ALL').then((res) => {
-          setOrders(res.data);
-          setOrderStats({
-            totalCount: res.totalCount,
-            paidCount: res.paidCount,
-            draftCount: res.draftCount,
-            totalPaidAmount: res.totalPaidAmount,
           });
-        });
+        } else if (event.type === 'CONVERSATION_UPDATED') {
+          const { conversationId, lastMessageText, lastTime, username, avatar, unread } = event.data;
+          setConversations((prev) =>
+            prev.map((c) =>
+              c.id === conversationId
+                ? {
+                    ...c,
+                    lastMessageText: lastMessageText || c.lastMessageText,
+                    lastTime: lastTime || c.lastTime,
+                    ...(typeof unread === 'number'
+                      ? { unread: (c.id === activeChatId && isMobileChatOpen) ? 0 : unread }
+                      : {}),
+                    ...(username ? { username, fullName: username } : {}),
+                    ...(avatar ? { avatar } : {}),
+                  }
+                : c
+            )
+          );
+        } else if (event.type === 'ORDER_UPDATED') {
+          const { orderId, status, ttn } = event.data || {};
+          if (orderId) {
+            setOrders((prev) =>
+              prev.map((o) =>
+                o.id === orderId
+                  ? {
+                      ...o,
+                      status: (status || 'PAID') as OrderStatus,
+                      ttn: ttn !== undefined ? ttn : o.ttn,
+                    }
+                  : o
+              )
+            );
+          }
+          fetchOrders(orderFilter).then((res) => {
+            setOrders(res.data);
+            setOrderStats({
+              totalCount: res.totalCount,
+              paidCount: res.paidCount,
+              draftCount: res.draftCount,
+              totalPaidAmount: res.totalPaidAmount,
+            });
+          });
+        }
+      },
+      (connected) => {
+        setIsWsConnected(connected);
+        if (connected && hasEverConnectedRef.current) {
+          // Якщо це перепідключення після обриву зв'язку — одразу синхронізуємо дані
+          syncFreshData();
+        }
+        if (connected) {
+          hasEverConnectedRef.current = true;
+        }
       }
-    });
+    );
 
     return () => {
       disconnect();
     };
-  }, [isAuthenticated, activeChatId, isMobileChatOpen]);
+  }, [isAuthenticated, activeChatId, isMobileChatOpen, orderFilter, syncFreshData]);
 
-  // Фоновий авто-полінг раз на 5 секунд як надійна страховка
+  // Резервний авто-полінг: активний ТІЛЬКИ у випадку обриву зв'язку чи перепідключення WebSocket
   useEffect(() => {
-    if (!isAuthenticated || isDemoMode()) return;
+    if (!isAuthenticated || isDemoMode() || isWsConnected) return;
 
     const interval = setInterval(() => {
-      fetchConversations().then((data) => {
-        if (data && data.length > 0) {
-          setConversations((prev) =>
-            data.map((fresh) => {
-              // Якщо чат зараз відкрито перед очима продавця, тримаємо unread = 0
-              if (fresh.id === activeChatId && isMobileChatOpen) {
-                return { ...fresh, unread: 0 };
-              }
-              return fresh;
-            })
-          );
-        }
-      });
-      if (activeChatId && isMobileChatOpen) {
-        fetchMessages(activeChatId).then((msgs) => {
-          if (msgs && msgs.length > 0) {
-            setMessagesMap((prev) => ({ ...prev, [activeChatId]: msgs }));
-          }
-        });
-      }
+      syncFreshData();
     }, 5000);
 
     return () => clearInterval(interval);
-  }, [isAuthenticated, activeChatId, isMobileChatOpen]);
+  }, [isAuthenticated, isWsConnected, syncFreshData]);
 
   const handleLoginSuccess = (seller: AuthSeller) => {
     setAuthSeller(seller);
@@ -404,14 +478,14 @@ export const App: React.FC = () => {
       const exists = current.some(
         (m) =>
           m.id === message.id ||
-          (message.orderId && (m.orderId === message.orderId || (m.text && m.text.includes(message.orderId))))
+          (m.type === 'invoice' && message.orderId && m.orderId === message.orderId)
       );
       if (exists) {
         return {
           ...prev,
           [activeChatId]: current.map((m) =>
             m.id === message.id ||
-            (message.orderId && (m.orderId === message.orderId || (m.text && m.text.includes(message.orderId))))
+            (m.type === 'invoice' && message.orderId && m.orderId === message.orderId)
               ? message
               : m
           ),

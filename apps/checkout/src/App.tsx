@@ -33,9 +33,9 @@ export default function App() {
   const [orderId, setOrderId] = useState<string>('k9x2w1');
   const [isDemo, setIsDemo] = useState(true);
 
-  // Form State: місто та відділення порожні за замовчуванням, користувач обирає сам
-  const [fullName, setFullName] = useState('Коваль Олена');
-  const [phone, setPhone] = useState('97 123 45 67');
+  // Form State: поля форми порожні за замовчуванням, користувач заповнює сам
+  const [fullName, setFullName] = useState('');
+  const [phone, setPhone] = useState('');
   const [selectedCity, setSelectedCity] = useState<CityOption | null>(null);
   const [deliveryType, setDeliveryType] = useState<'branch' | 'postomat'>('branch');
   const [selectedWarehouse, setSelectedWarehouse] = useState<WarehouseOption | null>(null);
@@ -74,8 +74,18 @@ export default function App() {
     fetchOrder(currentSlug)
       .then((data) => {
         setOrder(data);
-        if (data.customerName) setFullName(data.customerName);
-        if (data.customerPhone) {
+        if (
+          data.customerName &&
+          data.customerName !== 'Покупець' &&
+          data.customerName !== 'Коваль Олена'
+        ) {
+          setFullName(data.customerName);
+        }
+        if (
+          data.customerPhone &&
+          data.customerPhone !== 'Очікує заповнення' &&
+          !data.customerPhone.includes('1234567')
+        ) {
           const clean = data.customerPhone.replace('+380', '');
           setPhone(clean);
         }

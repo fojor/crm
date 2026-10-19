@@ -142,6 +142,16 @@ export const conversationRoutes: FastifyPluginAsync = async (fastify) => {
           }
         }
 
+        const isInvoiceMsg =
+          Boolean(m.orderId) &&
+          Boolean(
+            m.text &&
+              (m.text.includes('pay.indirect.biz') ||
+                m.text.includes('pay.mbnk.biz') ||
+                m.text.includes('Рахунок на оплату')) &&
+              !m.text.includes('Оплату отримано')
+          );
+
         return {
           id: m.id,
           sender: m.senderType === 'CUSTOMER' ? 'customer' : 'seller',
@@ -151,7 +161,7 @@ export const conversationRoutes: FastifyPluginAsync = async (fastify) => {
             hour: '2-digit',
             minute: '2-digit',
           }),
-          type: m.orderId ? 'invoice' : 'text',
+          type: isInvoiceMsg ? 'invoice' : 'text',
           orderId: m.orderId || undefined,
           amount: orderDetails ? orderDetails.amount : undefined,
           item: orderDetails ? orderDetails.item : undefined,

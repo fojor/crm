@@ -658,10 +658,14 @@ export async function deleteSellerAccount(): Promise<{ success: boolean; message
 }
 
 export function connectDashboardWebSocket(
-  onEvent: (event: any) => void
+  onEvent: (event: any) => void,
+  onStatusChange?: (isConnected: boolean) => void
 ): () => void {
   const token = getAuthToken();
-  if (!token || typeof window === 'undefined') return () => {};
+  if (!token || typeof window === 'undefined') {
+    onStatusChange?.(false);
+    return () => {};
+  }
 
   const wsProto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
   const host =
@@ -673,6 +677,7 @@ export function connectDashboardWebSocket(
   let socket: WebSocket | null = null;
   let isClosedExplicitly = false;
   let reconnectTimer: any = null;
+  let pingInterval: any = null;
 
   function connect() {
     if (isClosedExplicitly) return;
@@ -680,12 +685,20 @@ export function connectDashboardWebSocket(
       socket = new WebSocket(wsUrl);
 
       socket.onopen = () => {
-        // Send heartbeat ping every 25s
+        onStatusChange?.(true);
+        // Надсилаємо heartbeat ping кожні 25с для підтримки активного з'єднання
+        if (pingInterval) clearInterval(pingInterval);
+        pingInterval = setInterval(() => {
+          if (socket?.readyState === WebSocket.OPEN) {
+            socket.send(JSON.stringify({ type: 'PING' }));
+          }
+        }, 25000);
       };
 
       socket.onmessage = (event) => {
         try {
           const parsed = JSON.parse(event.data);
+          if (parsed.type === 'PONG') return;
           onEvent(parsed);
         } catch {
           // ignore
@@ -693,15 +706,22 @@ export function connectDashboardWebSocket(
       };
 
       socket.onclose = () => {
+        onStatusChange?.(false);
+        if (pingInterval) {
+          clearInterval(pingInterval);
+          pingInterval = null;
+        }
         if (!isClosedExplicitly) {
           reconnectTimer = setTimeout(connect, 3000);
         }
       };
 
       socket.onerror = () => {
+        onStatusChange?.(false);
         socket?.close();
       };
     } catch {
+      onStatusChange?.(false);
       reconnectTimer = setTimeout(connect, 4000);
     }
   }
@@ -710,6 +730,8 @@ export function connectDashboardWebSocket(
 
   return () => {
     isClosedExplicitly = true;
+    onStatusChange?.(false);
+    if (pingInterval) clearInterval(pingInterval);
     clearTimeout(reconnectTimer);
     socket?.close();
   };

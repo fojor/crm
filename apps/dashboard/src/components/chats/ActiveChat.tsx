@@ -23,6 +23,16 @@ interface InvoiceInfo {
 }
 
 function getInvoiceInfo(msg: Message, orders?: Order[]): InvoiceInfo | null {
+  // Повідомлення про успішну оплату / ТТН ніколи не повинно містити кнопок інвойсу
+  if (
+    msg.text?.includes('Оплату отримано') ||
+    msg.text?.includes('Оплату здійснено') ||
+    msg.text?.includes('ТТН Нової Пошти') ||
+    msg.id?.startsWith('msg_paid_')
+  ) {
+    return null;
+  }
+
   let orderId = msg.orderId;
   let link = '';
 
@@ -42,12 +52,17 @@ function getInvoiceInfo(msg: Message, orders?: Order[]): InvoiceInfo | null {
     }
   }
 
-  if (!orderId && !link) {
+  // Кнопки показуються ТІЛЬКИ якщо повідомлення дійсно містить посилання на рахунок або це інвойс-повідомлення
+  if (!link && msg.type !== 'invoice') {
     return null;
   }
 
   if (!link && orderId) {
     link = `https://pay.indirect.biz/${orderId}`;
+  }
+
+  if (!orderId && !link) {
+    return null;
   }
 
   const matchedOrder = orders?.find((o) => o.id === orderId);
