@@ -109,9 +109,9 @@ export function PricingSection({
                 <span className="inline-block px-3 py-1 rounded-full bg-indigo-500/20 text-[11px] font-semibold text-indigo-300">
                   🚀 Максимальна автоматизація
                 </span>
-                <span className="text-[11px] font-bold text-indigo-400">
+                {/* <span className="text-[11px] font-bold text-indigo-400">
                   Скоро реліз
-                </span>
+                </span> */}
               </div>
 
               <div>
@@ -121,7 +121,7 @@ export function PricingSection({
                     + AI Sales
                   </span>
                 </h3>
-                <div className="text-2xl font-bold text-white mt-1">
+                <div className="text-3xl font-bold text-white mt-1">
                   Довічна знижка -50%
                 </div>
                 <div className="text-[11px] text-indigo-300/80 mt-1">

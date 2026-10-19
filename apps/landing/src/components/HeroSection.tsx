@@ -12,8 +12,7 @@ export function HeroSection({
   checkoutDemoUrl = 'http://localhost:5173/k9x2w1',
   dashboardDemoUrl = 'http://localhost:5174?demo=true',
 }: HeroSectionProps) {
-  const [isDemoPaid, setIsDemoPaid] = useState(false);
-  const [isCopied, setIsCopied] = useState(false);
+  const [isTtnCopied, setIsTtnCopied] = useState(false);
   return (
     <section className="relative pt-12 pb-20 md:pt-20 md:pb-32 px-4 sm:px-6 max-w-6xl mx-auto flex flex-col items-center text-center">
       {/* Бейдж з актуальною фічею */}
@@ -196,42 +195,84 @@ export function HeroSection({
             </div>
           </div>
 
-          {/* Права частина: Що отримує продавець */}
-          <div className="md:col-span-5 bg-slate-950/80 rounded-2xl border border-slate-800 p-4 text-left space-y-3">
-            <div className="flex items-center gap-2 pb-2 border-b border-slate-800">
-              <div className="w-6 h-6 rounded-lg bg-emerald-500/20 text-emerald-400 flex items-center justify-center text-xs">
-                ✓
+          {/* Права частина: Картка замовлення в CRM (Варіант 1) */}
+          <div className="md:col-span-5 bg-slate-950/80 rounded-2xl border border-slate-800 p-4 text-left space-y-3 shadow-xl">
+            {/* Шапка картки замовлення */}
+            <div className="flex items-center justify-between pb-2.5 border-b border-slate-800">
+              <div>
+                <span className="font-bold text-white text-xs font-mono">Замовлення #k9x2w1</span>
+                <span className="block text-[10px] text-slate-400">Сьогодні, 14:20 • Monobank</span>
               </div>
-              <span className="text-xs font-bold text-white">Автоматизовано на 100%</span>
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 text-[10px] font-semibold">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+                Оплачено
+              </span>
             </div>
 
-            <div className="space-y-2 text-xs text-slate-300">
-              <div className="p-2.5 rounded-xl bg-slate-900 border border-slate-800 flex items-center justify-between">
-                <span className="text-slate-400">Гроші на рахунку:</span>
-                <span className={`font-bold font-mono transition-colors ${isDemoPaid ? 'text-emerald-400' : 'text-slate-400'}`}>
-                  {isDemoPaid ? '+1 450.00 грн' : 'Очікується оплата'}
-                </span>
+            {/* Товар та сума */}
+            <div className="p-2.5 rounded-xl bg-slate-900/90 border border-slate-800/80 flex items-center justify-between text-xs">
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="text-base shrink-0">📦</span>
+                <span className="text-slate-200 font-medium truncate">Лляна сорочка (M)</span>
               </div>
-              <div className="p-2.5 rounded-xl bg-slate-900 border border-slate-800 flex items-center justify-between">
-                <span className="text-slate-400">ТТН Нової Пошти:</span>
-                <span className={`font-bold font-mono text-[11px] transition-colors ${isDemoPaid ? 'text-white' : 'text-slate-500'}`}>
-                  {isDemoPaid ? 'Створено автоматично' : 'Створиться після оплати'}
-                </span>
+              <span className="font-bold text-white font-mono shrink-0 pl-2">1 450.00 ₴</span>
+            </div>
+
+            {/* Контакти покупця та доставка */}
+            <div className="space-y-1.5 text-xs">
+              <div className="p-2.5 rounded-xl bg-slate-900/90 border border-slate-800/80 space-y-1.5">
+                <div className="flex items-center justify-between text-[11px]">
+                  <span className="text-slate-400 flex items-center gap-1.5">
+                    <span>👤</span>
+                    <span className="text-slate-200 font-medium">Олена Коваль</span>
+                  </span>
+                  <span className="text-slate-400 font-mono text-[10px]">+380 97 123 45 67</span>
+                </div>
+                <div className="pt-1.5 border-t border-slate-800/60 flex items-center gap-1.5 text-[11px] text-slate-300">
+                  <span className="text-slate-400 shrink-0">📍</span>
+                  <span className="truncate">Нова Пошта: Київ, Відділення №42</span>
+                </div>
               </div>
-              <div className="p-2.5 rounded-xl bg-slate-900 border border-slate-800 flex items-center justify-between">
-                <span className="text-slate-400">Час менеджера:</span>
-                <span className="font-bold text-indigo-400">5 секунд</span>
+
+              {/* Блок автоматично згенерованої ТТН */}
+              <div className="p-2.5 rounded-xl bg-emerald-950/30 border border-emerald-500/30 flex items-center justify-between text-xs">
+                <div className="min-w-0">
+                  <span className="text-[10px] text-emerald-400/80 uppercase tracking-wider block font-medium">ТТН Нової Пошти</span>
+                  <span className="font-mono text-emerald-300 font-bold tracking-wide text-xs">2045 0912 3456 78</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    navigator.clipboard?.writeText('20450912345678');
+                    setIsTtnCopied(true);
+                    setTimeout(() => setIsTtnCopied(false), 2000);
+                  }}
+                  className="px-2 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-200 border border-emerald-500/30 text-[10px] font-medium transition-all active:scale-95 flex items-center gap-1"
+                  title="Скопіювати ТТН"
+                >
+                  <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3" />
+                  </svg>
+                  <span>{isTtnCopied ? 'Скопійовано' : 'Копіювати'}</span>
+                </button>
               </div>
             </div>
 
-            <div className="pt-1">
+            {/* Підсумок автоматизації */}
+            <div className="flex items-center gap-1.5 text-[11px] text-slate-400 px-0.5">
+              <span className="text-amber-400">⚡</span>
+              <span>Створено автоматично без участі менеджера</span>
+            </div>
+
+            {/* Кнопка перегляду кабінету */}
+            <div className="pt-0.5">
               <a
                 href={dashboardDemoUrl}
                 target="_blank"
                 rel="noreferrer"
-                className="w-full block text-center py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-200 border border-slate-700 transition-colors"
+                className="w-full block text-center py-2.5 rounded-xl bg-slate-800 hover:bg-indigo-600 text-xs font-semibold text-white border border-slate-700 hover:border-indigo-500 transition-all shadow-sm"
               >
-                Переглянути кабінет продавця (Демо) →
+                Відкрити кабінет продавця (Демо) →
               </a>
             </div>
           </div>
