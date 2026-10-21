@@ -461,7 +461,12 @@ export const conversationRoutes: FastifyPluginAsync = async (fastify) => {
       .where(eq(sellers.id, authSeller.sellerId))
       .limit(1);
 
-    if (!seller?.monoToken || !seller.monoToken.trim()) {
+    const isCodOnlyNoAdvance =
+      seller?.allowFullPrepayment === false &&
+      seller?.allowCod === true &&
+      (seller?.codAdvanceAmount ?? 0) === 0;
+
+    if (!isCodOnlyNoAdvance && (!seller?.monoToken || !seller.monoToken.trim())) {
       return reply.badRequest('Для створення посилання на оплату необхідно налаштувати API-ключ Monobank');
     }
 
@@ -481,7 +486,9 @@ export const conversationRoutes: FastifyPluginAsync = async (fastify) => {
 
     // 2. Створюємо повідомлення з посиланням на оплату
     const invoiceUrl = `https://pay.indirect.biz/${orderSlug}`;
-    const invoiceMsg = `💳 Рахунок на оплату: ${description} (${amount} грн)\n👉 Оформити доставку та сплатити: ${invoiceUrl}`;
+    const invoiceMsg = isCodOnlyNoAdvance
+      ? `📦 Оформлення замовлення: ${description} (${amount} грн)\n👉 Вказати дані доставки Нової Пошти: ${invoiceUrl}`
+      : `💳 Рахунок на оплату: ${description} (${amount} грн)\n👉 Оформити доставку та сплатити: ${invoiceUrl}`;
 
     await fastify.db.insert(messages).values({
       id: messageId,

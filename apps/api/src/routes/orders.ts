@@ -29,6 +29,9 @@ export const orderRoutes: FastifyPluginAsync = async (fastify) => {
       item: o.description || 'Товар',
       amount: Math.round(o.amount / 100),
       status: o.status,
+      paymentType: (o.paymentType as 'FULL' | 'COD') || 'FULL',
+      advanceAmount: o.advanceAmount || 0,
+      codAmount: o.codAmount || 0,
       city: o.deliveryCityName || 'Не вказано',
       warehouse: o.deliveryWarehouseNum ? `№${o.deliveryWarehouseNum}` : 'Не вказано',
       ttn: o.ttnNumber || null,
@@ -48,7 +51,12 @@ export const orderRoutes: FastifyPluginAsync = async (fastify) => {
 
     const totalPaid = allOrders
       .filter((o) => o.status === 'PAID')
-      .reduce((sum, o) => sum + o.amount, 0);
+      .reduce((sum, o) => {
+        if (o.paymentType === 'COD') {
+          return sum + Math.round((o.advanceAmount || 0) / 100);
+        }
+        return sum + o.amount;
+      }, 0);
 
     return {
       data: filtered,

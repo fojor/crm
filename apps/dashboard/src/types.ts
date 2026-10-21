@@ -40,6 +40,9 @@ export interface Order {
   warehouse: string;
   ttn: string | null;
   autoCreateTtn?: boolean;
+  paymentType?: 'FULL' | 'COD';
+  advanceAmount?: number;
+  codAmount?: number;
   date: string;
 }
 
@@ -71,4 +74,7 @@ export interface SellerSettings {
   senderCityRef?: string;
   senderWarehouse: string;
   senderWarehouseRef?: string;
+  allowFullPrepayment: boolean;
+  allowCod: boolean;
+  codAdvanceAmount: number;
 }

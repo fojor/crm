@@ -95,6 +95,9 @@ export async function processOrderJob(
     const senderWarehouseRef =
       seller?.senderWarehouseRef || '1ec09d88-e1c2-11e3-8c4a-0050568002cf';
 
+    const isCod = order.paymentType === 'COD';
+    const codAmountUah = isCod ? Math.round((order.codAmount || 0) / 100) : 0;
+
     if (senderRef && contactSenderRef && order.deliveryCityRef && order.deliveryWarehouseRef) {
       try {
         const waybillResult = await npService.createWaybill({
@@ -110,6 +113,11 @@ export async function processOrderJob(
           recipientPhone: order.customerPhone || '380970000000',
           cost: Math.round(order.amount / 100),
           description: order.description || 'Одяг та аксесуари',
+          backwardDelivery: isCod && codAmountUah > 0 ? {
+            amount: codAmountUah,
+            payerType: 'Recipient',
+            cargoType: 'Money',
+          } : undefined,
         });
 
         createdTtnNumber = waybillResult.ttnNumber;
@@ -134,11 +142,29 @@ export async function processOrderJob(
   }
 
   // 5. Формуємо повідомлення для Instagram Direct
+  const isCodOrder = order.paymentType === 'COD';
+  const orderCodUah = isCodOrder ? Math.round((order.codAmount || 0) / 100) : 0;
   let directNotification: string;
   if (createdTtnNumber) {
-    directNotification = `🎉 Оплату отримано! Ми створили для вас ТТН Нової Пошти: ${createdTtnNumber}.`;
+    if (isCodOrder) {
+      if ((order.advanceAmount || 0) > 0) {
+        directNotification = `🎉 Оплату авансу отримано! Ми створили для вас ТТН Нової Пошти: ${createdTtnNumber}. До сплати у відділенні: ${orderCodUah} грн.`;
+      } else {
+        directNotification = `🎉 Замовлення оформлено! Ми створили для вас ТТН Нової Пошти: ${createdTtnNumber}. До сплати у відділенні: ${orderCodUah} грн.`;
+      }
+    } else {
+      directNotification = `🎉 Оплату отримано! Ми створили для вас ТТН Нової Пошти: ${createdTtnNumber}.`;
+    }
   } else {
-    directNotification = `🎉 Оплату отримано!`;
+    if (isCodOrder) {
+      if ((order.advanceAmount || 0) > 0) {
+        directNotification = `🎉 Оплату авансу отримано!`;
+      } else {
+        directNotification = `🎉 Замовлення оформлено з післяплатою!`;
+      }
+    } else {
+      directNotification = `🎉 Оплату отримано!`;
+    }
   }
 
   // 6. Відправка повідомлення в Instagram Direct через Meta Send API
@@ -241,6 +267,9 @@ export async function processOrderJob(
       orderId: order.id,
       status: 'PAID',
       ttn: createdTtnNumber,
+      paymentType: order.paymentType,
+      advanceAmount: order.advanceAmount,
+      codAmount: order.codAmount,
     },
   });
 

@@ -31,6 +31,12 @@ export const checkoutRoutes: FastifyPluginAsync = async (fastify) => {
         deliveryWarehouseRef: null,
         deliveryWarehouseNum: null,
         ttnNumber: null,
+        paymentType: 'FULL',
+        advanceAmount: 0,
+        codAmount: 0,
+        allowFullPrepayment: true,
+        allowCod: true,
+        codAdvanceAmount: 0,
         shop: {
           id: 'linen_mood',
           username: 'linen_mood.ua',
@@ -65,6 +71,12 @@ export const checkoutRoutes: FastifyPluginAsync = async (fastify) => {
       deliveryWarehouseRef: order.deliveryWarehouseRef,
       deliveryWarehouseNum: order.deliveryWarehouseNum,
       ttnNumber: order.ttnNumber,
+      paymentType: order.paymentType || 'FULL',
+      advanceAmount: order.advanceAmount || 0,
+      codAmount: order.codAmount || 0,
+      allowFullPrepayment: seller?.allowFullPrepayment ?? true,
+      allowCod: seller?.allowCod ?? false,
+      codAdvanceAmount: seller?.codAdvanceAmount ?? 0,
       shop: {
         id: seller?.id || 'shop',
         username: shopUsername,
@@ -108,6 +120,15 @@ export const checkoutRoutes: FastifyPluginAsync = async (fastify) => {
 
     // Створення реального інвойсу Monobank для демо-замовлення, якщо його немає в БД
     if (!order && (id === 'k9x2w1' || id === 'demo')) {
+      if (formData.paymentType === 'COD') {
+        return {
+          status: 'CONFIRMED_COD',
+          paymentType: 'COD',
+          advanceAmount: 0,
+          codAmount: 145000,
+        };
+      }
+
       const monoToken = env.MONO_TOKEN;
       const monoService = new MonobankService(monoToken, fastify.redis);
       try {
@@ -148,7 +169,70 @@ export const checkoutRoutes: FastifyPluginAsync = async (fastify) => {
       };
     }
 
-    // 2. Оновлення даних доставки в БД
+    // 2. Отримуємо продавця для налаштувань оплати
+    const [seller] = await fastify.db
+      .select()
+      .from(sellers)
+      .where(eq(sellers.id, order.sellerId))
+      .limit(1);
+
+    const isCod = formData.paymentType === 'COD';
+
+    // Валідація дозволених продавцем методів оплати
+    if (isCod && seller && !seller.allowCod) {
+      return reply.badRequest('Післяплата не підтримується для цього магазину');
+    }
+    if (!isCod && seller && seller.allowFullPrepayment === false) {
+      return reply.badRequest('Повна онлайн-оплата вимкнена продавцем');
+    }
+
+    let advanceAmount = 0;
+    let codAmount = 0;
+
+    if (isCod) {
+      const advanceUah = Math.min(order.amount / 100, seller?.codAdvanceAmount ?? 0);
+      advanceAmount = Math.round(advanceUah * 100);
+      codAmount = order.amount - advanceAmount;
+    }
+
+    // 3. Якщо це післяплата без авансу (аванс 0 грн)
+    if (isCod && advanceAmount === 0) {
+      await fastify.db
+        .update(orders)
+        .set({
+          customerName: formData.customerName,
+          customerPhone: formData.customerPhone,
+          deliveryCityRef: formData.deliveryCityRef,
+          deliveryCityName: formData.deliveryCityName,
+          deliveryWarehouseRef: formData.deliveryWarehouseRef,
+          deliveryWarehouseNum: formData.deliveryWarehouseNum,
+          paymentType: 'COD',
+          advanceAmount: 0,
+          codAmount,
+          status: 'PAID',
+          updatedAt: new Date(),
+        })
+        .where(eq(orders.id, id));
+
+      await fastify.orderQueue.add('create-ttn-and-notify', {
+        orderId: order.id,
+      });
+
+      return {
+        success: true,
+        status: 'CONFIRMED_COD',
+        paymentType: 'COD',
+        advanceAmount: 0,
+        codAmount,
+      };
+    }
+
+    // 4. Якщо повна оплата або післяплата з авансом (> 0)
+    const payAmountUah = isCod ? advanceAmount / 100 : order.amount / 100;
+    const invoiceDesc = isCod
+      ? `Аванс за замовлення #${order.id}: ${order.description || ''} (залишок ${Math.round(codAmount / 100)} грн при отриманні)`
+      : `Оплата замовлення #${order.id}: ${order.description || ''}`;
+
     await fastify.db
       .update(orders)
       .set({
@@ -158,33 +242,27 @@ export const checkoutRoutes: FastifyPluginAsync = async (fastify) => {
         deliveryCityName: formData.deliveryCityName,
         deliveryWarehouseRef: formData.deliveryWarehouseRef,
         deliveryWarehouseNum: formData.deliveryWarehouseNum,
+        paymentType: isCod ? 'COD' : 'FULL',
+        advanceAmount,
+        codAmount,
         status: 'PROCESSING',
         updatedAt: new Date(),
       })
       .where(eq(orders.id, id));
 
-    // 3. Отримуємо продавця для токена Monobank
-    const [seller] = await fastify.db
-      .select()
-      .from(sellers)
-      .where(eq(sellers.id, order.sellerId))
-      .limit(1);
-
     const monoToken = seller?.monoToken || env.MONO_TOKEN;
     const monoService = new MonobankService(monoToken, fastify.redis);
 
-    // 4. Створення рахунку в Monobank
     const invoice = await monoService.createInvoice({
       orderId: order.id,
-      amount: order.amount / 100, // конвертуємо з копійок у гривні
+      amount: payAmountUah,
       description: order.description || `Замовлення #${order.id}`,
-      destination: `Оплата замовлення #${order.id}: ${order.description || ''}`,
+      destination: invoiceDesc,
       redirectUrl: `${clientHost}/${order.id}?status=success`,
       webHookUrl: `${baseUrl}/api/webhooks/monobank`,
       token: monoToken,
     });
 
-    // 5. Зберігаємо paymentId (invoiceId від банку)
     await fastify.db
       .update(orders)
       .set({
@@ -197,6 +275,9 @@ export const checkoutRoutes: FastifyPluginAsync = async (fastify) => {
       paymentUrl: invoice.pageUrl,
       invoiceId: invoice.invoiceId,
       status: 'PROCESSING',
+      paymentType: isCod ? 'COD' : 'FULL',
+      advanceAmount,
+      codAmount,
     };
   });
 };

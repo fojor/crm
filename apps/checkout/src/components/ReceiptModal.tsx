@@ -26,6 +26,8 @@ interface ReceiptModalProps {
   warehouseName?: string;
   shopName?: string;
   shopUsername?: string;
+  paymentType?: 'FULL' | 'COD';
+  advanceAmount?: number; // in UAH
 }
 
 export const ReceiptModal: React.FC<ReceiptModalProps> = ({
@@ -41,6 +43,8 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
   warehouseName,
   shopName,
   shopUsername,
+  paymentType = 'FULL',
+  advanceAmount = 0,
 }) => {
   const [activeTab, setActiveTab] = useState<'receipt' | 'direct'>('receipt');
   const [copiedTtn, setCopiedTtn] = useState(false);
@@ -53,6 +57,10 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
   const formattedAmount = amountUah.toLocaleString('uk-UA');
   const cleanTtn = ttnNumber ? ttnNumber.replace(/\s+/g, '') : '20450912345678';
   const receiptId = `MB-${(orderId || 'k9x2w1').toUpperCase()}-${Date.now().toString().slice(-6)}`;
+
+  const isCod = paymentType === 'COD';
+  const hasAdvance = isCod && advanceAmount > 0;
+  const codRemainingUah = isCod ? (hasAdvance ? Math.max(0, amountUah - advanceAmount) : amountUah) : 0;
 
   // Дата чека
   const now = new Date();
@@ -190,7 +198,13 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
                   </div>
                   <div className="flex justify-between">
                     <span>Метод оплати:</span>
-                    <span className="text-slate-800 font-semibold">Apple Pay / Mastercard •••• 4441</span>
+                    <span className="text-slate-800 font-semibold">
+                      {isCod
+                        ? hasAdvance
+                          ? 'Аванс онлайн + Післяплата НП'
+                          : 'Післяплата (готівка/картка у відділенні)'
+                        : 'Apple Pay / Mastercard •••• 4441'}
+                    </span>
                   </div>
                   <div className="flex justify-between">
                     <span>Код авторизації:</span>
@@ -198,9 +212,13 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
                   </div>
                   <div className="flex justify-between items-center pt-0.5">
                     <span>Статус оплати:</span>
-                    <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-full">
+                    <span className={`inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                      isCod && !hasAdvance
+                        ? 'text-amber-700 bg-amber-100'
+                        : 'text-emerald-700 bg-emerald-100'
+                    }`}>
                       <CheckCircle2 className="w-3 h-3" />
-                      СПЛАЧЕНО
+                      {hasAdvance ? 'АВАНС СПЛАЧЕНО' : isCod ? 'ПІСЛЯПЛАТА' : 'СПЛАЧЕНО'}
                     </span>
                   </div>
                 </div>
@@ -225,12 +243,28 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
                 </div>
 
                 {/* Загальний підсумок */}
-                <div className="py-3 border-b border-dashed border-slate-300 flex justify-between items-baseline">
-                  <span className="font-bold text-sm text-slate-900 uppercase">До сплати:</span>
-                  <div className="text-right">
-                    <span className="font-bold text-lg text-slate-900">{formattedAmount} ₴</span>
-                    <span className="block text-[10px] text-emerald-600 font-medium">Безготівковий розрахунок</span>
+                <div className="py-3 border-b border-dashed border-slate-300 space-y-1">
+                  <div className="flex justify-between items-baseline">
+                    <span className="font-bold text-sm text-slate-900 uppercase">
+                      {isCod && !hasAdvance ? 'До сплати у відділенні:' : 'Разом:'}
+                    </span>
+                    <div className="text-right">
+                      <span className="font-bold text-lg text-slate-900">{formattedAmount} ₴</span>
+                      <span className="block text-[10px] text-slate-500 font-medium">
+                        {isCod
+                          ? hasAdvance
+                            ? `Сплачено аванс: ${advanceAmount.toLocaleString('uk-UA')} ₴`
+                            : 'Оплата при отриманні'
+                          : 'Безготівковий розрахунок'}
+                      </span>
+                    </div>
                   </div>
+                  {hasAdvance && (
+                    <div className="flex justify-between text-[11px] font-semibold text-indigo-700 pt-1 border-t border-slate-200">
+                      <span>Накладений платіж НП:</span>
+                      <span>{codRemainingUah.toLocaleString('uk-UA')} ₴</span>
+                    </div>
+                  )}
                 </div>
 
                 {/* Блок доставки Нової Пошти */}
@@ -314,7 +348,11 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
                 <div className="p-4 space-y-3 font-sans text-xs">
                   {/* Повідомлення від покупця (передісторія) */}
                   <div className="max-w-[80%] bg-slate-800 text-slate-200 p-2.5 rounded-2xl rounded-bl-none text-[11px]">
-                    Оплатила через Monobank та вказала доставку!
+                    {hasAdvance
+                      ? 'Оплатила аванс через Monobank та вказала доставку!'
+                      : isCod
+                        ? 'Оформила доставку з післяплатою!'
+                        : 'Оплатила через Monobank та вказала доставку!'}
                   </div>
 
                   {/* Автоматичне повідомлення від магазину ( Indirect CRM ) */}
@@ -325,9 +363,19 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
                     </div>
 
                     <div className="space-y-1.5 text-[11px] leading-relaxed text-indigo-50">
-                      <p>
-                        💳 Оплату <strong className="text-white font-bold">{formattedAmount} грн</strong> успішно отримано через <strong>Monobank</strong>.
-                      </p>
+                      {hasAdvance ? (
+                        <p>
+                          💳 Отримано аванс <strong className="text-white font-bold">{advanceAmount.toLocaleString('uk-UA')} грн</strong> через <strong>Monobank</strong>. Залишок <strong className="text-white font-bold">{codRemainingUah.toLocaleString('uk-UA')} грн</strong> — до сплати при отриманні.
+                        </p>
+                      ) : isCod ? (
+                        <p>
+                          📦 Ваше замовлення прийнято з післяплатою. Сума до сплати при отриманні: <strong className="text-white font-bold">{formattedAmount} грн</strong>.
+                        </p>
+                      ) : (
+                        <p>
+                          💳 Оплату <strong className="text-white font-bold">{formattedAmount} грн</strong> успішно отримано через <strong>Monobank</strong>.
+                        </p>
+                      )}
                       <div className="p-2 rounded-xl bg-slate-950/40 border border-indigo-400/30 space-y-1">
                         <div className="flex justify-between items-center">
                           <span className="text-indigo-200 text-[10px]">ТТН Нової Пошти:</span>

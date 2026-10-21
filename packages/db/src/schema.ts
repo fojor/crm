@@ -42,6 +42,11 @@ export const sellers = pgTable('sellers', {
   senderWarehouseRef: text('sender_warehouse_ref'),
   monoToken: text('mono_token'),
   
+  // Способи оплати та умови доставки
+  allowFullPrepayment: boolean('allow_full_prepayment').default(true).notNull(),
+  allowCod: boolean('allow_cod').default(false).notNull(),
+  codAdvanceAmount: integer('cod_advance_amount').default(0).notNull(), // в гривнях (0 = без авансу)
+  
   createdAt: timestamp('created_at').defaultNow().notNull(),
   updatedAt: timestamp('updated_at').defaultNow().notNull()
 });
@@ -92,6 +97,9 @@ export const orders = pgTable('orders', {
   
   // Статус та інтеграційні результати
   status: orderStatusEnum('status').default('DRAFT').notNull(),
+  paymentType: text('payment_type').default('FULL').notNull(), // 'FULL' | 'COD'
+  advanceAmount: integer('advance_amount').default(0).notNull(), // в копійках
+  codAmount: integer('cod_amount').default(0).notNull(), // в копійках
   paymentId: text('payment_id'), // Invoice ID від Monobank
   ttnNumber: text('ttn_number'), // Згенерований номер ТТН Нової Пошти
   

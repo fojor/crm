@@ -218,4 +218,164 @@ describe('Order Worker Processing Unit Tests', () => {
     expect(mockNpService.createWaybill).not.toHaveBeenCalled();
     expect(mockMetaService.sendDirectMessage).not.toHaveBeenCalled();
   });
+
+  it('creates TTN with backwardDelivery for COD order with advance payment', async () => {
+    const codOrderWithAdvance = {
+      id: 'ord_cod_1',
+      sellerId: 'sell_1',
+      igRecipientId: 'ig_buyer_3',
+      conversationId: 'conv_3',
+      amount: 200000, // 2000 UAH
+      description: 'Кросівки',
+      deliveryCityRef: 'city-ref-kyiv',
+      deliveryWarehouseRef: 'wh-ref-1',
+      customerName: 'Марія Коваль',
+      customerPhone: '+380671112233',
+      paymentType: 'COD',
+      advanceAmount: 30000, // 300 UAH
+      codAmount: 170000, // 1700 UAH
+      ttnNumber: null,
+      metadata: { autoCreateTtn: true },
+    };
+
+    const seller = {
+      id: 'sell_1',
+      npApiKey: 'np_valid_key_123',
+      npSenderRef: 'sender-ref-1',
+      npContactSenderRef: 'contact-ref-1',
+      npDefaultCityRef: 'city-ref-kyiv',
+      senderWarehouseRef: 'wh-sender-1',
+      igAccessToken: 'ig_token_1',
+    };
+
+    let selectCallCount = 0;
+    mockDb.select.mockImplementation(() => ({
+      from: vi.fn().mockReturnValue({
+        where: vi.fn().mockReturnValue({
+          limit: vi.fn().mockImplementation(() => {
+            selectCallCount++;
+            if (selectCallCount === 1) return Promise.resolve([codOrderWithAdvance]);
+            if (selectCallCount === 2) return Promise.resolve([seller]);
+            return Promise.resolve([]);
+          }),
+        }),
+      }),
+    }));
+
+    mockDb.insert.mockReturnValue({
+      values: vi.fn().mockResolvedValue({}),
+    });
+    mockDb.update.mockReturnValue({
+      set: vi.fn().mockReturnValue({
+        where: vi.fn().mockResolvedValue({}),
+      }),
+    });
+
+    mockNpService.createWaybill.mockResolvedValue({ ttnNumber: '20459999888877' });
+    mockMetaService.sendDirectMessage.mockResolvedValue({ messageId: 'mid_meta_3' });
+
+    const result = await processOrderJob(
+      { orderId: 'ord_cod_1' },
+      { db: mockDb as any, npService: mockNpService as any, metaService: mockMetaService as any }
+    );
+
+    expect(result).toEqual({
+      ttnNumber: '20459999888877',
+      status: 'ttn_created',
+    });
+    expect(mockNpService.createWaybill).toHaveBeenCalledWith(
+      expect.objectContaining({
+        backwardDelivery: {
+          amount: 1700,
+          cargoType: 'Money',
+          payerType: 'Recipient',
+        },
+      })
+    );
+    expect(mockMetaService.sendDirectMessage).toHaveBeenCalledWith(
+      'ig_token_1',
+      'ig_buyer_3',
+      '🎉 Оплату авансу отримано! Ми створили для вас ТТН Нової Пошти: 20459999888877. До сплати у відділенні: 1700 грн.'
+    );
+  });
+
+  it('creates TTN with full amount backwardDelivery for COD order without advance', async () => {
+    const codOrderNoAdvance = {
+      id: 'ord_cod_2',
+      sellerId: 'sell_1',
+      igRecipientId: 'ig_buyer_4',
+      conversationId: 'conv_4',
+      amount: 150000, // 1500 UAH
+      description: 'Рюкзак',
+      deliveryCityRef: 'city-ref-lviv',
+      deliveryWarehouseRef: 'wh-ref-2',
+      customerName: 'Олег Бондар',
+      customerPhone: '+380931234567',
+      paymentType: 'COD',
+      advanceAmount: 0,
+      codAmount: 150000, // 1500 UAH
+      ttnNumber: null,
+      metadata: { autoCreateTtn: true },
+    };
+
+    const seller = {
+      id: 'sell_1',
+      npApiKey: 'np_valid_key_123',
+      npSenderRef: 'sender-ref-1',
+      npContactSenderRef: 'contact-ref-1',
+      npDefaultCityRef: 'city-ref-kyiv',
+      senderWarehouseRef: 'wh-sender-1',
+      igAccessToken: 'ig_token_1',
+    };
+
+    let selectCallCount = 0;
+    mockDb.select.mockImplementation(() => ({
+      from: vi.fn().mockReturnValue({
+        where: vi.fn().mockReturnValue({
+          limit: vi.fn().mockImplementation(() => {
+            selectCallCount++;
+            if (selectCallCount === 1) return Promise.resolve([codOrderNoAdvance]);
+            if (selectCallCount === 2) return Promise.resolve([seller]);
+            return Promise.resolve([]);
+          }),
+        }),
+      }),
+    }));
+
+    mockDb.insert.mockReturnValue({
+      values: vi.fn().mockResolvedValue({}),
+    });
+    mockDb.update.mockReturnValue({
+      set: vi.fn().mockReturnValue({
+        where: vi.fn().mockResolvedValue({}),
+      }),
+    });
+
+    mockNpService.createWaybill.mockResolvedValue({ ttnNumber: '20455555444433' });
+    mockMetaService.sendDirectMessage.mockResolvedValue({ messageId: 'mid_meta_4' });
+
+    const result = await processOrderJob(
+      { orderId: 'ord_cod_2' },
+      { db: mockDb as any, npService: mockNpService as any, metaService: mockMetaService as any }
+    );
+
+    expect(result).toEqual({
+      ttnNumber: '20455555444433',
+      status: 'ttn_created',
+    });
+    expect(mockNpService.createWaybill).toHaveBeenCalledWith(
+      expect.objectContaining({
+        backwardDelivery: {
+          amount: 1500,
+          cargoType: 'Money',
+          payerType: 'Recipient',
+        },
+      })
+    );
+    expect(mockMetaService.sendDirectMessage).toHaveBeenCalledWith(
+      'ig_token_1',
+      'ig_buyer_4',
+      '🎉 Замовлення оформлено! Ми створили для вас ТТН Нової Пошти: 20455555444433. До сплати у відділенні: 1500 грн.'
+    );
+  });
 });

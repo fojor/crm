@@ -15,6 +15,13 @@
       "when": 1792227376163,
       "tag": "0001_swift_ezekiel",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1792606970932,
+      "tag": "0002_hard_vanisher",
+      "breakpoints": true
     }
   ]
 }

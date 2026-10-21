@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { SellerSettings, CityOption, WarehouseOption } from '../../types';
 import { InstagramIcon, NovaPoshtaIcon } from '../Icons';
 import { searchCities, fetchWarehouses, resolveNpSenderProfile, validateMonoToken, deleteSellerAccount } from '../../api/client';
-import { AlertTriangle, Trash2, Loader2, X } from 'lucide-react';
+import { AlertTriangle, Trash2, Loader2, X, CreditCard } from 'lucide-react';
 
 interface SettingsViewProps {
   settings: SellerSettings;
@@ -52,6 +52,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ settings, onSave, on
     city?: string;
     warehouse?: string;
   }>({});
+
+  // Способи оплати та післяплата
+  const [allowFullPrepayment, setAllowFullPrepayment] = useState<boolean>(settings.allowFullPrepayment ?? true);
+  const [allowCod, setAllowCod] = useState<boolean>(settings.allowCod ?? false);
+  const [codAdvanceAmount, setCodAdvanceAmount] = useState<number>(settings.codAdvanceAmount ?? 0);
 
   // Стан видалення облікового запису (Danger Zone)
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
@@ -103,6 +108,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ settings, onSave, on
     setSenderWarehouse(settings.senderWarehouse || '');
     setSenderWarehouseRef(settings.senderWarehouseRef || '');
     setWarehouseInput(settings.senderWarehouse || '');
+    setAllowFullPrepayment(settings.allowFullPrepayment ?? true);
+    setAllowCod(settings.allowCod ?? false);
+    setCodAdvanceAmount(settings.codAdvanceAmount ?? 0);
     setValidationErrors({});
   }, [settings]);
 
@@ -305,6 +313,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ settings, onSave, on
     const currentWhRef = senderWarehouseRef.trim();
     if (currentWhRef !== initialWhRef) return true;
 
+    if (allowFullPrepayment !== (settings.allowFullPrepayment ?? true)) return true;
+    if (allowCod !== (settings.allowCod ?? false)) return true;
+    if (codAdvanceAmount !== (settings.codAdvanceAmount ?? 0)) return true;
+
     return false;
   }, [
     settings.monoTokenMasked,
@@ -321,6 +333,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ settings, onSave, on
     senderWarehouse,
     senderWarehouseRef,
     warehouseInput,
+    allowFullPrepayment,
+    allowCod,
+    codAdvanceAmount,
+    settings.allowFullPrepayment,
+    settings.allowCod,
+    settings.codAdvanceAmount,
   ]);
 
   // Стан доступності кнопки "Зберегти зміни" (активна ТІЛЬКИ при наявності змін та валідності форми)
@@ -350,6 +368,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ settings, onSave, on
       if (!isMonoValidated) return false;
     }
 
+    // 6. Перевірка способів оплати: щонайменше один має бути активним
+    if (!allowFullPrepayment && !allowCod) return false;
+    if (allowCod && (isNaN(codAdvanceAmount) || codAdvanceAmount < 0)) return false;
+
     return true;
   }, [
     isFormChanged,
@@ -367,6 +389,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ settings, onSave, on
     warehouseInput,
     monoToken,
     isMonoValidated,
+    allowFullPrepayment,
+    allowCod,
+    codAdvanceAmount,
   ]);
 
   // Функція авто-заповнення даних відправника за API-ключем
@@ -527,6 +552,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ settings, onSave, on
       senderCityRef: senderCityRef.trim(),
       senderWarehouse: senderWarehouse.trim(),
       senderWarehouseRef: senderWarehouseRef.trim(),
+      allowFullPrepayment,
+      allowCod,
+      codAdvanceAmount: Math.max(0, Math.round(codAdvanceAmount || 0)),
     });
   };
 
@@ -881,6 +909,93 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ settings, onSave, on
                 )}
               </div>
             </div>
+          </div>
+        </div>
+
+        {/* 4. Способи оплати та умови доставки */}
+        <div className="bg-slate-900/60 border border-slate-800 rounded-2xl p-4 md:p-5 space-y-4">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-center text-indigo-400">
+              <CreditCard className="w-5 h-5" />
+            </div>
+            <div>
+              <h3 className="font-bold text-xs text-white">Способи оплати та умови доставки</h3>
+              <p className="text-[11px] text-slate-400">Виберіть, які варіанти оплати будуть доступні покупцям на сторінці чекауту</p>
+            </div>
+          </div>
+
+          <div className="space-y-3 pt-1">
+            {/* Варіант 1: Повна онлайн-оплата */}
+            <label className="flex items-start gap-3 p-3 rounded-xl bg-slate-800/40 border border-slate-700/60 hover:border-slate-600 transition-colors cursor-pointer">
+              <input
+                type="checkbox"
+                checked={allowFullPrepayment}
+                onChange={(e) => setAllowFullPrepayment(e.target.checked)}
+                className="mt-0.5 rounded border-slate-700 bg-slate-900 text-indigo-600 focus:ring-indigo-500 w-4 h-4 cursor-pointer"
+              />
+              <div className="flex-1 space-y-0.5">
+                <div className="text-xs font-semibold text-white">Повна онлайн-оплата</div>
+                <p className="text-[11px] text-slate-400">Клієнт сплачує 100% вартості замовлення</p>
+              </div>
+            </label>
+
+            {/* Варіант 2: Доставка з післяплатою */}
+            <label className="flex items-start gap-3 p-3 rounded-xl bg-slate-800/40 border border-slate-700/60 hover:border-slate-600 transition-colors cursor-pointer">
+              <input
+                type="checkbox"
+                checked={allowCod}
+                onChange={(e) => setAllowCod(e.target.checked)}
+                className="mt-0.5 rounded border-slate-700 bg-slate-900 text-indigo-600 focus:ring-indigo-500 w-4 h-4 cursor-pointer"
+              />
+              <div className="flex-1 space-y-0.5">
+                <div className="text-xs font-semibold text-white">Доставка з післяплатою (накладений платіж)</div>
+                <p className="text-[11px] text-slate-400">Клієнт сплачує аванс (або без авансу), а решту сплачує при отриманні</p>
+              </div>
+            </label>
+
+            {/* Поле обов'язкового авансу, якщо післяплату активовано */}
+            {allowCod && (
+              <div className="pl-7 pr-1 pt-1 pb-1 space-y-2 animate-in fade-in slide-in-from-top-2 duration-200">
+                <div className="p-3.5 rounded-xl bg-indigo-950/30 border border-indigo-500/20 space-y-2">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <label className="text-xs font-semibold text-slate-200">
+                      Сума обов'язкового авансу (грн)
+                    </label>
+                    <div className="relative w-full sm:w-36">
+                      <input
+                        type="number"
+                        min="0"
+                        step="10"
+                        value={codAdvanceAmount === 0 ? '' : codAdvanceAmount}
+                        placeholder="0"
+                        onChange={(e) => {
+                          const val = e.target.value.trim();
+                          setCodAdvanceAmount(val === '' ? 0 : Math.max(0, parseInt(val, 10) || 0));
+                        }}
+                        className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-1.5 text-xs text-white font-mono focus:outline-none focus:ring-2 focus:ring-indigo-500 text-right pr-9"
+                      />
+                      <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-slate-400 font-sans pointer-events-none">
+                        грн
+                      </span>
+                    </div>
+                  </div>
+                  <p className="text-[11px] text-slate-400 leading-relaxed">
+                    {codAdvanceAmount === 0 ? (
+                      <>Встановлено <strong>0 грн</strong>: клієнт зможе оформити замовлення з післяплатою без попередньої оплати (вся сума буде вказана у накладному платежі Нової Пошти).</>
+                    ) : (
+                      <>Клієнт сплатить онлайн <strong>{codAdvanceAmount} грн</strong> авансу, а залишок суми замовлення буде автоматично додано як накладений платіж у накладну Нової Пошти.</>
+                    )}
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {!allowFullPrepayment && !allowCod && (
+              <div className="flex items-center gap-2 text-xs text-rose-400 p-2.5 rounded-xl bg-rose-500/10 border border-rose-500/20">
+                <AlertTriangle className="w-4 h-4 shrink-0" />
+                <span>Будь ласка, оберіть щонайменше один спосіб оплати.</span>
+              </div>
+            )}
           </div>
         </div>
 

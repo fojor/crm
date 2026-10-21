@@ -52,7 +52,8 @@ export const checkoutFormSchema = z.object({
   deliveryCityRef: z.string().min(1, 'Оберіть місто зі списку'),
   deliveryCityName: z.string().min(1, 'Назва міста обов’язкова'),
   deliveryWarehouseRef: z.string().min(1, 'Оберіть відділення або поштомат'),
-  deliveryWarehouseNum: z.string().min(1, 'Номер відділення обов’язковий')
+  deliveryWarehouseNum: z.string().min(1, 'Номер відділення обов’язковий'),
+  paymentType: z.enum(['FULL', 'COD']).default('FULL')
 });
 
 export type CheckoutFormInput = z.infer<typeof checkoutFormSchema>;
@@ -63,7 +64,10 @@ export const updateSellerSettingsSchema = z.object({
   npSenderRef: z.string().trim().optional(),
   npContactSenderRef: z.string().trim().optional(),
   npDefaultCityRef: z.string().trim().optional(),
-  monoToken: z.string().trim().optional()
+  monoToken: z.string().trim().optional(),
+  allowFullPrepayment: z.boolean().optional(),
+  allowCod: z.boolean().optional(),
+  codAdvanceAmount: z.number().min(0, 'Сума авансу не може бути меншою за 0').optional()
 });
 
 export type UpdateSellerSettingsInput = z.infer<typeof updateSellerSettingsSchema>;

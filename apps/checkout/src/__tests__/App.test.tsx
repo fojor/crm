@@ -62,4 +62,79 @@ describe('Checkout App Component', () => {
       ).toBeInTheDocument();
     });
   });
+
+  it('switches between full payment and cash on delivery (COD) without advance', async () => {
+    const { fetchOrder } = await import('../api/client');
+    vi.mocked(fetchOrder).mockResolvedValueOnce({
+      id: 'k9x2w1',
+      amount: 145000,
+      description: 'Лляна сорочка Oversize (Беж, L)',
+      status: 'DRAFT',
+      allowFullPrepayment: true,
+      allowCod: true,
+      codAdvanceAmount: 0,
+      paymentType: 'FULL',
+      shop: {
+        id: 'linen_mood',
+        username: 'linen_mood.ua',
+        name: '@linen_mood.ua',
+        avatarUrl: 'https://avatar.test/1.jpg',
+      },
+    });
+
+    render(<App />);
+
+    await waitFor(() => {
+      expect(screen.getByText('Спосіб оплати')).toBeInTheDocument();
+    });
+
+    expect(screen.getByText('Повна онлайн-оплата')).toBeInTheDocument();
+    expect(screen.getByText('Доставка з післяплатою')).toBeInTheDocument();
+
+    // Default button is full payment
+    expect(screen.getByRole('button', { name: /Перейти до оплати 1\s?450/i })).toBeInTheDocument();
+
+    // Select COD option
+    const codOption = screen.getByText('Доставка з післяплатою');
+    fireEvent.click(codOption);
+
+    // Button changes to COD confirmation and no "0 грн аванс" is shown
+    expect(screen.getByRole('button', { name: /Оформити замовлення з післяплатою/i })).toBeInTheDocument();
+    expect(screen.getByText('До сплати при отриманні:')).toBeInTheDocument();
+    expect(screen.queryByText(/0 грн аванс/i)).not.toBeInTheDocument();
+  });
+
+  it('displays advance payment breakdown when seller configures codAdvanceAmount > 0', async () => {
+    const { fetchOrder } = await import('../api/client');
+    vi.mocked(fetchOrder).mockResolvedValueOnce({
+      id: 'k9x2w1',
+      amount: 145000,
+      description: 'Лляна сорочка Oversize (Беж, L)',
+      status: 'DRAFT',
+      allowFullPrepayment: true,
+      allowCod: true,
+      codAdvanceAmount: 200,
+      paymentType: 'FULL',
+      shop: {
+        id: 'linen_mood',
+        username: 'linen_mood.ua',
+        name: '@linen_mood.ua',
+        avatarUrl: 'https://avatar.test/1.jpg',
+      },
+    });
+
+    render(<App />);
+
+    await waitFor(() => {
+      expect(screen.getByText('Спосіб оплати')).toBeInTheDocument();
+    });
+
+    // Select COD option
+    const codOption = screen.getByText('Доставка з післяплатою');
+    fireEvent.click(codOption);
+
+    // Shows breakdown: advance 200, remaining 1 250
+    expect(screen.getByText(/Аванс зараз: 200 грн • Решта 1 250 грн при отриманні/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Сплатити аванс 200 грн/i })).toBeInTheDocument();
+  });
 });

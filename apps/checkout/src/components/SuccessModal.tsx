@@ -9,6 +9,9 @@ interface SuccessModalProps {
   cityName: string;
   warehouseName: string;
   shopUsername?: string;
+  paymentType?: 'FULL' | 'COD';
+  advanceAmount?: number; // in UAH
+  totalAmount?: number; // in kopiykas
 }
 
 export const SuccessModal: React.FC<SuccessModalProps> = ({
@@ -20,6 +23,9 @@ export const SuccessModal: React.FC<SuccessModalProps> = ({
   cityName,
   warehouseName,
   shopUsername,
+  paymentType = 'FULL',
+  advanceAmount = 0,
+  totalAmount = 0,
 }) => {
   const [copied, setCopied] = useState(false);
   const isInstagramBrowser =
@@ -27,6 +33,11 @@ export const SuccessModal: React.FC<SuccessModalProps> = ({
     /Instagram|FBAN|FBAV/i.test(navigator.userAgent || '');
 
   if (!isOpen) return null;
+
+  const totalUah = totalAmount > 0 ? Math.round(totalAmount / 100) : 0;
+  const isCod = paymentType === 'COD';
+  const hasAdvance = isCod && advanceAmount > 0;
+  const codRemainingUah = isCod ? (hasAdvance ? Math.max(0, totalUah - advanceAmount) : totalUah) : 0;
 
   const handleCopy = () => {
     navigator.clipboard.writeText(ttnNumber.replace(/\s+/g, ''));
@@ -54,15 +65,27 @@ export const SuccessModal: React.FC<SuccessModalProps> = ({
 
         <div className="text-center space-y-1">
           <span className="text-xs font-semibold text-emerald-400 uppercase tracking-wider">
-            Оплата успішна
+            {hasAdvance
+              ? 'Аванс успішно сплачено'
+              : isCod
+                ? 'Замовлення підтверджено'
+                : 'Оплата успішна'}
           </span>
           <h3 className="text-xl font-bold text-white">
-            {ttnNumber ? 'Замовлення оформлено!' : 'Замовлення оплачено!'}
+            {isCod ? 'Замовлення оформлено!' : ttnNumber ? 'Замовлення оформлено!' : 'Замовлення оплачено!'}
           </h3>
           <p className="text-xs text-slate-400">
-            {ttnNumber
-              ? 'Дякуємо! Накладна Нової Пошти вже створена в системі.'
-              : 'Дякуємо! Дані доставки зафіксовано, замовлення передано в обробку.'}
+            {hasAdvance
+              ? ttnNumber
+                ? 'Дякуємо! Аванс зафіксовано, накладна Нової Пошти вже створена.'
+                : 'Дякуємо! Аванс зафіксовано, замовлення передано в обробку.'
+              : isCod
+                ? ttnNumber
+                  ? 'Дякуємо! Оформлено з післяплатою, накладна Нової Пошти вже створена.'
+                  : 'Дякуємо! Оформлено з післяплатою, замовлення передано в обробку.'
+                : ttnNumber
+                  ? 'Дякуємо! Накладна Нової Пошти вже створена в системі.'
+                  : 'Дякуємо! Дані доставки зафіксовано, замовлення передано в обробку.'}
           </p>
         </div>
 
@@ -116,6 +139,16 @@ export const SuccessModal: React.FC<SuccessModalProps> = ({
                 {cityName ? `${cityName}, ${warehouseName}` : warehouseName || 'Відділення Нової Пошти'}
               </span>
             </div>
+            {isCod && (
+              <div className="flex justify-between pt-1 border-t border-slate-700/40 text-[11px]">
+                <span>Умови оплати:</span>
+                <span className="text-indigo-300 font-medium">
+                  {hasAdvance
+                    ? `Сплачено аванс ${advanceAmount} грн • ${codRemainingUah} грн при отриманні`
+                    : `Оплата при отриманні (${totalUah} грн)`}
+                </span>
+              </div>
+            )}
           </div>
         </div>
 
@@ -132,7 +165,15 @@ export const SuccessModal: React.FC<SuccessModalProps> = ({
             </svg>
           </div>
           <p className="text-xs text-indigo-200">
-            {ttnNumber ? (
+            {hasAdvance ? (
+              <>
+                Чек про сплату авансу та трек-номер ТТН також щойно надіслано вам у <strong className="text-white">Instagram Direct</strong>.
+              </>
+            ) : isCod ? (
+              <>
+                Деталі доставки та трек-номер ТТН щойно надіслано вам у <strong className="text-white">Instagram Direct</strong>.
+              </>
+            ) : ttnNumber ? (
               <>
                 Цей трек-номер також щойно надіслано вам у <strong className="text-white">Instagram Direct</strong> від імені магазину.
               </>

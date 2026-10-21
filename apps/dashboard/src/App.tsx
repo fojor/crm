@@ -71,6 +71,9 @@ export const App: React.FC = () => {
       senderCityRef: '',
       senderWarehouse: '',
       senderWarehouseRef: '',
+      allowFullPrepayment: true,
+      allowCod: false,
+      codAdvanceAmount: 0,
     };
   });
 
@@ -381,6 +384,9 @@ export const App: React.FC = () => {
       senderCityRef: '',
       senderWarehouse: '',
       senderWarehouseRef: '',
+      allowFullPrepayment: true,
+      allowCod: false,
+      codAdvanceAmount: 0,
     });
     if (typeof window !== 'undefined' && window.location.search.includes('demo=true')) {
       const url = new URL(window.location.href);

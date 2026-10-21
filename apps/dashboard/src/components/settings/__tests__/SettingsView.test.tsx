@@ -24,6 +24,9 @@ describe('SettingsView Component', () => {
     npConnected: true,
     igConnected: true,
     igUsername: 'shop_brand',
+    allowFullPrepayment: true,
+    allowCod: false,
+    codAdvanceAmount: 0,
   };
 
   const defaultProps = {

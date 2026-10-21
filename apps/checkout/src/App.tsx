@@ -3,6 +3,7 @@ import { Header } from './components/Header';
 import { ProductCard } from './components/ProductCard';
 import { RecipientForm } from './components/RecipientForm';
 import { DeliverySection } from './components/DeliverySection';
+import { PaymentMethodSection } from './components/PaymentMethodSection';
 import { MonobankBadge } from './components/MonobankBadge';
 import { NovaPoshtaDirectGuarantee } from './components/NovaPoshtaDirectGuarantee';
 import { Footer } from './components/Footer';
@@ -19,6 +20,10 @@ const DEFAULT_ORDER: OrderDetails = {
   amount: 145000, // 1 450 грн
   description: 'Лляна сорочка Oversize (Беж, L)',
   status: 'DRAFT',
+  allowFullPrepayment: true,
+  allowCod: true,
+  codAdvanceAmount: 0,
+  paymentType: 'FULL',
   shop: {
     id: 'linen_mood',
     username: 'linen_mood.ua',
@@ -32,6 +37,9 @@ export default function App() {
   const [order, setOrder] = useState<OrderDetails>(DEFAULT_ORDER);
   const [orderId, setOrderId] = useState<string>('k9x2w1');
   const [isDemo, setIsDemo] = useState(true);
+
+  // Payment method state
+  const [paymentType, setPaymentType] = useState<'FULL' | 'COD'>('FULL');
 
   // Form State: поля форми порожні за замовчуванням, користувач заповнює сам
   const [fullName, setFullName] = useState('');
@@ -74,6 +82,15 @@ export default function App() {
     fetchOrder(currentSlug)
       .then((data) => {
         setOrder(data);
+        if (data.status === 'DRAFT') {
+          setPaymentType(!data.allowFullPrepayment && data.allowCod ? 'COD' : 'FULL');
+        } else if (data.paymentType) {
+          setPaymentType(data.paymentType);
+        } else if (data.allowFullPrepayment === false && data.allowCod) {
+          setPaymentType('COD');
+        } else {
+          setPaymentType('FULL');
+        }
         if (
           data.customerName &&
           data.customerName !== 'Покупець' &&
@@ -128,6 +145,7 @@ export default function App() {
       deliveryCityName: selectedCity.name,
       deliveryWarehouseRef: selectedWarehouse.ref,
       deliveryWarehouseNum: selectedWarehouse.number || '1',
+      paymentType,
     };
 
     const validationResult = checkoutFormSchema.safeParse(formInput);
@@ -145,7 +163,7 @@ export default function App() {
       if (res.paymentUrl) {
         // Редирект на захищену сторінку оплати Monobank
         window.location.href = res.paymentUrl;
-      } else if (res.status === 'already_paid') {
+      } else if (res.status === 'CONFIRMED_COD' || res.status === 'already_paid') {
         setGeneratedTtn(res.ttnNumber || '2045 0912 3456 78');
         setIsPaid(true);
         setIsSuccessModalOpen(true);
@@ -165,6 +183,11 @@ export default function App() {
   const isInstagramBrowser =
     typeof navigator !== 'undefined' &&
     /Instagram|FBAN|FBAV/i.test(navigator.userAgent || '');
+
+  // Безпечний розрахунок авансу, обмежений загальною вартістю товару
+  const effectiveAdvanceKopiykas = Math.min(order.amount, (order.codAdvanceAmount || 0) * 100);
+  const effectiveAdvanceUah = Math.round(effectiveAdvanceKopiykas / 100);
+  const effectiveRemainingCodUah = Math.max(0, Math.round(order.amount / 100) - effectiveAdvanceUah);
 
   return (
     <>
@@ -200,7 +223,11 @@ export default function App() {
               <div className="bg-gradient-to-r from-emerald-950 via-slate-900 to-emerald-950 border-b border-emerald-500/30 px-4 py-2.5 flex items-center justify-between text-xs text-emerald-200 shrink-0">
                 <span className="flex items-center gap-2">
                   <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
-                  <span>Оплата підтверджена • Чек сформовано</span>
+                  <span>
+                    {paymentType === 'COD' && (!order.codAdvanceAmount || order.codAdvanceAmount === 0)
+                      ? 'Замовлення підтверджено • ТТН створено'
+                      : 'Оплата підтверджена • Чек сформовано'}
+                  </span>
                 </span>
               </div>
             )}
@@ -213,14 +240,43 @@ export default function App() {
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M5 13l4 4L19 7" />
                   </svg>
                 </div>
-                <h2 className="text-lg font-bold text-white">Оплата успішна!</h2>
+                <h2 className="text-lg font-bold text-white">
+                  {paymentType === 'COD' && (!order.codAdvanceAmount || order.codAdvanceAmount === 0)
+                    ? 'Замовлення оформлено!'
+                    : 'Оплата успішна!'}
+                </h2>
                 <p className="text-xs text-slate-300">
-                  Замовлення <span className="font-mono text-emerald-400 font-semibold">#{order.id}</span> успішно оплачено
+                  Замовлення <span className="font-mono text-emerald-400 font-semibold">#{order.id}</span> успішно{' '}
+                  {paymentType === 'COD' && (!order.codAdvanceAmount || order.codAdvanceAmount === 0)
+                    ? 'підтверджено'
+                    : 'оплачено'}
                 </p>
                 <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/20 text-emerald-300 text-[11px] font-medium">
-                  <span>Сплачено {Math.round(order.amount / 100).toLocaleString('uk-UA')} грн</span>
-                  <span>•</span>
-                  <span>Monobank ✓</span>
+                  {paymentType === 'COD' ? (
+                    effectiveAdvanceUah > 0 ? (
+                      <>
+                        <span>Аванс {effectiveAdvanceUah.toLocaleString('uk-UA')} грн сплачено</span>
+                        <span>•</span>
+                        <span>
+                          Післяплата{' '}
+                          {effectiveRemainingCodUah.toLocaleString('uk-UA')}{' '}
+                          грн
+                        </span>
+                      </>
+                    ) : (
+                      <>
+                        <span>Оплата при отриманні: {Math.round(order.amount / 100).toLocaleString('uk-UA')} грн</span>
+                        <span>•</span>
+                        <span>Післяплата НП</span>
+                      </>
+                    )
+                  ) : (
+                    <>
+                      <span>Сплачено {Math.round(order.amount / 100).toLocaleString('uk-UA')} грн</span>
+                      <span>•</span>
+                      <span>Monobank ✓</span>
+                    </>
+                  )}
                 </div>
               </div>
 
@@ -382,6 +438,15 @@ export default function App() {
                 onWarehouseSelect={setSelectedWarehouse}
               />
 
+              <PaymentMethodSection
+                paymentType={paymentType}
+                onPaymentTypeChange={setPaymentType}
+                allowFullPrepayment={order.allowFullPrepayment ?? true}
+                allowCod={order.allowCod ?? false}
+                codAdvanceAmount={order.codAdvanceAmount ?? 0}
+                totalAmountKopiykas={order.amount}
+              />
+
               <MonobankBadge />
 
               <NovaPoshtaDirectGuarantee />
@@ -389,6 +454,8 @@ export default function App() {
 
             <Footer
               amountKopiykas={order.amount}
+              paymentType={paymentType}
+              advanceAmountKopiykas={effectiveAdvanceKopiykas}
               isSubmitting={isSubmitting}
               onSubmit={handlePaymentSubmit}
             />
@@ -409,6 +476,9 @@ export default function App() {
         cityName={selectedCity?.name || 'Київ'}
         warehouseName={selectedWarehouse?.name || 'Відділення'}
         shopUsername={order.shop?.username}
+        paymentType={paymentType}
+        advanceAmount={effectiveAdvanceUah}
+        totalAmount={order.amount}
       />
 
       {/* Модальне вікно електронного чека та демонстрації */}
@@ -425,6 +495,8 @@ export default function App() {
         warehouseName={selectedWarehouse?.name || order.deliveryWarehouseRef || 'Відділення №1'}
         shopName={order.shop?.name || '@linen_mood.ua'}
         shopUsername={order.shop?.username}
+        paymentType={paymentType}
+        advanceAmount={effectiveAdvanceUah}
       />
     </>
   );

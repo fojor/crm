@@ -427,6 +427,9 @@ export const DEFAULT_DEMO_SETTINGS: SellerSettings = {
   senderCityRef: 'db5c8914-391c-11dd-90d9-001a92567626',
   senderWarehouse: 'Відділення №1: вул. Князів Коріатовичів (ран. Чкалова), 25/1',
   senderWarehouseRef: '6bbda3ea-e1c2-11e3-8c4a-0050568002cf',
+  allowFullPrepayment: true,
+  allowCod: false,
+  codAdvanceAmount: 0,
 };
 
 export async function fetchSettings(): Promise<SellerSettings> {
@@ -464,6 +467,9 @@ export async function fetchSettings(): Promise<SellerSettings> {
     senderCityRef: '',
     senderWarehouse: '',
     senderWarehouseRef: '',
+    allowFullPrepayment: true,
+    allowCod: false,
+    codAdvanceAmount: 0,
   };
 }
 

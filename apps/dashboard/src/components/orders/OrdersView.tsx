@@ -106,7 +106,13 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
                     {isPaid ? (
                       <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-emerald-400 bg-emerald-500/10 px-2.5 py-0.5 rounded-full border border-emerald-500/20">
                         <span className="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>{' '}
-                        {order.ttn ? 'Оплачено • ТТН готова' : 'Оплачено'}
+                        {order.paymentType === 'COD'
+                          ? order.advanceAmount && order.advanceAmount > 0
+                            ? `Аванс ${Math.round(order.advanceAmount / 100)} грн • Післяплата ${Math.round((order.codAmount || 0) / 100)} грн${order.ttn ? ' • ТТН готова' : ''}`
+                            : `Післяплата ${order.amount} грн${order.ttn ? ' • ТТН готова' : ''}`
+                          : order.ttn
+                            ? 'Оплачено • ТТН готова'
+                            : 'Оплачено'}
                       </span>
                     ) : (
                       <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-amber-400 bg-amber-500/10 px-2.5 py-0.5 rounded-full border border-amber-500/20">
@@ -132,6 +138,17 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
                       {order.amount}{' '}
                       <span className="text-xs font-sans text-slate-400">грн</span>
                     </div>
+                    {order.paymentType === 'COD' && order.advanceAmount && order.advanceAmount > 0 ? (
+                      <div className="text-[11px] text-slate-400">
+                        Аванс: <span className="text-emerald-400 font-medium">{Math.round(order.advanceAmount / 100)} грн</span>
+                        {' • '}
+                        Післяплата: <span className="text-indigo-300 font-medium">{Math.round((order.codAmount || 0) / 100)} грн</span>
+                      </div>
+                    ) : order.paymentType === 'COD' ? (
+                      <div className="text-[11px] text-indigo-300 font-medium">
+                        100% післяплата
+                      </div>
+                    ) : null}
                   </div>
                 </div>
 

@@ -17,6 +17,12 @@ export interface OrderDetails {
   deliveryWarehouseRef?: string | null;
   deliveryWarehouseNum?: string | null;
   ttnNumber?: string | null;
+  paymentType?: 'FULL' | 'COD';
+  advanceAmount?: number; // in kopiykas
+  codAmount?: number; // in kopiykas
+  allowFullPrepayment?: boolean;
+  allowCod?: boolean;
+  codAdvanceAmount?: number; // in UAH
   shop: ShopDetails;
 }
 

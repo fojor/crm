@@ -16,6 +16,9 @@ const updateSettingsSchema = z.object({
   igAccessToken: z.string().trim().optional(),
   igUserId: z.string().trim().optional(),
   igUsername: z.string().trim().optional(),
+  allowFullPrepayment: z.boolean().optional(),
+  allowCod: z.boolean().optional(),
+  codAdvanceAmount: z.number().min(0, 'Сума авансу не може бути меншою за 0').optional(),
 });
 
 const resolveNpSenderSchema = z.object({
@@ -138,6 +141,9 @@ export const sellerRoutes: FastifyPluginAsync = async (fastify) => {
         senderCityRef: seller.npDefaultCityRef || '',
         senderWarehouse: seller.senderWarehouse || '',
         senderWarehouseRef: seller.senderWarehouseRef || '',
+        allowFullPrepayment: seller.allowFullPrepayment ?? true,
+        allowCod: seller.allowCod ?? false,
+        codAdvanceAmount: seller.codAdvanceAmount ?? 0,
       },
     };
   });
@@ -167,6 +173,9 @@ export const sellerRoutes: FastifyPluginAsync = async (fastify) => {
       igAccessToken,
       igUserId,
       igUsername,
+      allowFullPrepayment,
+      allowCod,
+      codAdvanceAmount,
     } = parseResult.data;
 
     const [seller] = await fastify.db
@@ -177,6 +186,12 @@ export const sellerRoutes: FastifyPluginAsync = async (fastify) => {
 
     if (!seller) {
       return reply.notFound('Профіль продавця не знайдено');
+    }
+
+    const effectiveFull = allowFullPrepayment !== undefined ? allowFullPrepayment : (seller.allowFullPrepayment ?? true);
+    const effectiveCod = allowCod !== undefined ? allowCod : (seller.allowCod ?? false);
+    if (!effectiveFull && !effectiveCod) {
+      return reply.badRequest('Оберіть хоча б один спосіб оплати');
     }
 
     const updateData: Record<string, any> = {
@@ -241,6 +256,10 @@ export const sellerRoutes: FastifyPluginAsync = async (fastify) => {
     if (igAccessToken !== undefined) updateData.igAccessToken = igAccessToken || null;
     if (igUserId !== undefined) updateData.igUserId = igUserId || null;
     if (igUsername !== undefined) updateData.igUsername = igUsername || null;
+
+    if (allowFullPrepayment !== undefined) updateData.allowFullPrepayment = allowFullPrepayment;
+    if (allowCod !== undefined) updateData.allowCod = allowCod;
+    if (codAdvanceAmount !== undefined) updateData.codAdvanceAmount = Math.max(0, Math.round(codAdvanceAmount));
 
     await fastify.db
       .update(sellers)

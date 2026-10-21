@@ -29,6 +29,11 @@ export interface CreateWaybillParams {
   cost: number; // in UAH
   description: string;
   weightKg?: number;
+  backwardDelivery?: {
+    amount: number; // in UAH (післяплата / грошовий переказ)
+    payerType?: 'Recipient' | 'Sender';
+    cargoType?: 'Money';
+  };
 }
 
 const NP_API_URL = 'https://api.novaposhta.ua/v2.0/json/';
@@ -649,6 +654,40 @@ export class NovaPoshtaService {
     const formattedDate = `${String(today.getDate()).padStart(2, '0')}.${String(today.getMonth() + 1).padStart(2, '0')}.${today.getFullYear()}`;
 
     // 2. Створення накладної InternetDocument/save
+    const methodProperties: Record<string, any> = {
+      SenderWarehouseIndex: '',
+      RecipientWarehouseIndex: '',
+      PayerType: 'Recipient',
+      PaymentMethod: 'Cash',
+      DateTime: formattedDate,
+      CargoType: 'Parcel',
+      Weight: String(params.weightKg || 1),
+      ServiceType: 'WarehouseWarehouse',
+      SeatsAmount: '1',
+      Description: params.description || 'Одяг та аксесуари',
+      Cost: String(params.cost),
+      CitySender: params.senderCityRef,
+      Sender: params.senderRef,
+      SenderAddress: params.senderWarehouseRef,
+      ContactSender: params.contactSenderRef,
+      SendersPhone: params.senderPhone,
+      CityRecipient: params.recipientCityRef,
+      Recipient: recipientRef,
+      RecipientAddress: params.recipientWarehouseRef,
+      ContactRecipient: contactRecipientRef,
+      RecipientsPhone: normalizedPhone,
+    };
+
+    if (params.backwardDelivery && params.backwardDelivery.amount > 0) {
+      methodProperties.BackwardDeliveryData = [
+        {
+          PayerType: params.backwardDelivery.payerType || 'Recipient',
+          CargoType: params.backwardDelivery.cargoType || 'Money',
+          RedeliveryString: String(Math.round(params.backwardDelivery.amount)),
+        },
+      ];
+    }
+
     const waybillResponse = await fetch(NP_API_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -656,29 +695,7 @@ export class NovaPoshtaService {
         apiKey: params.apiKey,
         modelName: 'InternetDocument',
         calledMethod: 'save',
-        methodProperties: {
-          SenderWarehouseIndex: '',
-          RecipientWarehouseIndex: '',
-          PayerType: 'Recipient',
-          PaymentMethod: 'Cash',
-          DateTime: formattedDate,
-          CargoType: 'Parcel',
-          Weight: String(params.weightKg || 1),
-          ServiceType: 'WarehouseWarehouse',
-          SeatsAmount: '1',
-          Description: params.description || 'Одяг та аксесуари',
-          Cost: String(params.cost),
-          CitySender: params.senderCityRef,
-          Sender: params.senderRef,
-          SenderAddress: params.senderWarehouseRef,
-          ContactSender: params.contactSenderRef,
-          SendersPhone: params.senderPhone,
-          CityRecipient: params.recipientCityRef,
-          Recipient: recipientRef,
-          RecipientAddress: params.recipientWarehouseRef,
-          ContactRecipient: contactRecipientRef,
-          RecipientsPhone: normalizedPhone,
-        },
+        methodProperties,
       }),
     });
 
