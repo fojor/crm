@@ -20,6 +20,7 @@ COPY apps/api/package.json ./apps/api/
 COPY apps/checkout/package.json ./apps/checkout/
 COPY apps/dashboard/package.json ./apps/dashboard/
 COPY apps/landing/package.json ./apps/landing/
+COPY apps/e2e/package.json ./apps/e2e/
 
 # Install dependencies for workspace
 RUN pnpm install --frozen-lockfile
