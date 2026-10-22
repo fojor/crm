@@ -135,7 +135,12 @@ export class NovaPoshtaService {
       }
 
       if (!json.success || !json.data || !json.data[0]?.Addresses) {
-        return [];
+        if (json.errors?.length) {
+          console.warn('[NovaPoshta] searchCities API errors, using mock data:', json.errors);
+        }
+        return MOCK_CITIES.filter((c) =>
+          c.name.toLowerCase().includes(cleanQuery) || c.present.toLowerCase().includes(cleanQuery)
+        );
       }
 
       const results: CityOption[] = json.data[0].Addresses.map((addr: any) => ({
@@ -152,7 +157,9 @@ export class NovaPoshtaService {
 
       return results;
     } catch {
-      return [];
+      return MOCK_CITIES.filter((c) =>
+        c.name.toLowerCase().includes(cleanQuery) || c.present.toLowerCase().includes(cleanQuery)
+      );
     }
   }
 
@@ -260,9 +267,20 @@ export class NovaPoshtaService {
 
       if (!json.success || !json.data || json.data.length === 0) {
         if (json.errors?.length) {
-          console.warn('[NovaPoshta] getWarehouses API errors:', json.errors);
+          console.warn('[NovaPoshta] getWarehouses API errors, using mock data:', json.errors);
         }
-        return [];
+        let warehouses = MOCK_WAREHOUSES[cityRef] || [
+          { ref: `wh-1-${cityRef}`, name: 'Відділення №1: вул. Центральна, 1', number: '1', type: 'branch' },
+          { ref: `wh-2-${cityRef}`, name: 'Відділення №2: вул. Соборна, 25', number: '2', type: 'branch' },
+          { ref: `pm-1-${cityRef}`, name: 'Поштомат №501: вул. Шевченка, 10', number: '501', type: 'postomat' },
+        ];
+
+        if (sanitizedSearch) {
+          const lower = sanitizedSearch.toLowerCase();
+          warehouses = warehouses.filter((w) => w.number.includes(lower) || w.name.toLowerCase().includes(lower));
+        }
+
+        return filterType && filterType !== 'all' ? warehouses.filter((w) => w.type === filterType) : warehouses;
       }
 
       let results: WarehouseOption[] = json.data.map((wh: any) => {

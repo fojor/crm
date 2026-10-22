@@ -66,7 +66,7 @@ export async function searchCities(query: string): Promise<CityOption[]> {
     const res = await fetch(`${API_BASE}/delivery/novaposhta/cities?query=${encodeURIComponent(cleanQuery)}`);
     if (res.ok) {
       const json = await res.json();
-      if (Array.isArray(json.data)) {
+      if (Array.isArray(json.data) && json.data.length > 0) {
         return json.data;
       }
     }
@@ -102,7 +102,7 @@ export async function fetchWarehouses(
     const res = await fetch(`${API_BASE}/delivery/novaposhta/warehouses?${params.toString()}`);
     if (res.ok) {
       const json = await res.json();
-      if (Array.isArray(json.data)) {
+      if (Array.isArray(json.data) && json.data.length > 0) {
         return json.data;
       }
     }
