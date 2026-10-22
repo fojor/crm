@@ -6,9 +6,11 @@ import * as path from 'path';
 
 dotenv.config({ path: path.resolve(__dirname, '../../../.env') });
 
-async function runMigrations() {
+export async function runMigrations(customUrl?: string) {
   const connectionString =
-    process.env.DATABASE_URL || 'postgresql://crm_user:crm_password@localhost:5432/crm_db';
+    customUrl ||
+    process.env.DATABASE_URL ||
+    'postgresql://crm_user:crm_password@localhost:5432/crm_db';
 
   console.log('Connecting to database for migrations...');
   const sql = postgres(connectionString, { max: 1 });
@@ -22,10 +24,15 @@ async function runMigrations() {
     console.log('✓ All migrations applied successfully!');
   } catch (err) {
     console.error('✗ Migration failed:', err);
-    process.exit(1);
+    throw err;
   } finally {
     await sql.end();
   }
 }
 
-runMigrations();
+if (
+  process.argv[1]?.endsWith('migrate.ts') ||
+  process.argv[1]?.endsWith('migrate.js')
+) {
+  runMigrations().catch(() => process.exit(1));
+}

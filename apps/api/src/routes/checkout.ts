@@ -12,13 +12,8 @@ export const checkoutRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get('/:id', async (request, reply) => {
     const { id } = request.params as { id: string };
 
-    let [order] = await fastify.db
-      .select()
-      .from(orders)
-      .where(eq(orders.id, id))
-      .limit(1);
-
-    if (!order && (id === 'k9x2w1' || id === 'demo')) {
+    // Демо-замовлення повертаємо напряму без запиту до БД
+    if (id === 'k9x2w1' || id === 'demo') {
       return {
         id: 'k9x2w1',
         amount: 145000, // 1 450 грн
@@ -46,6 +41,12 @@ export const checkoutRoutes: FastifyPluginAsync = async (fastify) => {
         },
       };
     }
+
+    let [order] = await fastify.db
+      .select()
+      .from(orders)
+      .where(eq(orders.id, id))
+      .limit(1);
 
     if (!order) {
       return reply.notFound('Замовлення не знайдено або термін дії посилання закінчився');
@@ -111,15 +112,8 @@ export const checkoutRoutes: FastifyPluginAsync = async (fastify) => {
       clientHost = isProd ? 'https://pay.indirect.biz' : 'http://localhost:5173';
     }
 
-    // 1. Пошук замовлення
-    const [order] = await fastify.db
-      .select()
-      .from(orders)
-      .where(eq(orders.id, id))
-      .limit(1);
-
-    // Створення реального інвойсу Monobank для демо-замовлення, якщо його немає в БД
-    if (!order && (id === 'k9x2w1' || id === 'demo')) {
+    // 1. Демо-замовлення обробляємо напряму без запитів до БД
+    if (id === 'k9x2w1' || id === 'demo') {
       if (formData.paymentType === 'COD') {
         return {
           status: 'CONFIRMED_COD',
@@ -156,6 +150,13 @@ export const checkoutRoutes: FastifyPluginAsync = async (fastify) => {
         };
       }
     }
+
+    // 2. Для реальних замовлень — пошук у БД
+    const [order] = await fastify.db
+      .select()
+      .from(orders)
+      .where(eq(orders.id, id))
+      .limit(1);
 
     if (!order) {
       return reply.notFound('Замовлення не знайдено');

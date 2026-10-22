@@ -4,6 +4,7 @@ import * as schema from './schema';
 
 export * from './schema';
 export { eq, and, or, desc, asc, sql, inArray } from 'drizzle-orm';
+export { runMigrations } from './migrate';
 
 let client: postgres.Sql | null = null;
 
