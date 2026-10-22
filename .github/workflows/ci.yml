@@ -145,7 +145,7 @@ jobs:
 
             echo "🔍 Checking $name ($url)..."
             while [ $attempt -le $max_attempts ]; do
-              http_code=$(curl -s -o /dev/null -w "%{http_code}" "$url" || true)
+              http_code=$(curl -s -L -o /dev/null -w "%{http_code}" -H "Sec-Fetch-Mode: navigate" -H "Accept: text/html,application/json" "$url" || true)
               if [ "$http_code" = "200" ]; then
                 echo "✅ $name is LIVE! (HTTP 200)"
                 return 0
