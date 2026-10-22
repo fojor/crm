@@ -117,6 +117,53 @@ jobs:
             exit 1
           fi
 
+  smoke-staging:
+    name: Staging Post-Deploy Smoke Check
+    needs: deploy-staging
+    if: github.event_name == 'push' && github.ref == 'refs/heads/staging' && success()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Wait & Verify Staging Services Health
+        run: |
+          echo "Waiting for Staging services to deploy on Coolify & Cloudflare..."
+
+          API_URL="https://staging-api.indirect.biz/api/health"
+          APP_URL="https://staging.app.indirect.biz"
+          PAY_URL="https://staging.pay.indirect.biz/k9x2w1?demo=true"
+          LANDING_URL="https://staging.indirect.biz"
+
+          check_endpoint() {
+            local url=$1
+            local name=$2
+            local max_attempts=18 # 18 attempts * 10s = 3 minutes
+            local attempt=1
+
+            echo "🔍 Checking $name ($url)..."
+            while [ $attempt -le $max_attempts ]; do
+              http_code=$(curl -s -o /dev/null -w "%{http_code}" "$url" || true)
+              if [ "$http_code" = "200" ]; then
+                echo "✅ $name is LIVE! (HTTP 200)"
+                return 0
+              fi
+              echo "⏳ [$attempt/$max_attempts] $name returned HTTP $http_code. Retrying in 10s..."
+              sleep 10
+              attempt=$((attempt + 1))
+            done
+
+            echo "❌ $name failed healthcheck after $max_attempts attempts."
+            return 1
+          }
+
+          # Give Coolify 20 seconds to begin rollout
+          sleep 20
+
+          check_endpoint "$API_URL" "Staging Backend API" || exit 1
+          check_endpoint "$APP_URL" "Staging Dashboard CRM" || exit 1
+          check_endpoint "$PAY_URL" "Staging Checkout" || exit 1
+          check_endpoint "$LANDING_URL" "Staging Landing" || exit 1
+
+          echo "🎉 All Staging endpoints are healthy and responding with HTTP 200!"
+
   deploy-production:
     name: Deploy to Production (Coolify)
     needs: [validate, e2e]

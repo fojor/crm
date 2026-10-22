@@ -4,7 +4,7 @@ const DEFAULT_PROD_API =
   typeof window !== 'undefined' &&
   window.location.hostname !== 'localhost' &&
   window.location.hostname !== '127.0.0.1'
-    ? 'https://api.indirect.biz'
+    ? (window.location.hostname.includes('staging') ? 'https://staging-api.indirect.biz' : 'https://api.indirect.biz')
     : '';
 const RAW_API_URL = (import.meta as any).env?.VITE_API_URL || DEFAULT_PROD_API;
 const API_BASE = RAW_API_URL ? `${RAW_API_URL.replace(/\/$/, '')}/api` : '/api';
@@ -110,6 +110,21 @@ export async function loginWithAccessToken(
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     throw new Error(data.message || 'Невірний маркер доступу Instagram');
+  }
+
+  setAuthSession(data.token, data.seller);
+  return data;
+}
+
+export async function devLogin(): Promise<{ token: string; seller: AuthSeller }> {
+  const res = await fetch(`${API_BASE}/auth/dev-login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+  });
+
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(data.message || 'Не вдалося виконати локальний вхід');
   }
 
   setAuthSession(data.token, data.seller);
@@ -311,7 +326,9 @@ export async function createInvoice(
     }
   }
 
-  const invoiceUrl = `https://pay.indirect.biz/${slug}`;
+  const isStaging = typeof window !== 'undefined' && window.location.hostname.includes('staging');
+  const payBaseDomain = isStaging ? 'https://staging.pay.indirect.biz' : 'https://pay.indirect.biz';
+  const invoiceUrl = `${payBaseDomain}/${slug}`;
   const invoiceText = `💳 Рахунок на оплату: ${description} (${amount} грн)\n👉 Оформити доставку та сплатити: ${invoiceUrl}`;
 
   const fallbackMsg: Message = {
@@ -414,28 +431,56 @@ export async function simulateOrderPaid(
   };
 }
 
+const DEMO_MONO_TOKEN =
+  (import.meta as any).env?.VITE_MONO_TOKEN ||
+  (import.meta as any).env?.MONO_TOKEN ||
+  '';
+const DEMO_NP_KEY =
+  (import.meta as any).env?.VITE_NOVA_POSHTA_API_KEY ||
+  (import.meta as any).env?.NOVA_POSHTA_API_KEY ||
+  '';
+
 export const DEFAULT_DEMO_SETTINGS: SellerSettings = {
   igUsername: 'indirect.demo.shop',
   igConnected: true,
-  monoConnected: true,
-  monoTokenMasked: 'uqcPtKqZ••••••••••••••••',
-  monoToken: 'uqcPtKqZazR2cLTuXSMzsozT5KFI3o7SmCq0VQlPHhPk',
-  npConnected: true,
-  npApiKeyMasked: '2d08b79e••••••••••••••••',
-  npApiKey: '2d08b79ea02ece89588a10ccd9a46b60',
-  senderCity: "Кам'янець-Подільський",
-  senderCityRef: 'db5c8914-391c-11dd-90d9-001a92567626',
-  senderWarehouse: 'Відділення №1: вул. Князів Коріатовичів (ран. Чкалова), 25/1',
-  senderWarehouseRef: '6bbda3ea-e1c2-11e3-8c4a-0050568002cf',
+  monoConnected: Boolean(DEMO_MONO_TOKEN),
+  monoTokenMasked: DEMO_MONO_TOKEN ? DEMO_MONO_TOKEN.substring(0, 8) + '••••••••••••••••' : '',
+  monoToken: DEMO_MONO_TOKEN,
+  npConnected: Boolean(DEMO_NP_KEY),
+  npApiKeyMasked: DEMO_NP_KEY ? DEMO_NP_KEY.substring(0, 8) + '••••••••••••••••' : '',
+  npApiKey: DEMO_NP_KEY,
+  senderCity: DEMO_NP_KEY ? "Кам'янець-Подільський" : '',
+  senderCityRef: DEMO_NP_KEY ? 'db5c8914-391c-11dd-90d9-001a92567626' : '',
+  senderWarehouse: DEMO_NP_KEY
+    ? 'Відділення №1: вул. Князів Коріатовичів (ран. Чкалова), 25/1'
+    : '',
+  senderWarehouseRef: DEMO_NP_KEY ? '6bbda3ea-e1c2-11e3-8c4a-0050568002cf' : '',
   allowFullPrepayment: true,
   allowCod: false,
   codAdvanceAmount: 0,
 };
 
 export async function fetchSettings(): Promise<SellerSettings> {
-  if (isDemoMode()) {
+  const token = getAuthToken();
+  if (token && !isDemoMode()) {
     try {
-      const saved = sessionStorage.getItem('indirect_demo_settings');
+      const res = await fetch(`${API_BASE}/seller/settings`, {
+        headers: getAuthHeaders(),
+      });
+      if (res.ok) {
+        const json = await res.json();
+        return json.data;
+      }
+    } catch {
+      // fallback
+    }
+  }
+
+  if (isDemoMode() || !token) {
+    try {
+      const saved =
+        localStorage.getItem('indirect_demo_settings_v1') ||
+        sessionStorage.getItem('indirect_demo_settings');
       if (saved) {
         return JSON.parse(saved);
       }
@@ -444,18 +489,6 @@ export async function fetchSettings(): Promise<SellerSettings> {
   }
 
   const storedSeller = getStoredSeller();
-  try {
-    const res = await fetch(`${API_BASE}/seller/settings`, {
-      headers: getAuthHeaders(),
-    });
-    if (res.ok) {
-      const json = await res.json();
-      return json.data;
-    }
-  } catch {
-    // fallback
-  }
-
   return {
     igUsername: storedSeller?.igUsername || 'indirect.demo.shop',
     igConnected: true,
@@ -534,29 +567,31 @@ export async function resolveNpSenderProfile(
   };
   message?: string;
 }> {
-  if (isDemoMode()) {
-    return {
-      success: true,
-      data: {
-        senderRef: 'demo_sender_ref',
-        contactSenderRef: 'demo_contact_ref',
-        senderCityRef: 'db5c8914-391c-11dd-90d9-001a92567626',
-        senderCityName: "Кам'янець-Подільський",
-        senderWarehouseRef: '6bbda3ea-e1c2-11e3-8c4a-0050568002cf',
-        senderWarehouseName: 'Відділення №1: вул. Князів Коріатовичів (ран. Чкалова), 25/1',
-      },
-    };
-  }
-
   try {
     const res = await fetch(`${API_BASE}/seller/np/resolve-sender`, {
       method: 'POST',
       headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
       body: JSON.stringify({ apiKey }),
     });
-    const json = await res.json();
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      return { success: false, message: json?.message || 'Недійсний API-ключ або помилка доступу до Нової Пошти' };
+    }
     return json;
   } catch (err: any) {
+    if (isDemoMode()) {
+      return {
+        success: true,
+        data: {
+          senderRef: 'demo_sender_ref',
+          contactSenderRef: 'demo_contact_ref',
+          senderCityRef: 'db5c8914-391c-11dd-90d9-001a92567626',
+          senderCityName: "Кам'янець-Подільський",
+          senderWarehouseRef: '6bbda3ea-e1c2-11e3-8c4a-0050568002cf',
+          senderWarehouseName: 'Відділення №1: вул. Князів Коріатовичів (ран. Чкалова), 25/1',
+        },
+      };
+    }
     return { success: false, message: err?.message || 'Помилка запиту' };
   }
 }
@@ -572,29 +607,28 @@ export async function validateMonoToken(
   };
   message?: string;
 }> {
-  if (isDemoMode()) {
-    return {
-      success: true,
-      data: {
-        merchantId: 'demo_merchant_1',
-        merchantName: 'ФОП Демо Магазин',
-        edrpou: '12345678',
-      },
-    };
-  }
-
   try {
     const res = await fetch(`${API_BASE}/seller/mono/validate-token`, {
       method: 'POST',
       headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
       body: JSON.stringify({ token }),
     });
-    const json = await res.json();
+    const json = await res.json().catch(() => ({}));
     if (!res.ok) {
-      return { success: false, message: json?.message || 'Недійсний токен еквайрингу Monobank' };
+      return { success: false, message: json?.message || 'Недійсний токен еквайрингу Monobank (банк відхилив доступ)' };
     }
     return json;
   } catch (err: any) {
+    if (isDemoMode()) {
+      return {
+        success: true,
+        data: {
+          merchantId: 'demo_merchant_1',
+          merchantName: 'ФОП Демо Магазин',
+          edrpou: '12345678',
+        },
+      };
+    }
     return { success: false, message: err?.message || 'Помилка перевірки токена' };
   }
 }
@@ -602,41 +636,44 @@ export async function validateMonoToken(
 export async function updateSettings(
   settings: Partial<SellerSettings>
 ): Promise<{ success: boolean; message: string }> {
-  if (isDemoMode()) {
-    try {
-      const current = await fetchSettings();
-      const updated: SellerSettings = {
-        ...current,
-        ...settings,
-        monoConnected: settings.monoToken !== undefined ? Boolean(settings.monoToken) : current.monoConnected,
-        monoTokenMasked: settings.monoToken ? settings.monoToken.substring(0, 8) + '••••••••••••••••' : current.monoTokenMasked,
-        npConnected: (settings.npApiKey !== undefined || settings.senderCity !== undefined || settings.senderWarehouse !== undefined)
-          ? Boolean(
-              (settings.npApiKey !== undefined ? settings.npApiKey : current.npApiKey) &&
-              (settings.senderCity !== undefined ? settings.senderCity : current.senderCity) &&
-              (settings.senderWarehouse !== undefined ? settings.senderWarehouse : current.senderWarehouse)
-            )
-          : current.npConnected,
-        npApiKeyMasked: settings.npApiKey ? settings.npApiKey.substring(0, 8) + '••••••••••••••••' : current.npApiKeyMasked,
-      };
-      sessionStorage.setItem('indirect_demo_settings', JSON.stringify(updated));
-    } catch {}
-    return { success: true, message: 'Налаштування успішно збережено!' };
-  }
-
-  try {
+  const token = getAuthToken();
+  if (token && !isDemoMode()) {
     const res = await fetch(`${API_BASE}/seller/settings`, {
       method: 'PUT',
       headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
       body: JSON.stringify(settings),
     });
-    if (res.ok) {
-      return await res.json();
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      throw new Error(json.message || 'Не вдалося зберегти налаштування');
     }
-  } catch {
-    // fallback
+    return json;
   }
 
+  // Demo mode / offline fallback — persist in localStorage so refresh never wipes state
+  try {
+    const current = await fetchSettings();
+    const updated: SellerSettings = {
+      ...current,
+      ...settings,
+      monoConnected: settings.monoToken !== undefined ? Boolean(settings.monoToken) : current.monoConnected,
+      monoTokenMasked: settings.monoToken !== undefined
+        ? (settings.monoToken ? settings.monoToken.substring(0, 8) + '••••••••••••••••' : '')
+        : current.monoTokenMasked,
+      npConnected: (settings.npApiKey !== undefined || settings.senderCity !== undefined || settings.senderWarehouse !== undefined)
+        ? Boolean(
+            (settings.npApiKey !== undefined ? settings.npApiKey : current.npApiKey) &&
+            (settings.senderCity !== undefined ? settings.senderCity : current.senderCity) &&
+            (settings.senderWarehouse !== undefined ? settings.senderWarehouse : current.senderWarehouse)
+          )
+        : current.npConnected,
+      npApiKeyMasked: settings.npApiKey !== undefined
+        ? (settings.npApiKey ? settings.npApiKey.substring(0, 8) + '••••••••••••••••' : '')
+        : current.npApiKeyMasked,
+    };
+    localStorage.setItem('indirect_demo_settings_v1', JSON.stringify(updated));
+    sessionStorage.setItem('indirect_demo_settings', JSON.stringify(updated));
+  } catch {}
   return { success: true, message: 'Налаштування успішно збережено!' };
 }
 

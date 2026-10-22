@@ -336,4 +336,71 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
       },
     };
   });
+
+  /**
+   * POST /api/auth/dev-login
+   * Швидкий локальний вхід для розробки та тестування (без зовнішнього Meta OAuth)
+   */
+  fastify.post('/dev-login', async (request, reply) => {
+    if (env.NODE_ENV === 'production') {
+      return reply.forbidden('Доступно лише в режимі розробки');
+    }
+
+    const defaultDevId = 'seller_demo';
+    let [seller] = await fastify.db
+      .select()
+      .from(sellers)
+      .where(eq(sellers.id, defaultDevId))
+      .limit(1);
+
+    if (!seller) {
+      const [inserted] = await fastify.db
+        .insert(sellers)
+        .values({
+          id: defaultDevId,
+          email: 'shop@linen.ua',
+          igUserId: 'dev_ig_user_1',
+          igUsername: 'linen_mood.ua',
+          monoToken: env.MONO_TOKEN || null,
+          npApiKey: env.NOVA_POSHTA_API_KEY || null,
+          senderCity: "Кам'янець-Подільський",
+          npDefaultCityRef: 'db5c8914-391c-11dd-90d9-001a92567626',
+          senderWarehouse: 'Відділення №1: вул. Князів Коріатовичів (ран. Чкалова), 25/1',
+          senderWarehouseRef: '6bbda3ea-e1c2-11e3-8c4a-0050568002cf',
+        })
+        .returning();
+      seller = inserted;
+    } else if (seller.npApiKey && !seller.senderCity) {
+      await fastify.db
+        .update(sellers)
+        .set({
+          senderCity: "Кам'янець-Подільський",
+          npDefaultCityRef: 'db5c8914-391c-11dd-90d9-001a92567626',
+          senderWarehouse: 'Відділення №1: вул. Князів Коріатовичів (ран. Чкалова), 25/1',
+          senderWarehouseRef: '6bbda3ea-e1c2-11e3-8c4a-0050568002cf',
+        })
+        .where(eq(sellers.id, defaultDevId));
+      seller.senderCity = "Кам'янець-Подільський";
+      seller.npDefaultCityRef = 'db5c8914-391c-11dd-90d9-001a92567626';
+      seller.senderWarehouse = 'Відділення №1: вул. Князів Коріатовичів (ран. Чкалова), 25/1';
+      seller.senderWarehouseRef = '6bbda3ea-e1c2-11e3-8c4a-0050568002cf';
+    }
+
+    const token = signJwt({
+      sellerId: seller.id,
+      igUserId: seller.igUserId || 'dev_ig_user_1',
+      igUsername: seller.igUsername || 'linen_mood.ua',
+    });
+
+    return {
+      token,
+      seller: {
+        id: seller.id,
+        igUserId: seller.igUserId || 'dev_ig_user_1',
+        igUsername: seller.igUsername || 'linen_mood.ua',
+        name: seller.igUsername || 'linen_mood.ua',
+        avatar: null,
+      },
+    };
+  });
 };

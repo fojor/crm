@@ -299,5 +299,10 @@ export function createOrderWorker(
     console.error(`[BullMQ] Job ${job?.id} failed with error:`, err.message);
   });
 
+  worker.on('error', (err) => {
+    if (err?.message?.includes('Connection is closed')) return;
+    console.warn('[BullMQ] Worker Redis error:', err.message);
+  });
+
   return worker;
 }

@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { SellerSettings, CityOption, WarehouseOption } from '../../types';
 import { InstagramIcon, NovaPoshtaIcon } from '../Icons';
 import { searchCities, fetchWarehouses, resolveNpSenderProfile, validateMonoToken, deleteSellerAccount } from '../../api/client';
-import { AlertTriangle, Trash2, Loader2, X, CreditCard } from 'lucide-react';
+import { AlertTriangle, Trash2, Loader2, X, CreditCard, CheckCircle2 } from 'lucide-react';
 
 interface SettingsViewProps {
   settings: SellerSettings;
@@ -320,13 +320,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ settings, onSave, on
     return false;
   }, [
     settings.monoTokenMasked,
+    monoToken,
     settings.npApiKeyMasked,
+    npApiKey,
     settings.senderCity,
     settings.senderCityRef,
     settings.senderWarehouse,
     settings.senderWarehouseRef,
-    monoToken,
-    npApiKey,
     senderCity,
     senderCityRef,
     cityInput,
@@ -349,26 +349,31 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ settings, onSave, on
     // 2. Якщо триває процес валідації чи резолвінгу
     if (isResolving || isMonoValidating) return false;
 
-    // 3. Якщо є активні попередження або помилки
-    if (resolveStatus.type === 'error' || resolveStatus.type === 'warning') return false;
-    if (monoStatus.type === 'error' || monoStatus.type === 'warning') return false;
-    if (validationErrors.city || validationErrors.warehouse) return false;
-
-    // 4. Перевірка Нової Пошти: якщо ключ заповнено, місто і відділення повинні бути обрані
+    // 3. Перевірка Нової Пошти: валідуємо адресу ТІЛЬКИ якщо Нову Пошту було змінено або введено новий ключ
     const hasNp = Boolean(npApiKey && npApiKey.trim());
-    if (hasNp) {
+    const isNpChanged =
+      npApiKey.trim() !== (settings.npApiKeyMasked || '').trim() ||
+      senderCity.trim() !== (settings.senderCity || '').trim() ||
+      senderWarehouse.trim() !== (settings.senderWarehouse || '').trim() ||
+      cityInput.trim() !== (settings.senderCity || '').trim() ||
+      warehouseInput.trim() !== (settings.senderWarehouse || '').trim();
+
+    if (hasNp && isNpChanged) {
+      if (resolveStatus.type === 'error' || resolveStatus.type === 'warning') return false;
+      if (validationErrors.city || validationErrors.warehouse) return false;
       if (!senderCity.trim() || !senderCityRef.trim()) return false;
       if (!senderWarehouse.trim() || !senderWarehouseRef.trim()) return false;
       if (!cityInput.trim() || !warehouseInput.trim()) return false;
     }
 
-    // 5. Перевірка Monobank: якщо токен заповнено і він новий, він має бути підтверджений
-    const hasMono = Boolean(monoToken && monoToken.trim());
-    if (hasMono && !monoToken.includes('••••')) {
+    // 4. Перевірка Monobank: якщо введено новий токен (без крапок), він має бути підтверджений
+    const hasNewMono = Boolean(monoToken && monoToken.trim() && !monoToken.includes('••••'));
+    if (hasNewMono) {
+      if (monoStatus.type === 'error' || monoStatus.type === 'warning') return false;
       if (!isMonoValidated) return false;
     }
 
-    // 6. Перевірка способів оплати: щонайменше один має бути активним
+    // 5. Перевірка способів оплати: щонайменше один має бути активним
     if (!allowFullPrepayment && !allowCod) return false;
     if (allowCod && (isNaN(codAdvanceAmount) || codAdvanceAmount < 0)) return false;
 
@@ -392,6 +397,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ settings, onSave, on
     allowFullPrepayment,
     allowCod,
     codAdvanceAmount,
+    settings.npApiKeyMasked,
+    settings.senderCity,
+    settings.senderWarehouse,
   ]);
 
   // Функція авто-заповнення даних відправника за API-ключем
@@ -588,7 +596,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ settings, onSave, on
         </div>
 
         {/* 2. Еквайринг Monobank */}
-        <div className="bg-slate-900/60 border border-slate-800 rounded-2xl p-4 md:p-5 space-y-4">
+        <div data-testid="monobank-card" className="bg-slate-900/60 border border-slate-800 rounded-2xl p-4 md:p-5 space-y-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 rounded-xl bg-black border border-slate-700 flex items-center justify-center font-bold text-xs text-white shadow-inner">
@@ -600,7 +608,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ settings, onSave, on
               </div>
             </div>
             {settings.monoConnected ? (
-              <span className="text-[10px] font-medium text-emerald-400 bg-emerald-500/10 px-2.5 py-1 rounded-full border border-emerald-500/20">
+              <span className="text-[10px] font-medium text-emerald-400 bg-emerald-500/10 px-2.5 py-1 rounded-full border border-emerald-500/20 flex items-center gap-1.5">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
                 Підключено
               </span>
             ) : (
@@ -610,8 +619,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ settings, onSave, on
             )}
           </div>
 
-          <div className="space-y-1.5">
-            <div className="flex items-center justify-between mb-1">
+          <div className="space-y-2">
+            <div className="flex items-center justify-between mb-0.5">
               <label className="block text-xs font-semibold text-slate-300">X-Token інтернет-еквайрингу</label>
               {monoToken && !monoToken.includes('••••') && (
                 <button
@@ -629,18 +638,34 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ settings, onSave, on
                 </button>
               )}
             </div>
-            <input
-              type="password"
-              value={monoToken}
-              onChange={(e) => handleMonoTokenChange(e.target.value)}
-              onBlur={() => {
-                if (monoToken.trim().length >= 10 && !monoToken.includes('••••') && !isMonoValidated) {
-                  handleValidateMonoToken();
-                }
-              }}
-              placeholder="Введіть токен інтернет-еквайрингу"
-              className="w-full bg-slate-800/80 border border-slate-700 rounded-xl px-3.5 py-2.5 text-xs text-white font-mono focus:outline-none focus:ring-2 focus:ring-indigo-500"
-            />
+
+            <div className="relative">
+              <input
+                type="text"
+                value={monoToken}
+                onChange={(e) => handleMonoTokenChange(e.target.value)}
+                onBlur={() => {
+                  if (monoToken.trim().length >= 10 && !monoToken.includes('••••') && !isMonoValidated) {
+                    handleValidateMonoToken();
+                  }
+                }}
+                placeholder="Введіть токен інтернет-еквайрингу"
+                className="w-full bg-slate-800/80 border border-slate-700 rounded-xl px-3.5 py-2.5 text-xs text-white font-mono focus:outline-none focus:ring-2 focus:ring-indigo-500 pr-10"
+              />
+              {monoToken && (
+                <div className="absolute right-2.5 top-1/2 -translate-y-1/2 flex items-center">
+                  <button
+                    type="button"
+                    onClick={() => handleMonoTokenChange('')}
+                    className="text-slate-400 hover:text-rose-400 transition-colors p-1 rounded"
+                    title="Очистити токен Monobank"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              )}
+            </div>
+
             {monoStatus.message && (
               <p
                 className={`text-[11px] mt-1.5 flex items-center gap-1.5 font-medium ${
@@ -653,17 +678,20 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ settings, onSave, on
               >
                 {monoStatus.type === 'warning' && <AlertTriangle className="w-3.5 h-3.5 shrink-0 text-amber-400" />}
                 {monoStatus.type === 'error' && <AlertTriangle className="w-3.5 h-3.5 shrink-0 text-rose-400" />}
+                {monoStatus.type === 'success' && <CheckCircle2 className="w-3.5 h-3.5 shrink-0 text-emerald-400" />}
                 <span>{monoStatus.message}</span>
               </p>
             )}
             <p className="text-[11px] text-slate-500">
-              Отримується в особистому кабінеті ФОП у веб-версії Monobank.
+              {settings.monoConnected
+                ? 'Токен підключено. Щоб змінити — вставте новий. Щоб відключити — очистіть поле (хрестиком або Backspace) та збережіть.'
+                : 'Отримується в особистому кабінеті ФОП у веб-версії Monobank (розділ «Еквайринг» → «Налаштування»).'}
             </p>
           </div>
         </div>
 
         {/* 3. Нова Пошта */}
-        <div className="bg-slate-900/60 border border-slate-800 rounded-2xl p-4 md:p-5 space-y-4">
+        <div data-testid="novaposhta-card" className="bg-slate-900/60 border border-slate-800 rounded-2xl p-4 md:p-5 space-y-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 rounded-xl bg-np/10 border border-np/20 flex items-center justify-center text-np">
@@ -675,7 +703,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ settings, onSave, on
               </div>
             </div>
             {settings.npConnected ? (
-              <span className="text-[10px] font-medium text-emerald-400 bg-emerald-500/10 px-2.5 py-1 rounded-full border border-emerald-500/20">
+              <span className="text-[10px] font-medium text-emerald-400 bg-emerald-500/10 px-2.5 py-1 rounded-full border border-emerald-500/20 flex items-center gap-1.5">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
                 Підключено
               </span>
             ) : (
@@ -705,18 +734,37 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ settings, onSave, on
                   </button>
                 )}
               </div>
-              <input
-                type="password"
-                value={npApiKey}
-                onChange={(e) => handleApiKeyChange(e.target.value)}
-                onBlur={() => {
-                  if (npApiKey.trim().length >= 30 && !npApiKey.includes('••••')) {
-                    handleResolveSender();
-                  }
-                }}
-                placeholder="Введіть 32-значний API ключ Нової Пошти"
-                className="w-full bg-slate-800/80 border border-slate-700 rounded-xl px-3.5 py-2.5 text-xs text-white font-mono focus:outline-none focus:ring-2 focus:ring-indigo-500"
-              />
+
+              <div className="relative">
+                <input
+                  type="text"
+                  value={npApiKey}
+                  onChange={(e) => handleApiKeyChange(e.target.value)}
+                  onBlur={() => {
+                    if (
+                      npApiKey.trim().length >= 30 &&
+                      !npApiKey.includes('••••') &&
+                      (!senderCity || !senderWarehouse)
+                    ) {
+                      handleResolveSender();
+                    }
+                  }}
+                  placeholder="Введіть 32-значний API ключ Нової Пошти"
+                  className="w-full bg-slate-800/80 border border-slate-700 rounded-xl px-3.5 py-2.5 text-xs text-white font-mono focus:outline-none focus:ring-2 focus:ring-indigo-500 pr-10"
+                />
+                {npApiKey && (
+                  <div className="absolute right-2.5 top-1/2 -translate-y-1/2 flex items-center">
+                    <button
+                      type="button"
+                      onClick={() => handleApiKeyChange('')}
+                      className="text-slate-400 hover:text-rose-400 transition-colors p-1 rounded"
+                      title="Очистити ключ Нової Пошти"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                )}
+              </div>
               {resolveStatus.message && (
                 <p
                   className={`text-[11px] mt-1.5 flex items-center gap-1.5 font-medium ${
@@ -728,9 +776,16 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ settings, onSave, on
                   }`}
                 >
                   {resolveStatus.type === 'warning' && <AlertTriangle className="w-3.5 h-3.5 shrink-0 text-amber-400" />}
+                  {resolveStatus.type === 'error' && <AlertTriangle className="w-3.5 h-3.5 shrink-0 text-rose-400" />}
+                  {resolveStatus.type === 'success' && <CheckCircle2 className="w-3.5 h-3.5 shrink-0 text-emerald-400" />}
                   <span>{resolveStatus.message}</span>
                 </p>
               )}
+              <p className="text-[11px] text-slate-500 mt-1.5">
+                {settings.npConnected
+                  ? 'Ключ підключено. Щоб змінити — вставте новий. Щоб відключити — очистіть поле (хрестиком або Backspace) та збережіть.'
+                  : '32-значний ключ з особистого кабінету «Нова Пошта» (розділ «Налаштування» → «Безпека»).'}
+              </p>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

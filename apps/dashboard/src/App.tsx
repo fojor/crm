@@ -26,6 +26,7 @@ import {
   connectDashboardWebSocket,
   isDemoMode,
   DEFAULT_DEMO_SETTINGS,
+  devLogin,
   AuthSeller,
 } from './api/client';
 
@@ -594,10 +595,14 @@ export const App: React.FC = () => {
 
   // Збереження налаштувань
   const handleSaveSettings = async (updated: Partial<SellerSettings>) => {
-    const res = await updateSettings(updated);
-    const refreshed = await fetchSettings();
-    setSettings(refreshed);
-    showToast(res.message);
+    try {
+      const res = await updateSettings(updated);
+      const refreshed = await fetchSettings();
+      setSettings(refreshed);
+      showToast(res.message);
+    } catch (err: any) {
+      showToast(err?.message || 'Помилка збереження налаштувань');
+    }
   };
 
   // Копіювання в буфер
@@ -641,6 +646,8 @@ export const App: React.FC = () => {
         unreadCount={totalUnread}
         totalOrdersCount={orderStats.totalCount}
         shopHandle={authSeller?.igUsername || settings.igUsername}
+        monoConnected={settings.monoConnected}
+        npConnected={settings.npConnected}
         onLogout={handleLogout}
       />
 
@@ -655,12 +662,33 @@ export const App: React.FC = () => {
                 Тестові діалоги Instagram Direct. Створюйте рахунки та підтверджуйте оплату для авто-генерації ТТН.
               </span>
             </div>
-            <a
-              href="https://app.indirect.biz"
-              className="text-[11px] text-indigo-400 hover:text-indigo-300 font-medium underline underline-offset-2 flex items-center gap-1 shrink-0 ml-2"
-            >
-              Увійти в реальний магазин →
-            </a>
+            {typeof window !== 'undefined' &&
+            (window.location.hostname === 'localhost' ||
+              window.location.hostname === '127.0.0.1' ||
+              window.location.hostname.startsWith('192.168.')) ? (
+              <button
+                type="button"
+                onClick={async () => {
+                  try {
+                    const { seller } = await devLogin();
+                    handleLoginSuccess(seller);
+                    window.location.href = window.location.pathname;
+                  } catch (e: any) {
+                    showToast(e?.message || 'Помилка підключення до БД');
+                  }
+                }}
+                className="text-[11px] text-emerald-400 hover:text-emerald-300 font-medium underline underline-offset-2 flex items-center gap-1 shrink-0 ml-2 cursor-pointer"
+              >
+                ⚡ Підключити локальну БД PostgreSQL →
+              </button>
+            ) : (
+              <a
+                href="https://app.indirect.biz"
+                className="text-[11px] text-indigo-400 hover:text-indigo-300 font-medium underline underline-offset-2 flex items-center gap-1 shrink-0 ml-2"
+              >
+                Увійти в реальний магазин →
+              </a>
+            )}
           </div>
         )}
 

@@ -250,34 +250,47 @@ export const checkoutRoutes: FastifyPluginAsync = async (fastify) => {
       })
       .where(eq(orders.id, id));
 
-    const monoToken = seller?.monoToken || env.MONO_TOKEN;
+    const monoToken = seller?.monoToken;
+    if (!monoToken) {
+      return reply.badRequest(
+        'Оплата через Monobank тимчасово недоступна. Будь ласка, зверніться безпосередньо до продавця для узгодження оплати.'
+      );
+    }
+
     const monoService = new MonobankService(monoToken, fastify.redis);
 
-    const invoice = await monoService.createInvoice({
-      orderId: order.id,
-      amount: payAmountUah,
-      description: order.description || `Замовлення #${order.id}`,
-      destination: invoiceDesc,
-      redirectUrl: `${clientHost}/${order.id}?status=success`,
-      webHookUrl: `${baseUrl}/api/webhooks/monobank`,
-      token: monoToken,
-    });
+    try {
+      const invoice = await monoService.createInvoice({
+        orderId: order.id,
+        amount: payAmountUah,
+        description: order.description || `Замовлення #${order.id}`,
+        destination: invoiceDesc,
+        redirectUrl: `${clientHost}/${order.id}?status=success`,
+        webHookUrl: `${baseUrl}/api/webhooks/monobank`,
+        token: monoToken,
+      });
 
-    await fastify.db
-      .update(orders)
-      .set({
-        paymentId: invoice.invoiceId,
-        updatedAt: new Date(),
-      })
-      .where(eq(orders.id, id));
+      await fastify.db
+        .update(orders)
+        .set({
+          paymentId: invoice.invoiceId,
+          updatedAt: new Date(),
+        })
+        .where(eq(orders.id, id));
 
-    return {
-      paymentUrl: invoice.pageUrl,
-      invoiceId: invoice.invoiceId,
-      status: 'PROCESSING',
-      paymentType: isCod ? 'COD' : 'FULL',
-      advanceAmount,
-      codAmount,
-    };
+      return {
+        paymentUrl: invoice.pageUrl,
+        invoiceId: invoice.invoiceId,
+        status: 'PROCESSING',
+        paymentType: isCod ? 'COD' : 'FULL',
+        advanceAmount,
+        codAmount,
+      };
+    } catch (err: any) {
+      fastify.log.error(err, 'Failed to create Monobank invoice in checkout');
+      return reply.badRequest(
+        'Не вдалося створити платіж Monobank. Будь ласка, зверніться безпосередньо до продавця для узгодження оплати.'
+      );
+    }
   });
 };

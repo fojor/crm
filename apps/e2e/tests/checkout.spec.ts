@@ -148,4 +148,176 @@ test.describe('Mobile Checkout Flow (Instagram In-App WebView)', () => {
     // Має з'явитися тост про вибір міста
     await expect(page.locator('text=Будь ласка, оберіть місто доставки зі списку')).toBeVisible();
   });
+
+  test('відображає дружню помилку для покупця, якщо у продавця відсутній ключ Monobank або платіж недоступний', async ({
+    page,
+  }) => {
+    // Перехоплюємо виклик оплати та повертаємо 400 Bad Request від сервера
+    await page.route('**/api/checkout/**/pay', async (route) => {
+      await route.fulfill({
+        status: 400,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          success: false,
+          message:
+            'Оплата через Monobank тимчасово недоступна. Будь ласка, зверніться безпосередньо до продавця для узгодження оплати.',
+        }),
+      });
+    });
+
+    await page.goto('/k9x2w1?demo=true');
+
+    // Заповнюємо дані покупця
+    await page.fill('#fullName', 'Марія Шевченко');
+    await page.fill('#phone', '509876543');
+
+    // Обираємо швидке місто Київ
+    await page.locator('button:has-text("Київ")').click();
+
+    // Обираємо відділення
+    const warehouseInput = page.locator('#warehouseInput');
+    await warehouseInput.click();
+    await page.locator('text=Відділення №1: вул. Пирогівський шлях, 135').click();
+
+    // Залишаємо обрану повну оплату та натискаємо кнопку оплати
+    await page.locator('#payButton').click();
+
+    // Перевіряємо відображення дружньої помилки
+    await expect(
+      page.locator(
+        'text=Оплата через Monobank тимчасово недоступна. Будь ласка, зверніться безпосередньо до продавця для узгодження оплати.'
+      )
+    ).toBeVisible({ timeout: 5000 });
+
+    // Екран успіху не повинен відображатися
+    await expect(page.locator('text=Замовлення оформлено!')).not.toBeVisible();
+  });
+
+  test('оформлення замовлення з післяплатою при авансі 0 грн не викликає Monobank та одразу підтверджує замовлення', async ({
+    page,
+  }) => {
+    // Мокаємо замовлення з підтримкою післяплати та авансом 0 грн
+    await page.route('**/api/checkout/k9x2w1', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          id: 'k9x2w1',
+          amount: 210000, // 2 100 грн
+          description: 'Теплий костюм з вовни (Графіт, M)',
+          status: 'DRAFT',
+          allowFullPrepayment: true,
+          allowCod: true,
+          codAdvanceAmount: 0, // Без авансу
+          paymentType: 'COD',
+          shop: {
+            id: 'linen_mood',
+            username: 'linen_mood.ua',
+            name: '@linen_mood.ua',
+          },
+        }),
+      });
+    });
+
+    await page.route('**/api/checkout/**/pay', async (route) => {
+      // Підтвердження післяплати повертає статус CONFIRMED_COD без paymentUrl
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          status: 'CONFIRMED_COD',
+          ttnNumber: '2045 7777 8888 99',
+        }),
+      });
+    });
+
+    await page.goto('/k9x2w1?demo=true');
+
+    // Заповнюємо дані покупця
+    await page.fill('#fullName', 'Андрій Мельник');
+    await page.fill('#phone', '671112233');
+
+    // Обираємо місто та відділення
+    await page.locator('button:has-text("Київ")').click();
+    const warehouseInput = page.locator('#warehouseInput');
+    await warehouseInput.click();
+    await page.locator('text=Відділення №1: вул. Пирогівський шлях, 135').click();
+
+    // Перемикаємо на післяплату (якщо не вибрано)
+    const codOption = page.locator('text=Доставка з післяплатою');
+    await codOption.click();
+
+    // Кнопка має показувати оформлення з післяплатою
+    const payBtn = page.locator('#payButton');
+    await expect(payBtn).toContainText('Оформити замовлення з післяплатою');
+
+    // Натискаємо кнопку
+    await payBtn.click();
+
+    // Отримуємо екран успіху з номером накладної Нової Пошти
+    await expect(page.locator('text=Замовлення оформлено!').first()).toBeVisible({ timeout: 5000 });
+    await expect(page.locator('text=2045 7777 8888 99').first()).toBeVisible();
+  });
+});
+
+test.describe('Mobile Checkout Demo Mode Flow', () => {
+  test('демо-режим чекауту: показує банер демо, завантажує товар та оформлює замовлення з ТТН', async ({
+    page,
+  }) => {
+    // Відкриваємо чекаут у чистому демо-режимі
+    await page.goto('/k9x2w1?demo=true');
+
+    // 1. Перевіряємо відображення демо-банера у шапці
+    await expect(page.locator('text=Інтерактивне демо (без списання коштів)')).toBeVisible();
+
+    // 2. Перевіряємо товар за замовчуванням
+    await expect(page.locator('text=Лляна сорочка Oversize')).toBeVisible();
+    await expect(page.locator('text=1 450 грн').first()).toBeVisible();
+
+    // 3. Заповнюємо дані отримувача
+    await page.fill('#fullName', 'Вікторія Бондар');
+    await page.fill('#phone', '931112233');
+
+    // 4. Обираємо швидке місто Київ
+    const cityBtn = page.locator('button:has-text("Київ")');
+    await expect(cityBtn).toBeVisible();
+    await cityBtn.click();
+
+    // 5. Обираємо відділення
+    const warehouseInput = page.locator('#warehouseInput');
+    await expect(warehouseInput).toBeEnabled();
+    await warehouseInput.click();
+    await page.locator('text=Відділення №1: вул. Пирогівський шлях, 135').click();
+
+    // 6. Оформлюємо замовлення у демо-режимі
+    await page.route('**/api/checkout/**/pay', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          status: 'CONFIRMED_COD',
+          ttnNumber: '2045 1111 2222 33',
+        }),
+      });
+    });
+
+    await page.locator('#payButton').click();
+
+    // 7. Перевіряємо успішне оформлення та наявність номера ТТН Нової Пошти
+    await expect(page.locator('text=Замовлення оформлено!').first()).toBeVisible({ timeout: 5000 });
+    await expect(page.locator('text=2045 1111 2222 33').first()).toBeVisible();
+  });
+
+  test('демо-режим чекауту: повернення після успішної оплати (?status=success) показує екран успіху', async ({
+    page,
+  }) => {
+    // Симуляція повернення покупця після успішної оплати на шлюзі Monobank
+    await page.goto('/k9x2w1?status=success');
+
+    // Одразу відображається модальне вікно успіху
+    await expect(
+      page.locator('text=Замовлення оформлено!').or(page.locator('text=Замовлення оплачено!')).first()
+    ).toBeVisible();
+    await expect(page.locator('text=Дякуємо!').first()).toBeVisible();
+  });
 });

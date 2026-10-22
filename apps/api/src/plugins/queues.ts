@@ -20,19 +20,26 @@ const queuesPlugin: FastifyPluginAsync = async (fastify) => {
   const npService = new NovaPoshtaService(env.NOVA_POSHTA_API_KEY, fastify.redis);
   const metaService = new MetaService(env.META_APP_SECRET);
 
-  const orderWorker: Worker<CreateTtnJobData> = createOrderWorker(fastify.db, npService, metaService);
-  const metaWorker: Worker<MetaWebhookPayload> = createMetaWorker(fastify.db);
+  let orderWorker: Worker<CreateTtnJobData> | null = null;
+  let metaWorker: Worker<MetaWebhookPayload> | null = null;
+
+  if (env.NODE_ENV !== 'test') {
+    orderWorker = createOrderWorker(fastify.db, npService, metaService);
+    metaWorker = createMetaWorker(fastify.db);
+  }
 
   fastify.decorate('orderQueue', orderQueue);
   fastify.decorate('metaQueue', metaQueue);
 
   fastify.addHook('onClose', async () => {
-    await Promise.all([
-      orderWorker.close(),
-      metaWorker.close(),
-      orderQueue.close(),
-      metaQueue.close(),
-    ]);
+    const promises: Promise<void>[] = [];
+    if (orderWorker) promises.push(orderWorker.close());
+    if (metaWorker) promises.push(metaWorker.close());
+    if (env.NODE_ENV !== 'test') {
+      promises.push(orderQueue.close());
+      promises.push(metaQueue.close());
+    }
+    await Promise.all(promises);
   });
 };
 
