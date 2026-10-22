@@ -79,7 +79,7 @@ export const webhookRoutes: FastifyPluginAsync = async (fastify) => {
     if (!fastify.redis) {
       return { logs: [] };
     }
-    const rawLogs = await fastify.redis.lrange('meta:webhook:logs', 0, 19);
+    const rawLogs = await fastify.redis.lrange('meta:webhook:logs', 0, 19).catch(() => []);
     return {
       logs: rawLogs.map((item) => {
         try {

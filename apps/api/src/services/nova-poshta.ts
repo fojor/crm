@@ -72,6 +72,15 @@ export class NovaPoshtaService {
     private readonly redis?: Redis
   ) {}
 
+  private async safeCacheSet(key: string, value: string, mode: 'EX', seconds: number): Promise<void> {
+    if (!this.redis) return;
+    try {
+      await this.redis.set(key, value, mode, seconds);
+    } catch {
+      // Ігноруємо помилки запису в кеш, якщо Redis недоступний
+    }
+  }
+
   /**
    * Пошук населених пунктів із кешуванням у Redis на 24 години
    */
@@ -101,9 +110,7 @@ export class NovaPoshtaService {
       const filtered = MOCK_CITIES.filter((c) =>
         c.name.toLowerCase().includes(cleanQuery) || c.present.toLowerCase().includes(cleanQuery)
       );
-      if (this.redis && filtered.length > 0) {
-        await this.redis.set(cacheKey, JSON.stringify(filtered), 'EX', 60 * 60 * 24);
-      }
+      await this.safeCacheSet(cacheKey, JSON.stringify(filtered), 'EX', 60 * 60 * 24);
       return filtered;
     }
 
@@ -151,8 +158,8 @@ export class NovaPoshtaService {
         present: addr.Present,
       }));
 
-      if (this.redis && results.length > 0) {
-        await this.redis.set(cacheKey, JSON.stringify(results), 'EX', 60 * 60 * 24); // 24 hours
+      if (results.length > 0) {
+        await this.safeCacheSet(cacheKey, JSON.stringify(results), 'EX', 60 * 60 * 24); // 24 hours
       }
 
       return results;
@@ -209,8 +216,8 @@ export class NovaPoshtaService {
 
       const results =
         filterType && filterType !== 'all' ? warehouses.filter((w) => w.type === filterType) : warehouses;
-      if (this.redis && results.length > 0) {
-        await this.redis.set(cacheKey, JSON.stringify(results), 'EX', 60 * 60 * 6);
+      if (results.length > 0) {
+        await this.safeCacheSet(cacheKey, JSON.stringify(results), 'EX', 60 * 60 * 6);
       }
       return results;
     }
@@ -312,8 +319,8 @@ export class NovaPoshtaService {
         return a.number.localeCompare(b.number);
       });
 
-      if (this.redis && results.length > 0) {
-        await this.redis.set(cacheKey, JSON.stringify(results), 'EX', 60 * 60 * 6); // 6 hours
+      if (results.length > 0) {
+        await this.safeCacheSet(cacheKey, JSON.stringify(results), 'EX', 60 * 60 * 6); // 6 hours
       }
 
       return results;

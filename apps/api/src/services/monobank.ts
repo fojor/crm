@@ -177,7 +177,11 @@ export class MonobankService {
       const json = (await response.json()) as any;
       if (json.key) {
         if (this.redis) {
-          await this.redis.set(cacheKey, json.key, 'EX', 60 * 60 * 24 * 7); // 7 days
+          try {
+            await this.redis.set(cacheKey, json.key, 'EX', 60 * 60 * 24 * 7); // 7 days
+          } catch {
+            // Silently continue if Redis is unreachable
+          }
         }
         return json.key;
       }
