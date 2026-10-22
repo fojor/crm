@@ -153,19 +153,24 @@ export async function submitPayment(
     }
 
     if (!res.ok) {
-      // Якщо сталася помилка для демо-замовлення — симулюємо успіх
-      if ((res.status === 404 || res.status >= 500) && (orderId === 'k9x2w1' || orderId === 'demo')) {
+      if (res.status === 404 && (orderId === 'k9x2w1' || orderId === 'demo')) {
         return {
           status: formData.paymentType === 'COD' ? 'CONFIRMED_COD' : 'already_paid',
           ttnNumber: '2045 ' + Math.floor(1000000000 + Math.random() * 9000000000),
         };
       }
-      throw new Error(json?.message || json?.error || `Помилка сервера (HTTP ${res.status})`);
+      throw new Error(json?.message || json?.error || 'Помилка ініціалізації платежу');
     }
 
     return json;
   } catch (err: any) {
-    if (orderId === 'k9x2w1' || orderId === 'demo') {
+    if (
+      (orderId === 'k9x2w1' || orderId === 'demo') &&
+      (!err.message ||
+        err.message.includes('fetch') ||
+        err.message.includes('Failed to fetch') ||
+        err.name === 'TypeError')
+    ) {
       return {
         status: formData.paymentType === 'COD' ? 'CONFIRMED_COD' : 'already_paid',
         ttnNumber: '2045 ' + Math.floor(1000000000 + Math.random() * 9000000000),
