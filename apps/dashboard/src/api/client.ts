@@ -434,11 +434,11 @@ export async function simulateOrderPaid(
 const DEMO_MONO_TOKEN =
   (import.meta as any).env?.VITE_MONO_TOKEN ||
   (import.meta as any).env?.MONO_TOKEN ||
-  '';
+  'demo_mono_token_mock_1234567890';
 const DEMO_NP_KEY =
   (import.meta as any).env?.VITE_NOVA_POSHTA_API_KEY ||
   (import.meta as any).env?.NOVA_POSHTA_API_KEY ||
-  '';
+  'demo_nova_poshta_key_32_chars_ok';
 
 export const DEFAULT_DEMO_SETTINGS: SellerSettings = {
   igUsername: 'indirect.demo.shop',

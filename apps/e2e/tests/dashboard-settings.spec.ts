@@ -2,6 +2,15 @@ import { test, expect } from '@playwright/test';
 
 test.describe('Dashboard Settings Flow (Desktop Chrome)', () => {
   test.beforeEach(async ({ page }) => {
+    // Ізоляція тестів: очищаємо збережені demo налаштування перед кожним тестом
+    await page.addInitScript(() => {
+      try {
+        localStorage.removeItem('indirect_demo_settings_v1');
+        sessionStorage.removeItem('indirect_demo_settings');
+        localStorage.removeItem('indirect_auth_token');
+        localStorage.removeItem('indirect_auth_seller');
+      } catch {}
+    });
     // Відкриваємо кабінет у demo режимі
     await page.goto('/?demo=true');
     // Переходимо у вкладку Налаштування
@@ -488,6 +497,16 @@ test.describe('Dashboard Demo Mode Flow', () => {
   test('демо-режим містить підключені токени з env, дозволяє створювати рахунок та симулювати оплату з авто-генерацією ТТН', async ({
     page,
   }) => {
+    // Ізоляція демо-тесту від попередніх тестів
+    await page.addInitScript(() => {
+      try {
+        localStorage.removeItem('indirect_demo_settings_v1');
+        sessionStorage.removeItem('indirect_demo_settings');
+        localStorage.removeItem('indirect_auth_token');
+        localStorage.removeItem('indirect_auth_seller');
+      } catch {}
+    });
+
     // Відкриваємо кабінет у demo режимі
     await page.goto('/?demo=true');
 

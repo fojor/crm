@@ -66,9 +66,14 @@ jobs:
 
       - name: Install Playwright Browsers
         if: steps.playwright-cache.outputs.cache-hit != 'true'
-        run: npx playwright install --with-deps chromium webkit
+        run: pnpm exec playwright install --with-deps chromium webkit
+
+      - name: Install Playwright OS Dependencies
+        run: pnpm exec playwright install-deps chromium webkit
 
       - name: Run Playwright Tests
+        env:
+          CI: true
         run: pnpm test:e2e
 
       - name: Upload Test Report (on failure)

@@ -56,6 +56,12 @@ export default defineConfig({
           url: 'http://localhost:5174',
           reuseExistingServer: !isCI,
           timeout: 60 * 1000,
+          env: {
+            VITE_MONO_TOKEN:
+              process.env.VITE_MONO_TOKEN || 'demo_mono_token_mock_1234567890',
+            VITE_NOVA_POSHTA_API_KEY:
+              process.env.VITE_NOVA_POSHTA_API_KEY || 'demo_nova_poshta_key_32_chars_ok',
+          },
         },
       ]
     : undefined,
