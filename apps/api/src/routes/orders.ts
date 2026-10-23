@@ -35,6 +35,8 @@ export const orderRoutes: FastifyPluginAsync = async (fastify) => {
       city: o.deliveryCityName || 'Не вказано',
       warehouse: o.deliveryWarehouseNum ? `№${o.deliveryWarehouseNum}` : 'Не вказано',
       ttn: o.ttnNumber || null,
+      fiscalReceiptUrl: o.fiscalReceiptUrl || null,
+      fiscalReceiptStatus: o.fiscalReceiptStatus || 'NONE',
       autoCreateTtn: (o.metadata as { autoCreateTtn?: boolean } | null)?.autoCreateTtn ?? true,
       date: new Date(o.createdAt).toLocaleString('uk-UA', {
         day: 'numeric',

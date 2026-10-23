@@ -201,6 +201,8 @@ export const INITIAL_MOCK_ORDERS: Order[] = [
     city: 'Київ',
     warehouse: 'Відділення №42 (вул. Саксаганського, 119)',
     ttn: '2045 0912 3456 78',
+    fiscalReceiptUrl: 'https://checkbox.ua/check/cb_k9x2w1_994101',
+    fiscalReceiptStatus: 'REGISTERED',
     date: 'Сьогодні, 14:26',
   },
   {
@@ -213,6 +215,8 @@ export const INITIAL_MOCK_ORDERS: Order[] = [
     city: 'Львів',
     warehouse: 'Відділення №8',
     ttn: '2045 0819 9921 44',
+    fiscalReceiptUrl: 'https://checkbox.ua/check/cb_m8v3b2_994102',
+    fiscalReceiptStatus: 'REGISTERED',
     date: 'Сьогодні, 13:08',
   },
 ];
@@ -458,6 +462,13 @@ export const DEFAULT_DEMO_SETTINGS: SellerSettings = {
   allowFullPrepayment: true,
   allowCod: false,
   codAdvanceAmount: 0,
+  checkboxEnabled: true,
+  checkboxConnected: true,
+  checkboxLicenseKeyMasked: 'DEMO-CB••••••••••••',
+  checkboxLicenseKey: 'demo_checkbox_license_key',
+  checkboxCashierLogin: 'demo.cashier@indirect.biz',
+  checkboxCashierName: 'ФОП Коваленко О.В. (Каса №1)',
+  hasCheckboxPin: true,
 };
 
 export async function fetchSettings(): Promise<SellerSettings> {
@@ -630,6 +641,41 @@ export async function validateMonoToken(
       };
     }
     return { success: false, message: err?.message || 'Помилка перевірки токена' };
+  }
+}
+
+export async function validateCheckboxCredentials(
+  licenseKey: string,
+  cashierLogin?: string,
+  cashierPin?: string
+): Promise<{ success: boolean; data?: { cashierName: string; cashierId?: string }; message?: string }> {
+  if (isDemoMode()) {
+    return {
+      success: true,
+      data: {
+        cashierName: cashierLogin || 'ФОП Коваленко О.В. (Каса №1)',
+        cashierId: 'demo_cashier_1',
+      },
+    };
+  }
+
+  try {
+    const res = await fetch(`${API_BASE}/seller/checkbox/validate-credentials`, {
+      method: 'POST',
+      headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({
+        licenseKey,
+        cashierLogin,
+        cashierPin: cashierPin || '',
+      }),
+    });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      return { success: false, message: json?.message || 'Недійсні дані каси Checkbox' };
+    }
+    return json;
+  } catch (err: any) {
+    return { success: false, message: err?.message || 'Помилка зв’язку з сервером Checkbox' };
   }
 }
 

@@ -42,6 +42,13 @@ export const sellers = pgTable('sellers', {
   senderWarehouseRef: text('sender_warehouse_ref'),
   monoToken: text('mono_token'),
   
+  // Фіскалізація Checkbox (ПРРО)
+  checkboxEnabled: boolean('checkbox_enabled').default(false).notNull(),
+  checkboxLicenseKey: text('checkbox_license_key'),
+  checkboxCashierLogin: text('checkbox_cashier_login'),
+  checkboxCashierPin: text('checkbox_cashier_pin'),
+  checkboxCashierName: text('checkbox_cashier_name'),
+  
   // Способи оплати та умови доставки
   allowFullPrepayment: boolean('allow_full_prepayment').default(true).notNull(),
   allowCod: boolean('allow_cod').default(false).notNull(),
@@ -102,6 +109,12 @@ export const orders = pgTable('orders', {
   codAmount: integer('cod_amount').default(0).notNull(), // в копійках
   paymentId: text('payment_id'), // Invoice ID від Monobank
   ttnNumber: text('ttn_number'), // Згенерований номер ТТН Нової Пошти
+  
+  // Фіскалізація Checkbox
+  fiscalReceiptId: text('fiscal_receipt_id'),     // ID чека у Checkbox
+  fiscalReceiptUrl: text('fiscal_receipt_url'),   // Публічне посилання на електронний чек (PDF / check.gov.ua)
+  fiscalReceiptStatus: text('fiscal_receipt_status').default('NONE').notNull(), // 'NONE' | 'REGISTERED' | 'RETURNED' | 'FAILED'
+  fiscalReturnedAt: timestamp('fiscal_returned_at'), // Дата повернення / скасування чека
   
   // Поле для майбутнього розширення (знижки, промокоди, кастомні поля без міграцій)
   metadata: jsonb('metadata').$type<Record<string, unknown>>().default({}),

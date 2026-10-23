@@ -1,8 +1,8 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { SellerSettings, CityOption, WarehouseOption } from '../../types';
 import { InstagramIcon, NovaPoshtaIcon } from '../Icons';
-import { searchCities, fetchWarehouses, resolveNpSenderProfile, validateMonoToken, deleteSellerAccount } from '../../api/client';
-import { AlertTriangle, Trash2, Loader2, X, CreditCard, CheckCircle2 } from 'lucide-react';
+import { searchCities, fetchWarehouses, resolveNpSenderProfile, validateMonoToken, validateCheckboxCredentials, deleteSellerAccount } from '../../api/client';
+import { AlertTriangle, Trash2, Loader2, X, CreditCard, CheckCircle2, FileText } from 'lucide-react';
 
 interface SettingsViewProps {
   settings: SellerSettings;
@@ -58,6 +58,20 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ settings, onSave, on
   const [allowCod, setAllowCod] = useState<boolean>(settings.allowCod ?? false);
   const [codAdvanceAmount, setCodAdvanceAmount] = useState<number>(settings.codAdvanceAmount ?? 0);
 
+  // Стан фіскалізації Checkbox
+  const [checkboxEnabled, setCheckboxEnabled] = useState<boolean>(settings.checkboxEnabled ?? false);
+  const [checkboxLicenseKey, setCheckboxLicenseKey] = useState<string>(settings.checkboxLicenseKeyMasked || settings.checkboxLicenseKey || '');
+  const [checkboxCashierLogin, setCheckboxCashierLogin] = useState<string>(settings.checkboxCashierLogin || '');
+  const [checkboxCashierPin, setCheckboxCashierPin] = useState<string>(settings.hasCheckboxPin ? '••••••••' : (settings.checkboxCashierPin || ''));
+  const [isCheckboxValidating, setIsCheckboxValidating] = useState<boolean>(false);
+  const [checkboxStatus, setCheckboxStatus] = useState<{
+    type: 'success' | 'warning' | 'error' | null;
+    message: string;
+  }>({
+    type: settings.checkboxConnected ? 'success' : null,
+    message: settings.checkboxConnected ? `✓ Каса підключена: ${settings.checkboxCashierName || 'Касир ФОП'}` : '',
+  });
+
   // Стан видалення облікового запису (Danger Zone)
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
   const [deleteConfirmText, setDeleteConfirmText] = useState('');
@@ -111,6 +125,14 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ settings, onSave, on
     setAllowFullPrepayment(settings.allowFullPrepayment ?? true);
     setAllowCod(settings.allowCod ?? false);
     setCodAdvanceAmount(settings.codAdvanceAmount ?? 0);
+    setCheckboxEnabled(settings.checkboxEnabled ?? false);
+    setCheckboxLicenseKey(settings.checkboxLicenseKeyMasked || settings.checkboxLicenseKey || '');
+    setCheckboxCashierLogin(settings.checkboxCashierLogin || '');
+    setCheckboxCashierPin(settings.hasCheckboxPin ? '••••••••' : (settings.checkboxCashierPin || ''));
+    setCheckboxStatus({
+      type: settings.checkboxConnected ? 'success' : null,
+      message: settings.checkboxConnected ? `✓ Каса підключена: ${settings.checkboxCashierName || 'Касир ФОП'}` : '',
+    });
     setValidationErrors({});
   }, [settings]);
 
@@ -317,6 +339,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ settings, onSave, on
     if (allowCod !== (settings.allowCod ?? false)) return true;
     if (codAdvanceAmount !== (settings.codAdvanceAmount ?? 0)) return true;
 
+    if (checkboxEnabled !== (settings.checkboxEnabled ?? false)) return true;
+    const initialCbKey = (settings.checkboxLicenseKeyMasked || settings.checkboxLicenseKey || '').trim();
+    if (checkboxLicenseKey.trim() !== initialCbKey) return true;
+    if (checkboxCashierLogin.trim() !== (settings.checkboxCashierLogin || '').trim()) return true;
+    const initialCbPin = (settings.hasCheckboxPin ? '••••••••' : (settings.checkboxCashierPin || '')).trim();
+    if (checkboxCashierPin.trim() !== initialCbPin) return true;
+
     return false;
   }, [
     settings.monoTokenMasked,
@@ -339,6 +368,16 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ settings, onSave, on
     settings.allowFullPrepayment,
     settings.allowCod,
     settings.codAdvanceAmount,
+    checkboxEnabled,
+    checkboxLicenseKey,
+    checkboxCashierLogin,
+    checkboxCashierPin,
+    settings.checkboxEnabled,
+    settings.checkboxLicenseKeyMasked,
+    settings.checkboxLicenseKey,
+    settings.checkboxCashierLogin,
+    settings.checkboxCashierPin,
+    settings.hasCheckboxPin,
   ]);
 
   // Стан доступності кнопки "Зберегти зміни" (активна ТІЛЬКИ при наявності змін та валідності форми)
@@ -542,6 +581,37 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ settings, onSave, on
     }
   };
 
+  const handleValidateCheckbox = async () => {
+    if (!checkboxLicenseKey.trim() || !checkboxCashierPin.trim()) return;
+    setIsCheckboxValidating(true);
+    setCheckboxStatus({ type: null, message: '' });
+    try {
+      const res = await validateCheckboxCredentials(
+        checkboxLicenseKey.includes('••••') ? (settings.checkboxLicenseKey || '') : checkboxLicenseKey.trim(),
+        checkboxCashierLogin.trim(),
+        checkboxCashierPin.includes('••••') ? (settings.checkboxCashierPin || '') : checkboxCashierPin.trim()
+      );
+      if (res.success && res.data) {
+        setCheckboxStatus({
+          type: 'success',
+          message: `✓ Касу успішно верифіковано: ${res.data.cashierName || 'Касир ФОП'}`,
+        });
+      } else {
+        setCheckboxStatus({
+          type: 'error',
+          message: res.message || 'Недійсні дані ліцензії каси або пін-код',
+        });
+      }
+    } catch (err: any) {
+      setCheckboxStatus({
+        type: 'error',
+        message: err?.message || 'Помилка з’єднання з Checkbox',
+      });
+    } finally {
+      setIsCheckboxValidating(false);
+    }
+  };
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
 
@@ -563,6 +633,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ settings, onSave, on
       allowFullPrepayment,
       allowCod,
       codAdvanceAmount: Math.max(0, Math.round(codAdvanceAmount || 0)),
+      checkboxEnabled,
+      checkboxLicenseKey: checkboxLicenseKey.includes('••••') ? undefined : checkboxLicenseKey.trim(),
+      checkboxCashierLogin: checkboxCashierLogin.trim(),
+      checkboxCashierPin: checkboxCashierPin.includes('••••') ? undefined : checkboxCashierPin.trim(),
     });
   };
 
@@ -1052,6 +1126,122 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ settings, onSave, on
               </div>
             )}
           </div>
+        </div>
+
+        {/* 5. Фіскалізація (Checkbox ПРРО) */}
+        <div className="bg-slate-900/60 border border-slate-800 rounded-2xl p-4 md:p-5 space-y-4">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400">
+                <FileText className="w-5 h-5" />
+              </div>
+              <div>
+                <h3 className="font-bold text-xs text-white">Фіскалізація чеків (Checkbox ПРРО)</h3>
+                <p className="text-[11px] text-slate-400">Автоматична реєстрація електронних фіскальних чеків у ДПС України</p>
+              </div>
+            </div>
+            <label className="relative inline-flex items-center cursor-pointer">
+              <input
+                type="checkbox"
+                checked={checkboxEnabled}
+                onChange={(e) => setCheckboxEnabled(e.target.checked)}
+                className="sr-only peer"
+              />
+              <div className="w-11 h-6 bg-slate-800 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-600"></div>
+            </label>
+          </div>
+
+          {checkboxEnabled && (
+            <div className="space-y-4 pt-2 border-t border-slate-800 animate-in fade-in duration-200">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="space-y-1.5">
+                  <label className="text-xs font-medium text-slate-300">
+                    Ключ ліцензії каси (License Key) <span className="text-rose-400">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    value={checkboxLicenseKey}
+                    onChange={(e) => {
+                      setCheckboxLicenseKey(e.target.value);
+                      setCheckboxStatus({ type: null, message: '' });
+                    }}
+                    placeholder="Наприклад: 341a99f1-..."
+                    className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2 text-xs text-white font-mono focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="text-xs font-medium text-slate-300">
+                    Логін касира (Email або телефон)
+                  </label>
+                  <input
+                    type="text"
+                    value={checkboxCashierLogin}
+                    onChange={(e) => {
+                      setCheckboxCashierLogin(e.target.value);
+                      setCheckboxStatus({ type: null, message: '' });
+                    }}
+                    placeholder="cashier@example.com"
+                    className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2 text-xs text-white font-mono focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="text-xs font-medium text-slate-300">
+                  Пін-код або пароль касира <span className="text-rose-400">*</span>
+                </label>
+                <div className="flex flex-col sm:flex-row gap-2">
+                  <input
+                    type="password"
+                    value={checkboxCashierPin}
+                    onChange={(e) => {
+                      setCheckboxCashierPin(e.target.value);
+                      setCheckboxStatus({ type: null, message: '' });
+                    }}
+                    placeholder="Введіть пін-код касира"
+                    className="flex-1 bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2 text-xs text-white font-mono focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleValidateCheckbox}
+                    disabled={isCheckboxValidating || !checkboxLicenseKey.trim() || !checkboxCashierPin.trim()}
+                    className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium border border-slate-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-1.5 shrink-0"
+                  >
+                    {isCheckboxValidating ? (
+                      <>
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        <span>Перевірка...</span>
+                      </>
+                    ) : (
+                      <span>Перевірити касу</span>
+                    )}
+                  </button>
+                </div>
+              </div>
+
+              {checkboxStatus.message && (
+                <div
+                  className={`flex items-center gap-2 p-2.5 rounded-xl text-xs ${
+                    checkboxStatus.type === 'success'
+                      ? 'bg-emerald-500/10 border border-emerald-500/25 text-emerald-300'
+                      : 'bg-rose-500/10 border border-rose-500/25 text-rose-300'
+                  }`}
+                >
+                  {checkboxStatus.type === 'success' ? (
+                    <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                  ) : (
+                    <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0" />
+                  )}
+                  <span>{checkboxStatus.message}</span>
+                </div>
+              )}
+
+              <p className="text-[11px] text-slate-400 leading-relaxed">
+                Чеки реєструються в системі Checkbox (з використанням хмарного КЕП) автоматично при створенні ТТН або підтвердженні оплати, а посилання на фіскальний чек автоматично додається у повідомлення клієнту.
+              </p>
+            </div>
+          )}
         </div>
 
         {/* Загальне попередження при наявності помилок валідації */}

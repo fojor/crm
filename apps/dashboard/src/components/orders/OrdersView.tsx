@@ -161,6 +161,17 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
                       <span className="font-mono font-bold text-white">{order.ttn}</span>
                     </div>
                     <div className="flex items-center gap-2">
+                      {order.fiscalReceiptUrl ? (
+                        <a
+                          href={order.fiscalReceiptUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="px-2 py-1 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 text-[11px] font-medium border border-emerald-500/30 transition-colors inline-flex items-center gap-1"
+                          title="Відкрити електронний фіскальний чек"
+                        >
+                          <span>🧾 Чек</span>
+                        </a>
+                      ) : null}
                       <button
                         type="button"
                         onClick={() => onCopyText(order.ttn!)}
@@ -183,6 +194,16 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
                       <span className="w-2 h-2 rounded-full bg-emerald-400"></span>
                       <span>Оплату отримано через Monobank (без створення ТТН)</span>
                     </div>
+                    {order.fiscalReceiptUrl ? (
+                      <a
+                        href={order.fiscalReceiptUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="px-2 py-1 rounded-lg bg-emerald-600/30 hover:bg-emerald-600/50 text-emerald-300 text-[11px] font-medium border border-emerald-500/30 transition-colors"
+                      >
+                        🧾 Відкрити чек
+                      </a>
+                    ) : null}
                   </div>
                 ) : (
                   <div className="pt-1 flex items-center justify-between text-xs text-slate-500">
