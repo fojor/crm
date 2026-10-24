@@ -8,9 +8,19 @@ describe('Feedback Routes (POST /api/feedback)', () => {
   beforeAll(async () => {
     server = await buildServer();
     await server.ready();
+    if (server.redis) {
+      try {
+        await server.redis.del('rate:feedback:127.0.0.1');
+      } catch {}
+    }
   });
 
   afterAll(async () => {
+    if (server.redis) {
+      try {
+        await server.redis.del('rate:feedback:127.0.0.1');
+      } catch {}
+    }
     await server.close();
   });
 

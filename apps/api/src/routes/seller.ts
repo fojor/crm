@@ -5,6 +5,7 @@ import { env } from '../config/env';
 import { extractSellerFromRequest } from '../utils/jwt';
 import { NovaPoshtaService } from '../services/nova-poshta';
 import { MonobankService } from '../services/monobank';
+import { CheckboxService } from '../services/checkbox';
 
 const updateSettingsSchema = z.object({
   monoToken: z.string().trim().optional(),
@@ -19,6 +20,10 @@ const updateSettingsSchema = z.object({
   allowFullPrepayment: z.boolean().optional(),
   allowCod: z.boolean().optional(),
   codAdvanceAmount: z.number().min(0, 'Сума авансу не може бути меншою за 0').optional(),
+  checkboxEnabled: z.boolean().optional(),
+  checkboxLicenseKey: z.string().trim().optional(),
+  checkboxCashierLogin: z.string().trim().optional(),
+  checkboxCashierPin: z.string().trim().optional(),
 });
 
 const resolveNpSenderSchema = z.object({
@@ -27,6 +32,12 @@ const resolveNpSenderSchema = z.object({
 
 const validateMonoTokenSchema = z.object({
   token: z.string().trim().min(1, 'Токен обов’язковий'),
+});
+
+const validateCheckboxSchema = z.object({
+  licenseKey: z.string().trim().min(1, 'Ліцензійний ключ каси обов’язковий'),
+  cashierLogin: z.string().trim().optional(),
+  cashierPin: z.string().trim().min(1, 'Пін-код або пароль обов’язковий'),
 });
 
 export const sellerRoutes: FastifyPluginAsync = async (fastify) => {
@@ -56,6 +67,39 @@ export const sellerRoutes: FastifyPluginAsync = async (fastify) => {
     return {
       success: true,
       data: details,
+    };
+  });
+
+  /**
+   * POST /api/seller/checkbox/validate-credentials
+   * Перевірка валідності каси Checkbox та доступності касира
+   */
+  fastify.post('/checkbox/validate-credentials', async (request, reply) => {
+    const authSeller = extractSellerFromRequest(request);
+    if (!authSeller) {
+      return reply.unauthorized('Необхідна авторизація через Instagram');
+    }
+
+    const parseResult = validateCheckboxSchema.safeParse(request.body);
+    if (!parseResult.success) {
+      return reply.badRequest(parseResult.error.errors[0]?.message);
+    }
+
+    const { licenseKey, cashierLogin, cashierPin } = parseResult.data;
+    const checkboxService = new CheckboxService(undefined, fastify.redis);
+    const cashierInfo = await checkboxService.validateCredentials({
+      licenseKey,
+      cashierLogin,
+      cashierPin,
+    });
+
+    if (!cashierInfo) {
+      return reply.badRequest('Недійсні дані каси Checkbox або невірний пін-код/пароль');
+    }
+
+    return {
+      success: true,
+      data: cashierInfo,
     };
   });
 
@@ -124,6 +168,12 @@ export const sellerRoutes: FastifyPluginAsync = async (fastify) => {
       seller.senderWarehouse &&
       seller.senderWarehouse.trim()
     );
+    const hasCheckbox = Boolean(
+      seller.checkboxLicenseKey &&
+      seller.checkboxLicenseKey.trim() &&
+      seller.checkboxCashierPin &&
+      seller.checkboxCashierPin.trim()
+    );
 
     return {
       data: {
@@ -144,6 +194,14 @@ export const sellerRoutes: FastifyPluginAsync = async (fastify) => {
         allowFullPrepayment: seller.allowFullPrepayment ?? true,
         allowCod: seller.allowCod ?? false,
         codAdvanceAmount: seller.codAdvanceAmount ?? 0,
+        checkboxEnabled: seller.checkboxEnabled ?? false,
+        checkboxConnected: hasCheckbox,
+        checkboxLicenseKeyMasked: seller.checkboxLicenseKey
+          ? seller.checkboxLicenseKey.substring(0, 8) + '••••••••••••••••'
+          : '',
+        checkboxCashierLogin: seller.checkboxCashierLogin || '',
+        checkboxCashierName: seller.checkboxCashierName || '',
+        hasCheckboxPin: Boolean(seller.checkboxCashierPin),
       },
     };
   });
@@ -176,6 +234,10 @@ export const sellerRoutes: FastifyPluginAsync = async (fastify) => {
       allowFullPrepayment,
       allowCod,
       codAdvanceAmount,
+      checkboxEnabled,
+      checkboxLicenseKey,
+      checkboxCashierLogin,
+      checkboxCashierPin,
     } = parseResult.data;
 
     const [seller] = await fastify.db
@@ -260,6 +322,29 @@ export const sellerRoutes: FastifyPluginAsync = async (fastify) => {
     if (allowFullPrepayment !== undefined) updateData.allowFullPrepayment = allowFullPrepayment;
     if (allowCod !== undefined) updateData.allowCod = allowCod;
     if (codAdvanceAmount !== undefined) updateData.codAdvanceAmount = Math.max(0, Math.round(codAdvanceAmount));
+
+    if (checkboxEnabled !== undefined) {
+      updateData.checkboxEnabled = checkboxEnabled;
+    }
+    if (checkboxLicenseKey !== undefined) {
+      const trimmedKey = checkboxLicenseKey.trim();
+      if (trimmedKey && !trimmedKey.includes('••••')) {
+        updateData.checkboxLicenseKey = trimmedKey;
+      } else if (!trimmedKey) {
+        updateData.checkboxLicenseKey = null;
+      }
+    }
+    if (checkboxCashierLogin !== undefined) {
+      updateData.checkboxCashierLogin = checkboxCashierLogin.trim() || null;
+    }
+    if (checkboxCashierPin !== undefined) {
+      const trimmedPin = checkboxCashierPin.trim();
+      if (trimmedPin && !trimmedPin.includes('••••')) {
+        updateData.checkboxCashierPin = trimmedPin;
+      } else if (!trimmedPin) {
+        updateData.checkboxCashierPin = null;
+      }
+    }
 
     await fastify.db
       .update(sellers)

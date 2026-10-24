@@ -303,6 +303,20 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
                   </div>
                   <p className="text-[9px] font-mono text-slate-400 tracking-widest">{cleanTtn}</p>
                   <p className="text-[9px] text-slate-400">Електронний фіскальний документ сформовано автоматично</p>
+                  <div className="pt-2 flex justify-between items-center text-[10px] text-slate-600 border-t border-dashed border-slate-300">
+                    <span className="font-medium text-emerald-800 flex items-center gap-1">
+                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                      ПРРО Checkbox (ДПС)
+                    </span>
+                    <a
+                      href={`https://checkbox.ua/check/cb_${(orderId || 'k9x2w1').toLowerCase()}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="font-semibold text-indigo-700 hover:text-indigo-900 hover:underline flex items-center gap-0.5"
+                    >
+                      <span>Перевірити чек онлайн ↗</span>
+                    </a>
+                  </div>
                 </div>
               </div>
 
@@ -380,6 +394,10 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
                         <div className="flex justify-between items-center">
                           <span className="text-indigo-200 text-[10px]">ТТН Нової Пошти:</span>
                           <span className="font-mono font-bold text-white text-xs">{ttnNumber || cleanTtn}</span>
+                        </div>
+                        <div className="flex justify-between items-center text-[10px] pt-0.5 border-t border-indigo-500/20">
+                          <span className="text-indigo-200">Електронний чек:</span>
+                          <span className="text-emerald-300 font-mono text-[10px] font-semibold">checkbox.ua/check/cb_{(orderId || 'k9x2w1').toLowerCase()}</span>
                         </div>
                         <div className="text-[10px] text-indigo-200">
                           Куди: {cityName ? `${cityName}, ` : ''}{warehouseName || 'Відділення №1'}

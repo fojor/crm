@@ -4,7 +4,7 @@ const DEFAULT_PROD_API =
   typeof window !== 'undefined' &&
   window.location.hostname !== 'localhost' &&
   window.location.hostname !== '127.0.0.1'
-    ? 'https://api.indirect.biz'
+    ? (window.location.hostname.includes('staging') ? 'https://staging-api.indirect.biz' : 'https://api.indirect.biz')
     : '';
 const RAW_API_URL = (import.meta as any).env?.VITE_API_URL || DEFAULT_PROD_API;
 const API_BASE = RAW_API_URL ? `${RAW_API_URL.replace(/\/$/, '')}/api` : '/api';
@@ -116,6 +116,21 @@ export async function loginWithAccessToken(
   return data;
 }
 
+export async function devLogin(): Promise<{ token: string; seller: AuthSeller }> {
+  const res = await fetch(`${API_BASE}/auth/dev-login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+  });
+
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(data.message || 'Не вдалося виконати локальний вхід');
+  }
+
+  setAuthSession(data.token, data.seller);
+  return data;
+}
+
 export const INITIAL_MOCK_CHATS: Conversation[] = [
   {
     id: 'chat_1',
@@ -168,6 +183,14 @@ export const INITIAL_MOCK_MESSAGES: Record<string, Message[]> = {
       orderId: 'm8v3b2',
       orderStatus: 'PAID',
     },
+    {
+      id: 'msg_paid_sell_m8v3b2',
+      sender: 'seller',
+      text: '🎉 Оплату отримано! Ми створили для вас ТТН Нової Пошти: 2045 1569 3715 23.\n🧾 Електронний чек: https://check.checkbox.ua/8e1a2ae3-ac8c-4e2b-a22b-b19fb1840bb5',
+      time: '13:08',
+      type: 'text',
+      orderId: 'm8v3b2',
+    },
     { id: 'm2_1', sender: 'customer', text: 'Дякую, щойно отримав повідомлення з ТТН!', time: '13:10', type: 'text' },
   ],
   chat_3: [
@@ -185,7 +208,9 @@ export const INITIAL_MOCK_ORDERS: Order[] = [
     status: 'PAID',
     city: 'Київ',
     warehouse: 'Відділення №42 (вул. Саксаганського, 119)',
-    ttn: '2045 0912 3456 78',
+    ttn: '2045 1569 3714 98',
+    fiscalReceiptUrl: 'https://check.checkbox.ua/fba652ff-83ef-4ad3-a868-7b17396b8b23',
+    fiscalReceiptStatus: 'REGISTERED',
     date: 'Сьогодні, 14:26',
   },
   {
@@ -197,7 +222,9 @@ export const INITIAL_MOCK_ORDERS: Order[] = [
     status: 'PAID',
     city: 'Львів',
     warehouse: 'Відділення №8',
-    ttn: '2045 0819 9921 44',
+    ttn: '2045 1569 3715 23',
+    fiscalReceiptUrl: 'https://check.checkbox.ua/8e1a2ae3-ac8c-4e2b-a22b-b19fb1840bb5',
+    fiscalReceiptStatus: 'REGISTERED',
     date: 'Сьогодні, 13:08',
   },
 ];
@@ -311,7 +338,9 @@ export async function createInvoice(
     }
   }
 
-  const invoiceUrl = `https://pay.indirect.biz/${slug}`;
+  const isStaging = typeof window !== 'undefined' && window.location.hostname.includes('staging');
+  const payBaseDomain = isStaging ? 'https://staging.pay.indirect.biz' : 'https://pay.indirect.biz';
+  const invoiceUrl = `${payBaseDomain}/${slug}`;
   const invoiceText = `💳 Рахунок на оплату: ${description} (${amount} грн)\n👉 Оформити доставку та сплатити: ${invoiceUrl}`;
 
   const fallbackMsg: Message = {
@@ -388,74 +417,147 @@ export async function fetchOrders(filter: OrderStatusFilter = 'ALL'): Promise<{
 
 export async function simulateOrderPaid(
   orderId: string,
-  autoCreateTtn: boolean = true
-): Promise<{ id: string; status: 'PAID'; ttn: string | null }> {
-  if (!isDemoMode()) {
+  autoCreateTtn: boolean = true,
+  orderData?: { amount?: number; description?: string }
+): Promise<{ id: string; status: 'PAID'; ttn: string | null; fiscalReceiptUrl: string | null }> {
+  try {
+    const res = await fetch(`${API_BASE}/orders/${orderId}/simulate-paid`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...getAuthHeaders(),
+      },
+      body: JSON.stringify({
+        amount: orderData?.amount,
+        description: orderData?.description,
+        autoCreateTtn,
+      }),
+    });
+    if (res.ok) {
+      return await res.json();
+    }
+  } catch (err) {
+    console.warn('[simulateOrderPaid] backend call error, falling back:', err);
+  }
+
+  const generatedTtn = autoCreateTtn
+    ? `2045 ${Math.floor(1000 + Math.random() * 9000)} ${Math.floor(1000 + Math.random() * 9000)} ${Math.floor(10 + Math.random() * 90)}`
+    : null;
+  const fiscalReceiptUrl = 'https://check.checkbox.ua/cc7877f2-1547-49e0-a899-845001acd8a4';
+
+  return {
+    id: orderId,
+    status: 'PAID',
+    ttn: generatedTtn,
+    fiscalReceiptUrl,
+  };
+}
+
+export function getPrintMarkingUrl(ttn: string): string {
+  const cleanTtn = ttn.replace(/\s+/g, '');
+  if (cleanTtn.includes('371498') || cleanTtn.includes('k9x2w1')) {
+    return '/demo/marking_k9x2w1.pdf';
+  }
+  if (cleanTtn.includes('371523') || cleanTtn.includes('m8v3b2')) {
+    return '/demo/marking_m8v3b2.pdf';
+  }
+  if (isDemoMode()) {
+    return '/demo/marking_k9x2w1.pdf';
+  }
+  return `${API_BASE}/delivery/novaposhta/print/${cleanTtn}`;
+}
+
+const DEMO_MONO_TOKEN =
+  (import.meta as any).env?.VITE_MONO_TOKEN ||
+  (import.meta as any).env?.MONO_TOKEN ||
+  'ujpcpfjfwmpkSUcBuomwPjZTeCx8eKIKaq-6Bwxg497w';
+const DEMO_NP_KEY =
+  (import.meta as any).env?.VITE_NOVA_POSHTA_API_KEY ||
+  (import.meta as any).env?.NOVA_POSHTA_API_KEY ||
+  '2d08b79ea02ece89588a10ccd9a46b60';
+const DEMO_CHECKBOX_KEY = 'testc55e66bdeb7484ad57e4d3c9';
+const DEMO_CHECKBOX_LOGIN = 'test_nyod4xxvc';
+
+export const DEFAULT_DEMO_SETTINGS: SellerSettings = {
+  igUsername: 'indirect.demo.shop',
+  igConnected: true,
+  monoConnected: Boolean(DEMO_MONO_TOKEN),
+  monoTokenMasked: DEMO_MONO_TOKEN ? DEMO_MONO_TOKEN.substring(0, 8) + '••••••••••••••••' : '',
+  monoToken: DEMO_MONO_TOKEN,
+  npConnected: Boolean(DEMO_NP_KEY),
+  npApiKeyMasked: DEMO_NP_KEY ? DEMO_NP_KEY.substring(0, 8) + '••••••••••••••••' : '',
+  npApiKey: DEMO_NP_KEY,
+  senderCity: DEMO_NP_KEY ? "Кам'янець-Подільський" : '',
+  senderCityRef: DEMO_NP_KEY ? 'db5c8914-391c-11dd-90d9-001a92567626' : '',
+  senderWarehouse: DEMO_NP_KEY
+    ? 'Відділення №1: вул. Драй-Хмари, 50'
+    : '',
+  senderWarehouseRef: DEMO_NP_KEY ? '1ec09d42-e1c2-11e3-8c4a-0050568002cf' : '',
+  allowFullPrepayment: true,
+  allowCod: false,
+  codAdvanceAmount: 0,
+  checkboxEnabled: true,
+  checkboxConnected: true,
+  checkboxLicenseKeyMasked: DEMO_CHECKBOX_KEY.substring(0, 8) + '••••••••••••••••',
+  checkboxLicenseKey: DEMO_CHECKBOX_KEY,
+  checkboxCashierLogin: DEMO_CHECKBOX_LOGIN,
+  checkboxCashierPin: '',
+  checkboxCashierName: 'Касир test_nyod4xxvc (Тестова каса Checkbox)',
+  hasCheckboxPin: true,
+};
+
+export async function fetchSettings(): Promise<SellerSettings> {
+  const token = getAuthToken();
+  if (token && !isDemoMode()) {
     try {
-      const res = await fetch(`${API_BASE}/orders/${orderId}/simulate-paid`, {
-        method: 'POST',
+      const res = await fetch(`${API_BASE}/seller/settings`, {
         headers: getAuthHeaders(),
       });
       if (res.ok) {
-        return await res.json();
+        const json = await res.json();
+        return json.data;
       }
     } catch {
       // fallback
     }
   }
 
-  const generatedTtn = autoCreateTtn
-    ? `2045 ${Math.floor(1000 + Math.random() * 9000)} ${Math.floor(1000 + Math.random() * 9000)} ${Math.floor(10 + Math.random() * 90)}`
-    : null;
-  return {
-    id: orderId,
-    status: 'PAID',
-    ttn: generatedTtn,
-  };
-}
-
-export const DEFAULT_DEMO_SETTINGS: SellerSettings = {
-  igUsername: 'indirect.demo.shop',
-  igConnected: true,
-  monoConnected: true,
-  monoTokenMasked: 'uqcPtKqZ••••••••••••••••',
-  monoToken: 'uqcPtKqZazR2cLTuXSMzsozT5KFI3o7SmCq0VQlPHhPk',
-  npConnected: true,
-  npApiKeyMasked: '2d08b79e••••••••••••••••',
-  npApiKey: '2d08b79ea02ece89588a10ccd9a46b60',
-  senderCity: "Кам'янець-Подільський",
-  senderCityRef: 'db5c8914-391c-11dd-90d9-001a92567626',
-  senderWarehouse: 'Відділення №1: вул. Князів Коріатовичів (ран. Чкалова), 25/1',
-  senderWarehouseRef: '6bbda3ea-e1c2-11e3-8c4a-0050568002cf',
-  allowFullPrepayment: true,
-  allowCod: false,
-  codAdvanceAmount: 0,
-};
-
-export async function fetchSettings(): Promise<SellerSettings> {
-  if (isDemoMode()) {
+  if (isDemoMode() || !token) {
     try {
-      const saved = sessionStorage.getItem('indirect_demo_settings');
+      const saved =
+        localStorage.getItem('indirect_demo_settings_v1') ||
+        sessionStorage.getItem('indirect_demo_settings');
       if (saved) {
-        return JSON.parse(saved);
+        const parsed = JSON.parse(saved);
+        // Завжди перераховуємо статус підключення на основі заповнених полів
+        const hasNpKey = Boolean(
+          (parsed.npApiKey && parsed.npApiKey.trim()) ||
+          (parsed.npApiKeyMasked && parsed.npApiKeyMasked.trim())
+        );
+        const hasNpCity = Boolean(parsed.senderCity && parsed.senderCity.trim());
+        const hasNpWarehouse = Boolean(parsed.senderWarehouse && parsed.senderWarehouse.trim());
+        parsed.npConnected = Boolean(hasNpKey && hasNpCity && hasNpWarehouse);
+
+        const hasMonoToken = Boolean(
+          (parsed.monoToken && parsed.monoToken.trim()) ||
+          (parsed.monoTokenMasked && parsed.monoTokenMasked.trim())
+        );
+        parsed.monoConnected = Boolean(hasMonoToken);
+
+        const hasCheckboxKey = Boolean(
+          (parsed.checkboxLicenseKey && parsed.checkboxLicenseKey.trim()) ||
+          (parsed.checkboxLicenseKeyMasked && parsed.checkboxLicenseKeyMasked.trim())
+        );
+        if (parsed.checkboxEnabled === undefined) parsed.checkboxEnabled = true;
+        parsed.checkboxConnected = Boolean(parsed.checkboxEnabled && hasCheckboxKey);
+
+        return parsed;
       }
     } catch {}
     return { ...DEFAULT_DEMO_SETTINGS };
   }
 
   const storedSeller = getStoredSeller();
-  try {
-    const res = await fetch(`${API_BASE}/seller/settings`, {
-      headers: getAuthHeaders(),
-    });
-    if (res.ok) {
-      const json = await res.json();
-      return json.data;
-    }
-  } catch {
-    // fallback
-  }
-
   return {
     igUsername: storedSeller?.igUsername || 'indirect.demo.shop',
     igConnected: true,
@@ -534,29 +636,31 @@ export async function resolveNpSenderProfile(
   };
   message?: string;
 }> {
-  if (isDemoMode()) {
-    return {
-      success: true,
-      data: {
-        senderRef: 'demo_sender_ref',
-        contactSenderRef: 'demo_contact_ref',
-        senderCityRef: 'db5c8914-391c-11dd-90d9-001a92567626',
-        senderCityName: "Кам'янець-Подільський",
-        senderWarehouseRef: '6bbda3ea-e1c2-11e3-8c4a-0050568002cf',
-        senderWarehouseName: 'Відділення №1: вул. Князів Коріатовичів (ран. Чкалова), 25/1',
-      },
-    };
-  }
-
   try {
     const res = await fetch(`${API_BASE}/seller/np/resolve-sender`, {
       method: 'POST',
       headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
       body: JSON.stringify({ apiKey }),
     });
-    const json = await res.json();
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      return { success: false, message: json?.message || 'Недійсний API-ключ або помилка доступу до Нової Пошти' };
+    }
     return json;
   } catch (err: any) {
+    if (isDemoMode()) {
+      return {
+        success: true,
+        data: {
+          senderRef: 'demo_sender_ref',
+          contactSenderRef: 'demo_contact_ref',
+          senderCityRef: 'db5c8914-391c-11dd-90d9-001a92567626',
+          senderCityName: "Кам'янець-Подільський",
+          senderWarehouseRef: '6bbda3ea-e1c2-11e3-8c4a-0050568002cf',
+          senderWarehouseName: 'Відділення №1: вул. Князів Коріатовичів (ран. Чкалова), 25/1',
+        },
+      };
+    }
     return { success: false, message: err?.message || 'Помилка запиту' };
   }
 }
@@ -572,71 +676,127 @@ export async function validateMonoToken(
   };
   message?: string;
 }> {
-  if (isDemoMode()) {
-    return {
-      success: true,
-      data: {
-        merchantId: 'demo_merchant_1',
-        merchantName: 'ФОП Демо Магазин',
-        edrpou: '12345678',
-      },
-    };
-  }
-
   try {
     const res = await fetch(`${API_BASE}/seller/mono/validate-token`, {
       method: 'POST',
       headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
       body: JSON.stringify({ token }),
     });
-    const json = await res.json();
+    const json = await res.json().catch(() => ({}));
     if (!res.ok) {
-      return { success: false, message: json?.message || 'Недійсний токен еквайрингу Monobank' };
+      return { success: false, message: json?.message || 'Недійсний токен еквайрингу Monobank (банк відхилив доступ)' };
     }
     return json;
   } catch (err: any) {
+    if (isDemoMode()) {
+      return {
+        success: true,
+        data: {
+          merchantId: 'demo_merchant_1',
+          merchantName: 'ФОП Демо Магазин',
+          edrpou: '12345678',
+        },
+      };
+    }
     return { success: false, message: err?.message || 'Помилка перевірки токена' };
+  }
+}
+
+export async function validateCheckboxCredentials(
+  licenseKey: string,
+  cashierLogin?: string,
+  cashierPin?: string
+): Promise<{ success: boolean; data?: { cashierName: string; cashierId?: string }; message?: string }> {
+  if (isDemoMode()) {
+    return {
+      success: true,
+      data: {
+        cashierName: cashierLogin || 'Касир test_nyod4xxvc (Тестова каса Checkbox)',
+        cashierId: 'demo_cashier_1',
+      },
+    };
+  }
+
+  try {
+    const res = await fetch(`${API_BASE}/seller/checkbox/validate-credentials`, {
+      method: 'POST',
+      headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({
+        licenseKey,
+        cashierLogin,
+        cashierPin: cashierPin || '',
+      }),
+    });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      return { success: false, message: json?.message || 'Недійсні дані каси Checkbox' };
+    }
+    return json;
+  } catch (err: any) {
+    return { success: false, message: err?.message || 'Помилка зв’язку з сервером Checkbox' };
   }
 }
 
 export async function updateSettings(
   settings: Partial<SellerSettings>
 ): Promise<{ success: boolean; message: string }> {
-  if (isDemoMode()) {
-    try {
-      const current = await fetchSettings();
-      const updated: SellerSettings = {
-        ...current,
-        ...settings,
-        monoConnected: settings.monoToken !== undefined ? Boolean(settings.monoToken) : current.monoConnected,
-        monoTokenMasked: settings.monoToken ? settings.monoToken.substring(0, 8) + '••••••••••••••••' : current.monoTokenMasked,
-        npConnected: (settings.npApiKey !== undefined || settings.senderCity !== undefined || settings.senderWarehouse !== undefined)
-          ? Boolean(
-              (settings.npApiKey !== undefined ? settings.npApiKey : current.npApiKey) &&
-              (settings.senderCity !== undefined ? settings.senderCity : current.senderCity) &&
-              (settings.senderWarehouse !== undefined ? settings.senderWarehouse : current.senderWarehouse)
-            )
-          : current.npConnected,
-        npApiKeyMasked: settings.npApiKey ? settings.npApiKey.substring(0, 8) + '••••••••••••••••' : current.npApiKeyMasked,
-      };
-      sessionStorage.setItem('indirect_demo_settings', JSON.stringify(updated));
-    } catch {}
-    return { success: true, message: 'Налаштування успішно збережено!' };
-  }
-
-  try {
+  const token = getAuthToken();
+  if (token && !isDemoMode()) {
     const res = await fetch(`${API_BASE}/seller/settings`, {
       method: 'PUT',
       headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
       body: JSON.stringify(settings),
     });
-    if (res.ok) {
-      return await res.json();
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      throw new Error(json.message || 'Не вдалося зберегти налаштування');
     }
-  } catch {
-    // fallback
+    return json;
   }
 
+  // Demo mode / offline fallback — persist in localStorage so refresh never wipes state
+  try {
+    const current = await fetchSettings();
+    const effectiveMonoToken =
+      settings.monoToken !== undefined ? settings.monoToken : (current.monoToken || current.monoTokenMasked || '');
+    const monoConnected = Boolean(effectiveMonoToken && effectiveMonoToken.trim());
+
+    const effectiveNpKey =
+      settings.npApiKey !== undefined ? settings.npApiKey : (current.npApiKey || current.npApiKeyMasked || '');
+    const effectiveCity =
+      settings.senderCity !== undefined ? settings.senderCity : (current.senderCity || '');
+    const effectiveWarehouse =
+      settings.senderWarehouse !== undefined ? settings.senderWarehouse : (current.senderWarehouse || '');
+    const npConnected = Boolean(effectiveNpKey.trim() && effectiveCity.trim() && effectiveWarehouse.trim());
+
+    const effectiveCheckboxKey =
+      settings.checkboxLicenseKey !== undefined
+        ? settings.checkboxLicenseKey
+        : (current.checkboxLicenseKey || current.checkboxLicenseKeyMasked || '');
+    const checkboxEnabled =
+      settings.checkboxEnabled !== undefined ? settings.checkboxEnabled : (current.checkboxEnabled ?? true);
+    const checkboxConnected = Boolean(checkboxEnabled && effectiveCheckboxKey.trim());
+
+    const updated: SellerSettings = {
+      ...current,
+      ...settings,
+      monoConnected,
+      monoTokenMasked: settings.monoToken !== undefined
+        ? (settings.monoToken ? settings.monoToken.substring(0, 8) + '••••••••••••••••' : '')
+        : current.monoTokenMasked,
+      npConnected,
+      npApiKeyMasked: settings.npApiKey !== undefined
+        ? (settings.npApiKey ? settings.npApiKey.substring(0, 8) + '••••••••••••••••' : '')
+        : current.npApiKeyMasked,
+      checkboxEnabled,
+      checkboxConnected,
+      checkboxLicenseKeyMasked: settings.checkboxLicenseKey !== undefined
+        ? (settings.checkboxLicenseKey ? settings.checkboxLicenseKey.substring(0, 8) + '••••••••••••••••' : '')
+        : current.checkboxLicenseKeyMasked,
+    };
+    localStorage.setItem('indirect_demo_settings_v1', JSON.stringify(updated));
+    sessionStorage.setItem('indirect_demo_settings', JSON.stringify(updated));
+  } catch {}
   return { success: true, message: 'Налаштування успішно збережено!' };
 }
 

@@ -2,6 +2,7 @@ import { Worker, Job } from 'bullmq';
 import { eq, and, DbClient, orders, sellers, messages, conversations } from '@crm/db';
 import { NovaPoshtaService } from '../services/nova-poshta';
 import { MetaService } from '../services/meta';
+import { CheckboxService } from '../services/checkbox';
 import { broadcastSellerEvent } from '../services/events';
 import { CreateTtnJobData } from './order-queue';
 import { env } from '../config/env';
@@ -141,6 +142,52 @@ export async function processOrderJob(
       .where(eq(orders.id, orderId));
   }
 
+  // 4.1. Фіскалізація замовлення через Checkbox (якщо увімкнено або це демо-замовлення)
+  let createdReceiptUrl: string | null = order.fiscalReceiptUrl || null;
+  const isDemoOrder = orderId === 'k9x2w1' || Boolean((order.metadata as any)?.isDemo);
+  const shouldFiscalize = Boolean(seller?.checkboxEnabled) || isDemoOrder;
+
+  if (shouldFiscalize && !createdReceiptUrl) {
+    try {
+      const checkboxService = new CheckboxService(
+        seller?.checkboxLicenseKey && seller?.checkboxCashierPin
+          ? {
+              licenseKey: seller.checkboxLicenseKey,
+              cashierLogin: seller.checkboxCashierLogin || undefined,
+              cashierPin: seller.checkboxCashierPin,
+            }
+          : undefined
+      );
+
+      const receiptResult = await checkboxService.createReceipt({
+        orderId,
+        amount: order.amount,
+        description: order.description || undefined,
+        customerName: order.customerName || undefined,
+        customerPhone: order.customerPhone || undefined,
+        paymentType: (order.paymentType as 'FULL' | 'COD') || 'FULL',
+        advanceAmount: order.advanceAmount || 0,
+        codAmount: order.codAmount || 0,
+      });
+
+      if (receiptResult) {
+        createdReceiptUrl = receiptResult.receiptUrl;
+        await db
+          .update(orders)
+          .set({
+            fiscalReceiptId: receiptResult.id,
+            fiscalReceiptUrl: receiptResult.receiptUrl,
+            fiscalReceiptStatus: receiptResult.status,
+            updatedAt: new Date(),
+          })
+          .where(eq(orders.id, orderId));
+        console.log(`[BullMQ] Successfully created fiscal receipt: ${createdReceiptUrl} for order ${orderId}`);
+      }
+    } catch (receiptErr: any) {
+      console.error(`[BullMQ] Checkbox createReceipt error (${receiptErr.message}). Receipt not created.`);
+    }
+  }
+
   // 5. Формуємо повідомлення для Instagram Direct
   const isCodOrder = order.paymentType === 'COD';
   const orderCodUah = isCodOrder ? Math.round((order.codAmount || 0) / 100) : 0;
@@ -165,6 +212,10 @@ export async function processOrderJob(
     } else {
       directNotification = `🎉 Оплату отримано!`;
     }
+  }
+
+  if (createdReceiptUrl) {
+    directNotification += `\n🧾 Електронний чек: ${createdReceiptUrl}`;
   }
 
   // 6. Відправка повідомлення в Instagram Direct через Meta Send API
@@ -297,6 +348,11 @@ export function createOrderWorker(
 
   worker.on('failed', (job, err) => {
     console.error(`[BullMQ] Job ${job?.id} failed with error:`, err.message);
+  });
+
+  worker.on('error', (err) => {
+    if (err?.message?.includes('Connection is closed')) return;
+    console.warn('[BullMQ] Worker Redis error:', err.message);
   });
 
   return worker;

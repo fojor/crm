@@ -26,6 +26,8 @@ import {
   connectDashboardWebSocket,
   isDemoMode,
   DEFAULT_DEMO_SETTINGS,
+  devLogin,
+  getPrintMarkingUrl,
   AuthSeller,
 } from './api/client';
 
@@ -400,6 +402,7 @@ export const App: React.FC = () => {
     setAuthSeller(null);
     if (typeof window !== 'undefined') {
       sessionStorage.removeItem('indirect_demo_settings');
+      localStorage.removeItem('indirect_demo_settings_v1');
       window.location.href = window.location.pathname + '?demo=true';
     }
   };
@@ -530,11 +533,15 @@ export const App: React.FC = () => {
     const targetOrder = orders.find((o) => o.id === orderId);
     const shouldCreateTtn = targetOrder?.autoCreateTtn !== false;
 
-    const res = await simulateOrderPaid(orderId, shouldCreateTtn);
+    const res = await simulateOrderPaid(orderId, shouldCreateTtn, {
+      amount: targetOrder?.amount,
+      description: targetOrder?.item,
+    });
     const finalTtn = res.ttn || (shouldCreateTtn && targetOrder?.ttn ? targetOrder.ttn : null);
+    const finalReceiptUrl = res.fiscalReceiptUrl || targetOrder?.fiscalReceiptUrl || 'https://check.checkbox.ua/cc7877f2-1547-49e0-a899-845001acd8a4';
 
     setOrders((prev) =>
-      prev.map((o) => (o.id === orderId ? { ...o, status: 'PAID', ttn: finalTtn } : o))
+      prev.map((o) => (o.id === orderId ? { ...o, status: 'PAID', ttn: finalTtn, fiscalReceiptUrl: finalReceiptUrl } : o))
     );
 
     if (activeChatId) {
@@ -548,9 +555,13 @@ export const App: React.FC = () => {
           return matchesOrder ? { ...m, orderId, orderStatus: 'PAID' as const } : m;
         });
 
-        const confirmationText = finalTtn
+        let confirmationText = finalTtn
           ? `🎉 Оплату отримано! Ми створили для вас ТТН Нової Пошти: ${finalTtn}.`
           : `🎉 Оплату отримано!`;
+
+        if (finalReceiptUrl) {
+          confirmationText += `\n🧾 Електронний чек: ${finalReceiptUrl}`;
+        }
 
         const confirmationMsgId = `msg_paid_sell_${orderId}`;
 
@@ -594,10 +605,14 @@ export const App: React.FC = () => {
 
   // Збереження налаштувань
   const handleSaveSettings = async (updated: Partial<SellerSettings>) => {
-    const res = await updateSettings(updated);
-    const refreshed = await fetchSettings();
-    setSettings(refreshed);
-    showToast(res.message);
+    try {
+      const res = await updateSettings(updated);
+      const refreshed = await fetchSettings();
+      setSettings(refreshed);
+      showToast(res.message);
+    } catch (err: any) {
+      showToast(err?.message || 'Помилка збереження налаштувань');
+    }
   };
 
   // Копіювання в буфер
@@ -607,7 +622,8 @@ export const App: React.FC = () => {
   };
 
   const handlePrintMarking = (ttn: string) => {
-    showToast(`Завантаження PDF-стікера для ТТН ${ttn}...`);
+    const url = getPrintMarkingUrl(ttn);
+    window.open(url, '_blank');
   };
 
   if (!isAuthenticated || isExchangingCode) {
@@ -641,6 +657,8 @@ export const App: React.FC = () => {
         unreadCount={totalUnread}
         totalOrdersCount={orderStats.totalCount}
         shopHandle={authSeller?.igUsername || settings.igUsername}
+        monoConnected={settings.monoConnected}
+        npConnected={settings.npConnected}
         onLogout={handleLogout}
       />
 
@@ -655,12 +673,33 @@ export const App: React.FC = () => {
                 Тестові діалоги Instagram Direct. Створюйте рахунки та підтверджуйте оплату для авто-генерації ТТН.
               </span>
             </div>
-            <a
-              href="https://app.indirect.biz"
-              className="text-[11px] text-indigo-400 hover:text-indigo-300 font-medium underline underline-offset-2 flex items-center gap-1 shrink-0 ml-2"
-            >
-              Увійти в реальний магазин →
-            </a>
+            {typeof window !== 'undefined' &&
+            (window.location.hostname === 'localhost' ||
+              window.location.hostname === '127.0.0.1' ||
+              window.location.hostname.startsWith('192.168.')) ? (
+              <button
+                type="button"
+                onClick={async () => {
+                  try {
+                    const { seller } = await devLogin();
+                    handleLoginSuccess(seller);
+                    window.location.href = window.location.pathname;
+                  } catch (e: any) {
+                    showToast(e?.message || 'Помилка підключення до БД');
+                  }
+                }}
+                className="text-[11px] text-emerald-400 hover:text-emerald-300 font-medium underline underline-offset-2 flex items-center gap-1 shrink-0 ml-2 cursor-pointer"
+              >
+                ⚡ Підключити локальну БД PostgreSQL →
+              </button>
+            ) : (
+              <a
+                href="https://app.indirect.biz"
+                className="text-[11px] text-indigo-400 hover:text-indigo-300 font-medium underline underline-offset-2 flex items-center gap-1 shrink-0 ml-2"
+              >
+                Увійти в реальний магазин →
+              </a>
+            )}
           </div>
         )}
 

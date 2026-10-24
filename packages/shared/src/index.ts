@@ -1,5 +1,7 @@
 export type OrderStatus = 'DRAFT' | 'PROCESSING' | 'PAID' | 'FAILED';
 
+export type FiscalReceiptStatus = 'NONE' | 'REGISTERED' | 'RETURNED' | 'FAILED';
+
 export type MessageSenderType = 'CUSTOMER' | 'SELLER' | 'SYSTEM' | 'AI_AGENT';
 
 export interface OrderItemMetadata {

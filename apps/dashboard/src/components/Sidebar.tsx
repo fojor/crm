@@ -7,6 +7,8 @@ interface SidebarProps {
   unreadCount: number;
   totalOrdersCount: number;
   shopHandle: string;
+  monoConnected?: boolean;
+  npConnected?: boolean;
   onLogout?: () => void;
 }
 
@@ -16,6 +18,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
   unreadCount,
   totalOrdersCount,
   shopHandle,
+  monoConnected = false,
+  npConnected = false,
   onLogout,
 }) => {
   return (
@@ -110,7 +114,15 @@ export const Sidebar: React.FC<SidebarProps> = ({
               </svg>
               <span>Налаштування</span>
             </div>
-            <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
+            <span
+              className={`w-2 h-2 rounded-full transition-colors ${
+                monoConnected && npConnected
+                  ? 'bg-emerald-500'
+                  : monoConnected || npConnected
+                  ? 'bg-amber-400'
+                  : 'bg-slate-600'
+              }`}
+            ></span>
           </button>
         </nav>
       </div>
@@ -118,13 +130,33 @@ export const Sidebar: React.FC<SidebarProps> = ({
       {/* Нижня плашка швидкого статусу інтеграцій та виходу */}
       <div className="space-y-2">
         <div className="p-3 bg-slate-800/40 border border-slate-800 rounded-2xl space-y-2 text-xs">
-          <div className="flex items-center justify-between text-slate-400">
-            <span>Nova Poshta API:</span>
-            <span className="text-emerald-400 font-medium">Активно</span>
-          </div>
-          <div className="flex items-center justify-between text-slate-400">
+          <div data-testid="sidebar-monobank-status" className="flex items-center justify-between text-slate-400">
             <span>Monobank:</span>
-            <span className="text-emerald-400 font-medium">Підключено</span>
+            {monoConnected ? (
+              <span className="text-emerald-400 font-medium flex items-center gap-1.5">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+                Підключено
+              </span>
+            ) : (
+              <span className="text-slate-500 font-medium flex items-center gap-1.5">
+                <span className="w-1.5 h-1.5 rounded-full bg-slate-600"></span>
+                Не підключено
+              </span>
+            )}
+          </div>
+          <div data-testid="sidebar-novaposhta-status" className="flex items-center justify-between text-slate-400">
+            <span>Нова Пошта:</span>
+            {npConnected ? (
+              <span className="text-emerald-400 font-medium flex items-center gap-1.5">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+                Підключено
+              </span>
+            ) : (
+              <span className="text-slate-500 font-medium flex items-center gap-1.5">
+                <span className="w-1.5 h-1.5 rounded-full bg-slate-600"></span>
+                Не підключено
+              </span>
+            )}
           </div>
         </div>
         {onLogout && (

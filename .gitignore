@@ -1,3 +1,7 @@
+# Testing & Reports
+playwright-report/
+test-results/
+
 # Dependencies
 node_modules/
 .pnpm-store/

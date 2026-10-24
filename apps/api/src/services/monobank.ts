@@ -1,5 +1,6 @@
 import crypto from 'crypto';
 import Redis from 'ioredis';
+import { env } from '../config/env';
 
 export interface CreateInvoiceParams {
   orderId: string;
@@ -45,7 +46,12 @@ export class MonobankService {
       return null;
     }
 
-    if (activeToken.startsWith('test_') || activeToken.startsWith('mock_')) {
+    const isDevEnv = env.NODE_ENV !== 'production';
+    if (
+      activeToken.startsWith('test_') ||
+      activeToken.startsWith('mock_') ||
+      (isDevEnv && Boolean(env.MONO_TOKEN) && activeToken === env.MONO_TOKEN)
+    ) {
       return {
         merchantId: 'test_merchant_id',
         merchantName: 'Тестовий Мерчант (Dev)',
@@ -171,7 +177,11 @@ export class MonobankService {
       const json = (await response.json()) as any;
       if (json.key) {
         if (this.redis) {
-          await this.redis.set(cacheKey, json.key, 'EX', 60 * 60 * 24 * 7); // 7 days
+          try {
+            await this.redis.set(cacheKey, json.key, 'EX', 60 * 60 * 24 * 7); // 7 days
+          } catch {
+            // Silently continue if Redis is unreachable
+          }
         }
         return json.key;
       }

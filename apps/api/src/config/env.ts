@@ -15,8 +15,13 @@ const envSchema = z.object({
   META_APP_ID: z.string().optional(),
   META_APP_SECRET: z.string().optional(),
   META_VERIFY_TOKEN: z.string().default('dev_verify_token_123'),
-  NOVA_POSHTA_API_KEY: z.string().default('2d08b79ea02ece89588a10ccd9a46b60'),
-  MONO_TOKEN: z.string().default('uqcPtKqZazR2cLTuXSMzsozT5KFI3o7SmCq0VQlPHhPk'),
+  NOVA_POSHTA_API_KEY: z.string().optional().default(''),
+  MONO_TOKEN: z.string().optional().default(''),
+  
+  // Checkbox (ПРРО)
+  CHECKBOX_LICENSE_KEY: z.string().optional().default(''),
+  CHECKBOX_CASHIER_LOGIN: z.string().optional().default(''),
+  CHECKBOX_CASHIER_PIN: z.string().optional().default(''),
   
   // Сповіщення про заявки та зворотний зв'язок (Email / Telegram)
   ADMIN_EMAIL: z.string().optional(),

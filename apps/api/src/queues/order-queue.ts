@@ -26,3 +26,8 @@ export const orderQueue = new Queue<CreateTtnJobData>('order-processing', {
     },
   },
 });
+
+orderQueue.on('error', (err) => {
+  if (err?.message?.includes('Connection is closed')) return;
+  console.warn('[BullMQ:orderQueue] Redis error:', err.message);
+});

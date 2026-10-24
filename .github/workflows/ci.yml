@@ -1,0 +1,208 @@
+name: CI & Quality Assurance
+
+on:
+  pull_request:
+    branches: [main, staging]
+  push:
+    branches: [staging, main]
+  workflow_dispatch:
+
+jobs:
+  validate:
+    name: Type Check & Unit Tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js & pnpm
+        uses: pnpm/action-setup@v3
+        with:
+          version: 12.11.2
+
+      - name: Install Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: 'pnpm'
+
+      - name: Install Dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: TypeScript Check
+        run: pnpm check-types
+
+      - name: Unit Tests (Vitest)
+        run: pnpm test
+
+  e2e:
+    name: Playwright E2E Tests
+    needs: validate
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js & pnpm
+        uses: pnpm/action-setup@v3
+        with:
+          version: 12.11.2
+
+      - name: Install Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: 'pnpm'
+
+      - name: Install Dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Cache Playwright Browsers
+        uses: actions/cache@v4
+        id: playwright-cache
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-${{ hashFiles('**/pnpm-lock.yaml') }}
+
+      - name: Install Playwright Browsers
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
+        run: pnpm exec playwright install --with-deps chromium webkit
+
+      - name: Install Playwright OS Dependencies
+        run: pnpm exec playwright install-deps chromium webkit
+
+      - name: Run Playwright Tests
+        env:
+          CI: true
+        run: pnpm test:e2e
+
+      - name: Upload Test Report (on failure)
+        uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report
+          path: apps/e2e/playwright-report/
+          retention-days: 7
+
+  deploy-staging:
+    name: Deploy to Staging (Coolify)
+    needs: [validate, e2e]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/staging' && success()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger Staging Coolify Webhook
+        run: |
+          if [ -z "${{ secrets.COOLIFY_STAGING_DEPLOY_WEBHOOK }}" ]; then
+            echo "Error: COOLIFY_STAGING_DEPLOY_WEBHOOK secret is not set in GitHub Secrets."
+            exit 1
+          fi
+
+          AUTH_HEADER=""
+          if [ -n "${{ secrets.COOLIFY_TOKEN }}" ]; then
+            AUTH_HEADER="Authorization: Bearer ${{ secrets.COOLIFY_TOKEN }}"
+          fi
+
+          echo "Triggering staging deployment in Coolify..."
+          if [ -n "$AUTH_HEADER" ]; then
+            response=$(curl -s -w "\n%{http_code}" -X POST "${{ secrets.COOLIFY_STAGING_DEPLOY_WEBHOOK }}" -H "$AUTH_HEADER" -H "Accept: application/json")
+          else
+            response=$(curl -s -w "\n%{http_code}" -X POST "${{ secrets.COOLIFY_STAGING_DEPLOY_WEBHOOK }}" -H "Accept: application/json")
+          fi
+
+          http_code=$(echo "$response" | tail -n1)
+          body=$(echo "$response" | sed '$d')
+
+          echo "Response body: $body"
+          echo "HTTP Status Code: $http_code"
+
+          if [ "$http_code" -ge 200 ] && [ "$http_code" -lt 300 ]; then
+            echo "Staging deployment successfully triggered!"
+          else
+            echo "Failed to trigger staging deployment. HTTP status: $http_code"
+            exit 1
+          fi
+
+  smoke-staging:
+    name: Staging Post-Deploy Smoke Check
+    needs: deploy-staging
+    if: github.event_name == 'push' && github.ref == 'refs/heads/staging' && success()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Wait & Verify Staging Services Health
+        run: |
+          echo "Waiting for Staging services to deploy on Coolify & Cloudflare..."
+
+          API_URL="https://staging-api.indirect.biz/api/health"
+          APP_URL="https://staging.app.indirect.biz"
+          PAY_URL="https://staging.pay.indirect.biz/k9x2w1?demo=true"
+          LANDING_URL="https://staging.indirect.biz"
+
+          check_endpoint() {
+            local url=$1
+            local name=$2
+            local max_attempts=18 # 18 attempts * 10s = 3 minutes
+            local attempt=1
+
+            echo "🔍 Checking $name ($url)..."
+            while [ $attempt -le $max_attempts ]; do
+              http_code=$(curl -s -L -o /dev/null -w "%{http_code}" -H "Sec-Fetch-Mode: navigate" -H "Accept: text/html,application/json" "$url" || true)
+              if [ "$http_code" = "200" ]; then
+                echo "✅ $name is LIVE! (HTTP 200)"
+                return 0
+              fi
+              echo "⏳ [$attempt/$max_attempts] $name returned HTTP $http_code. Retrying in 10s..."
+              sleep 10
+              attempt=$((attempt + 1))
+            done
+
+            echo "❌ $name failed healthcheck after $max_attempts attempts."
+            return 1
+          }
+
+          # Give Coolify 20 seconds to begin rollout
+          sleep 20
+
+          check_endpoint "$API_URL" "Staging Backend API" || exit 1
+          check_endpoint "$APP_URL" "Staging Dashboard CRM" || exit 1
+          check_endpoint "$PAY_URL" "Staging Checkout" || exit 1
+          check_endpoint "$LANDING_URL" "Staging Landing" || exit 1
+
+          echo "🎉 All Staging endpoints are healthy and responding with HTTP 200!"
+
+  deploy-production:
+    name: Deploy to Production (Coolify)
+    needs: [validate, e2e]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && success()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger Production Coolify Webhook
+        run: |
+          if [ -z "${{ secrets.COOLIFY_DEPLOY_WEBHOOK }}" ]; then
+            echo "Error: COOLIFY_DEPLOY_WEBHOOK secret is not set in GitHub Secrets."
+            exit 1
+          fi
+
+          AUTH_HEADER=""
+          if [ -n "${{ secrets.COOLIFY_TOKEN }}" ]; then
+            AUTH_HEADER="Authorization: Bearer ${{ secrets.COOLIFY_TOKEN }}"
+          fi
+
+          echo "Triggering production deployment in Coolify..."
+          if [ -n "$AUTH_HEADER" ]; then
+            response=$(curl -s -w "\n%{http_code}" -X POST "${{ secrets.COOLIFY_DEPLOY_WEBHOOK }}" -H "$AUTH_HEADER" -H "Accept: application/json")
+          else
+            response=$(curl -s -w "\n%{http_code}" -X POST "${{ secrets.COOLIFY_DEPLOY_WEBHOOK }}" -H "Accept: application/json")
+          fi
+
+          http_code=$(echo "$response" | tail -n1)
+          body=$(echo "$response" | sed '$d')
+
+          echo "Response body: $body"
+          echo "HTTP Status Code: $http_code"
+
+          if [ "$http_code" -ge 200 ] && [ "$http_code" -lt 300 ]; then
+            echo "Production deployment successfully triggered!"
+          else
+            echo "Failed to trigger production deployment. HTTP status: $http_code"
+            exit 1
+          fi

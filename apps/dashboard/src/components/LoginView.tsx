@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import {
   getInstagramOAuthUrl,
   loginWithAccessToken,
+  devLogin,
   AuthSeller,
 } from '../api/client';
 
@@ -21,6 +22,26 @@ export const LoginView: React.FC<LoginViewProps> = ({
   const [accessToken, setAccessToken] = useState('');
   const [localError, setLocalError] = useState<string | null>(null);
   const [isSubmittingToken, setIsSubmittingToken] = useState(false);
+  const [isSubmittingDev, setIsSubmittingDev] = useState(false);
+
+  const isLocalhost =
+    typeof window !== 'undefined' &&
+    (window.location.hostname === 'localhost' ||
+      window.location.hostname === '127.0.0.1' ||
+      window.location.hostname.startsWith('192.168.'));
+
+  const handleDevLogin = async () => {
+    setLocalError(null);
+    setIsSubmittingDev(true);
+    try {
+      const { seller } = await devLogin();
+      onLoginSuccess(seller);
+    } catch (err: any) {
+      setLocalError(err?.message || 'Не вдалося виконати локальний вхід');
+    } finally {
+      setIsSubmittingDev(false);
+    }
+  };
 
   const handleInstagramOAuth = async () => {
     setLocalError(null);
@@ -91,6 +112,25 @@ export const LoginView: React.FC<LoginViewProps> = ({
               <div className="p-3.5 rounded-2xl bg-rose-500/10 border border-rose-500/30 text-xs text-rose-300 leading-relaxed">
                 {displayError}
               </div>
+            )}
+
+            {/* Локальний вхід для розробки (доступний на localhost) */}
+            {isLocalhost && (
+              <button
+                type="button"
+                onClick={handleDevLogin}
+                disabled={isSubmittingDev}
+                className="w-full py-3 px-5 rounded-2xl font-bold text-xs text-white bg-indigo-600 hover:bg-indigo-500 active:scale-[0.99] transition-all shadow-lg shadow-indigo-600/25 flex items-center justify-center gap-2 disabled:opacity-60"
+              >
+                {isSubmittingDev ? (
+                  <span>Підключаємось до локальної БД...</span>
+                ) : (
+                  <>
+                    <span>⚡</span>
+                    <span>Увійти в локальну CRM (База даних PostgreSQL)</span>
+                  </>
+                )}
+              </button>
             )}
 
             {/* Основна кнопка входу через Instagram OAuth */}

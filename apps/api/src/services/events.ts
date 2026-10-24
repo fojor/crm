@@ -28,6 +28,15 @@ export function initEventBus() {
     publisher = new Redis(env.REDIS_URL, { maxRetriesPerRequest: null, lazyConnect: true });
     subscriber = new Redis(env.REDIS_URL, { maxRetriesPerRequest: null, lazyConnect: true });
 
+    publisher.on('error', (err) => {
+      if (err?.message?.includes('Connection is closed')) return;
+      console.warn('[EventBus] Redis publisher error:', err?.message);
+    });
+    subscriber.on('error', (err) => {
+      if (err?.message?.includes('Connection is closed')) return;
+      console.warn('[EventBus] Redis subscriber error:', err?.message);
+    });
+
     publisher.connect().catch((err) => {
       console.warn('[EventBus] Redis publisher connect error:', err?.message);
     });

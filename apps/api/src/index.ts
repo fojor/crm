@@ -1,7 +1,14 @@
 import { buildServer } from './server';
 import { env } from './config/env';
+import { runMigrations } from '@crm/db';
 
 async function main() {
+  try {
+    await runMigrations(env.DATABASE_URL);
+  } catch (err) {
+    console.warn('Database auto-migration warning (skipped or already up-to-date):', err);
+  }
+
   const server = await buildServer();
 
   try {

@@ -314,5 +314,10 @@ export function createMetaWorker(db: DbClient): Worker<MetaWebhookPayload> {
     console.error(`[BullMQ:meta-worker] Job ${job?.id} failed with error:`, err.message);
   });
 
+  worker.on('error', (err) => {
+    if (err?.message?.includes('Connection is closed')) return;
+    console.warn('[BullMQ:meta-worker] Worker Redis error:', err.message);
+  });
+
   return worker;
 }

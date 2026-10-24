@@ -39,6 +39,8 @@ export interface Order {
   city: string;
   warehouse: string;
   ttn: string | null;
+  fiscalReceiptUrl?: string | null;
+  fiscalReceiptStatus?: 'NONE' | 'REGISTERED' | 'RETURNED' | 'FAILED';
   autoCreateTtn?: boolean;
   paymentType?: 'FULL' | 'COD';
   advanceAmount?: number;
@@ -77,4 +79,12 @@ export interface SellerSettings {
   allowFullPrepayment: boolean;
   allowCod: boolean;
   codAdvanceAmount: number;
+  checkboxEnabled?: boolean;
+  checkboxConnected?: boolean;
+  checkboxLicenseKeyMasked?: string;
+  checkboxLicenseKey?: string;
+  checkboxCashierLogin?: string;
+  checkboxCashierPin?: string;
+  checkboxCashierName?: string;
+  hasCheckboxPin?: boolean;
 }

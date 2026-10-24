@@ -83,4 +83,115 @@ describe('SettingsView Component', () => {
     expect(screen.getByText('Ви дійсно хочете видалити акаунт?')).toBeInTheDocument();
     expect(screen.getByPlaceholderText('ВИДАЛИТИ')).toBeInTheDocument();
   });
+
+  it('allows clearing the Monobank token and saves empty string to delete token', async () => {
+    const onSaveMock = vi.fn();
+    render(<SettingsView {...defaultProps} onSave={onSaveMock} />);
+
+    await waitFor(() => {
+      expect(screen.getByDisplayValue(mockSettings.monoTokenMasked!)).toBeInTheDocument();
+    });
+
+    // Очищаємо поле токена Monobank кнопкою швидкого очищення
+    const clearBtn = screen.getByTitle('Очистити токен Monobank');
+    fireEvent.click(clearBtn);
+
+    const monoInput = screen.getByPlaceholderText('Введіть токен інтернет-еквайрингу');
+    expect(monoInput).toHaveValue('');
+
+    // Поки кнопку не натиснуто, onSaveMock не викликався
+    expect(onSaveMock).not.toHaveBeenCalled();
+
+    // Кнопка збереження повинна стати активною
+    const saveBtn = screen.getByRole('button', { name: 'Зберегти зміни' });
+    expect(saveBtn).not.toBeDisabled();
+
+    // Натискаємо зберегти
+    fireEvent.click(saveBtn);
+
+    expect(onSaveMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        monoToken: '',
+      })
+    );
+  });
+
+  it('allows clearing Nova Poshta API key and saves empty string to disconnect', async () => {
+    const onSaveMock = vi.fn();
+    render(<SettingsView {...defaultProps} onSave={onSaveMock} />);
+
+    await waitFor(() => {
+      expect(screen.getByDisplayValue(mockSettings.npApiKeyMasked!)).toBeInTheDocument();
+    });
+
+    const clearBtn = screen.getByTitle('Очистити ключ Нової Пошти');
+    fireEvent.click(clearBtn);
+
+    const npInput = screen.getByPlaceholderText('Введіть 32-значний API ключ Нової Пошти');
+    expect(npInput).toHaveValue('');
+
+    const saveBtn = screen.getByRole('button', { name: 'Зберегти зміни' });
+    expect(saveBtn).not.toBeDisabled();
+
+    fireEvent.click(saveBtn);
+
+    expect(onSaveMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        npApiKey: '',
+      })
+    );
+  });
+
+  it('displays "Не підключено" when monoConnected is false', async () => {
+    render(
+      <SettingsView
+        {...defaultProps}
+        settings={{
+          ...mockSettings,
+          monoConnected: false,
+          monoTokenMasked: '',
+        }}
+      />
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('Не підключено')).toBeInTheDocument();
+    });
+    const monoInput = screen.getByPlaceholderText('Введіть токен інтернет-еквайрингу');
+    expect(monoInput).toHaveValue('');
+  });
+
+  it('enables save button when clearing Monobank even if Nova Poshta has no city/warehouse set', async () => {
+    const onSaveMock = vi.fn();
+    render(
+      <SettingsView
+        {...defaultProps}
+        settings={{
+          ...mockSettings,
+          senderCity: '',
+          senderCityRef: '',
+          senderWarehouse: '',
+          senderWarehouseRef: '',
+        }}
+        onSave={onSaveMock}
+      />
+    );
+
+    await waitFor(() => {
+      expect(screen.getByDisplayValue(mockSettings.monoTokenMasked!)).toBeInTheDocument();
+    });
+
+    const clearBtn = screen.getByTitle('Очистити токен Monobank');
+    fireEvent.click(clearBtn);
+
+    const saveBtn = screen.getByRole('button', { name: 'Зберегти зміни' });
+    expect(saveBtn).not.toBeDisabled();
+
+    fireEvent.click(saveBtn);
+    expect(onSaveMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        monoToken: '',
+      })
+    );
+  });
 });

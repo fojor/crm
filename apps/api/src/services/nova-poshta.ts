@@ -72,6 +72,15 @@ export class NovaPoshtaService {
     private readonly redis?: Redis
   ) {}
 
+  private async safeCacheSet(key: string, value: string, mode: 'EX', seconds: number): Promise<void> {
+    if (!this.redis) return;
+    try {
+      await this.redis.set(key, value, mode, seconds);
+    } catch {
+      // Ігноруємо помилки запису в кеш, якщо Redis недоступний
+    }
+  }
+
   /**
    * Пошук населених пунктів із кешуванням у Redis на 24 години
    */
@@ -101,9 +110,7 @@ export class NovaPoshtaService {
       const filtered = MOCK_CITIES.filter((c) =>
         c.name.toLowerCase().includes(cleanQuery) || c.present.toLowerCase().includes(cleanQuery)
       );
-      if (this.redis && filtered.length > 0) {
-        await this.redis.set(cacheKey, JSON.stringify(filtered), 'EX', 60 * 60 * 24);
-      }
+      await this.safeCacheSet(cacheKey, JSON.stringify(filtered), 'EX', 60 * 60 * 24);
       return filtered;
     }
 
@@ -135,7 +142,12 @@ export class NovaPoshtaService {
       }
 
       if (!json.success || !json.data || !json.data[0]?.Addresses) {
-        return [];
+        if (json.errors?.length) {
+          console.warn('[NovaPoshta] searchCities API errors, using mock data:', json.errors);
+        }
+        return MOCK_CITIES.filter((c) =>
+          c.name.toLowerCase().includes(cleanQuery) || c.present.toLowerCase().includes(cleanQuery)
+        );
       }
 
       const results: CityOption[] = json.data[0].Addresses.map((addr: any) => ({
@@ -146,13 +158,15 @@ export class NovaPoshtaService {
         present: addr.Present,
       }));
 
-      if (this.redis && results.length > 0) {
-        await this.redis.set(cacheKey, JSON.stringify(results), 'EX', 60 * 60 * 24); // 24 hours
+      if (results.length > 0) {
+        await this.safeCacheSet(cacheKey, JSON.stringify(results), 'EX', 60 * 60 * 24); // 24 hours
       }
 
       return results;
     } catch {
-      return [];
+      return MOCK_CITIES.filter((c) =>
+        c.name.toLowerCase().includes(cleanQuery) || c.present.toLowerCase().includes(cleanQuery)
+      );
     }
   }
 
@@ -202,8 +216,8 @@ export class NovaPoshtaService {
 
       const results =
         filterType && filterType !== 'all' ? warehouses.filter((w) => w.type === filterType) : warehouses;
-      if (this.redis && results.length > 0) {
-        await this.redis.set(cacheKey, JSON.stringify(results), 'EX', 60 * 60 * 6);
+      if (results.length > 0) {
+        await this.safeCacheSet(cacheKey, JSON.stringify(results), 'EX', 60 * 60 * 6);
       }
       return results;
     }
@@ -260,9 +274,20 @@ export class NovaPoshtaService {
 
       if (!json.success || !json.data || json.data.length === 0) {
         if (json.errors?.length) {
-          console.warn('[NovaPoshta] getWarehouses API errors:', json.errors);
+          console.warn('[NovaPoshta] getWarehouses API errors, using mock data:', json.errors);
         }
-        return [];
+        let warehouses = MOCK_WAREHOUSES[cityRef] || [
+          { ref: `wh-1-${cityRef}`, name: 'Відділення №1: вул. Центральна, 1', number: '1', type: 'branch' },
+          { ref: `wh-2-${cityRef}`, name: 'Відділення №2: вул. Соборна, 25', number: '2', type: 'branch' },
+          { ref: `pm-1-${cityRef}`, name: 'Поштомат №501: вул. Шевченка, 10', number: '501', type: 'postomat' },
+        ];
+
+        if (sanitizedSearch) {
+          const lower = sanitizedSearch.toLowerCase();
+          warehouses = warehouses.filter((w) => w.number.includes(lower) || w.name.toLowerCase().includes(lower));
+        }
+
+        return filterType && filterType !== 'all' ? warehouses.filter((w) => w.type === filterType) : warehouses;
       }
 
       let results: WarehouseOption[] = json.data.map((wh: any) => {
@@ -294,8 +319,8 @@ export class NovaPoshtaService {
         return a.number.localeCompare(b.number);
       });
 
-      if (this.redis && results.length > 0) {
-        await this.redis.set(cacheKey, JSON.stringify(results), 'EX', 60 * 60 * 6); // 6 hours
+      if (results.length > 0) {
+        await this.safeCacheSet(cacheKey, JSON.stringify(results), 'EX', 60 * 60 * 6); // 6 hours
       }
 
       return results;

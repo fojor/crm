@@ -58,7 +58,20 @@ export async function buildServer() {
   });
 
   await server.register(cors, {
-    origin: env.CORS_ORIGINS.split(',').map((o) => o.trim()),
+    origin: (origin, cb) => {
+      if (!origin) return cb(null, true);
+      const allowed = env.CORS_ORIGINS.split(',').map((o) => o.trim());
+      if (
+        allowed.includes(origin) ||
+        origin.endsWith('.indirect.biz') ||
+        origin.endsWith('.pages.dev') ||
+        origin.includes('localhost') ||
+        origin.includes('127.0.0.1')
+      ) {
+        return cb(null, true);
+      }
+      return cb(null, false);
+    },
     credentials: true,
   });
 

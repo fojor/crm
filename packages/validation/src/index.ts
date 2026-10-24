@@ -67,7 +67,12 @@ export const updateSellerSettingsSchema = z.object({
   monoToken: z.string().trim().optional(),
   allowFullPrepayment: z.boolean().optional(),
   allowCod: z.boolean().optional(),
-  codAdvanceAmount: z.number().min(0, 'Сума авансу не може бути меншою за 0').optional()
+  codAdvanceAmount: z.number().min(0, 'Сума авансу не може бути меншою за 0').optional(),
+  checkboxEnabled: z.boolean().optional(),
+  checkboxLicenseKey: z.string().trim().optional(),
+  checkboxCashierLogin: z.string().trim().optional(),
+  checkboxCashierPin: z.string().trim().optional(),
+  checkboxCashierName: z.string().trim().optional(),
 });
 
 export type UpdateSellerSettingsInput = z.infer<typeof updateSellerSettingsSchema>;

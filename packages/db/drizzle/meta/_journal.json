@@ -22,6 +22,13 @@
       "when": 1792606970932,
       "tag": "0002_hard_vanisher",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1792780289900,
+      "tag": "0003_lethal_norrin_radd",
+      "breakpoints": true
     }
   ]
 }
