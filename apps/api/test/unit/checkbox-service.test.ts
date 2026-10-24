@@ -52,7 +52,7 @@ describe('CheckboxService', () => {
       expect(result).not.toBeNull();
       expect(result?.id).toContain('k9x2w1');
       expect(result?.fiscalCode).toBeDefined();
-      expect(result?.receiptUrl).toContain('https://checkbox.ua/check/');
+      expect(result?.receiptUrl).toContain('https://check.checkbox.ua/');
       expect(result?.status).toBe('REGISTERED');
       expect(result?.isMock).toBe(true);
     });
@@ -72,7 +72,7 @@ describe('CheckboxService', () => {
       });
 
       expect(result).not.toBeNull();
-      expect(result?.receiptUrl).toContain('https://checkbox.ua/check/');
+      expect(result?.receiptUrl).toContain('https://check.checkbox.ua/');
       expect(result?.status).toBe('REGISTERED');
     });
   });

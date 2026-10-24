@@ -27,6 +27,7 @@ import {
   isDemoMode,
   DEFAULT_DEMO_SETTINGS,
   devLogin,
+  getPrintMarkingUrl,
   AuthSeller,
 } from './api/client';
 
@@ -401,6 +402,7 @@ export const App: React.FC = () => {
     setAuthSeller(null);
     if (typeof window !== 'undefined') {
       sessionStorage.removeItem('indirect_demo_settings');
+      localStorage.removeItem('indirect_demo_settings_v1');
       window.location.href = window.location.pathname + '?demo=true';
     }
   };
@@ -531,11 +533,15 @@ export const App: React.FC = () => {
     const targetOrder = orders.find((o) => o.id === orderId);
     const shouldCreateTtn = targetOrder?.autoCreateTtn !== false;
 
-    const res = await simulateOrderPaid(orderId, shouldCreateTtn);
+    const res = await simulateOrderPaid(orderId, shouldCreateTtn, {
+      amount: targetOrder?.amount,
+      description: targetOrder?.item,
+    });
     const finalTtn = res.ttn || (shouldCreateTtn && targetOrder?.ttn ? targetOrder.ttn : null);
+    const finalReceiptUrl = res.fiscalReceiptUrl || targetOrder?.fiscalReceiptUrl || 'https://check.checkbox.ua/cc7877f2-1547-49e0-a899-845001acd8a4';
 
     setOrders((prev) =>
-      prev.map((o) => (o.id === orderId ? { ...o, status: 'PAID', ttn: finalTtn } : o))
+      prev.map((o) => (o.id === orderId ? { ...o, status: 'PAID', ttn: finalTtn, fiscalReceiptUrl: finalReceiptUrl } : o))
     );
 
     if (activeChatId) {
@@ -549,9 +555,13 @@ export const App: React.FC = () => {
           return matchesOrder ? { ...m, orderId, orderStatus: 'PAID' as const } : m;
         });
 
-        const confirmationText = finalTtn
+        let confirmationText = finalTtn
           ? `🎉 Оплату отримано! Ми створили для вас ТТН Нової Пошти: ${finalTtn}.`
           : `🎉 Оплату отримано!`;
+
+        if (finalReceiptUrl) {
+          confirmationText += `\n🧾 Електронний чек: ${finalReceiptUrl}`;
+        }
 
         const confirmationMsgId = `msg_paid_sell_${orderId}`;
 
@@ -612,7 +622,8 @@ export const App: React.FC = () => {
   };
 
   const handlePrintMarking = (ttn: string) => {
-    showToast(`Завантаження PDF-стікера для ТТН ${ttn}...`);
+    const url = getPrintMarkingUrl(ttn);
+    window.open(url, '_blank');
   };
 
   if (!isAuthenticated || isExchangingCode) {

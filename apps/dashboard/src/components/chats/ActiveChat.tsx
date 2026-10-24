@@ -148,6 +148,28 @@ export const ActiveChat: React.FC<ActiveChatProps> = ({
     lastTapRef.current = { time: now, id: msgId };
   };
 
+  const renderMessageText = (text: string) => {
+    const urlRegex = /(https?:\/\/[^\s]+)/g;
+    const parts = text.split(urlRegex);
+    return parts.map((part, idx) => {
+      if (part.match(urlRegex)) {
+        return (
+          <a
+            key={idx}
+            href={part}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="underline font-semibold hover:opacity-85 transition-opacity"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {part}
+          </a>
+        );
+      }
+      return part;
+    });
+  };
+
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -327,7 +349,7 @@ export const ActiveChat: React.FC<ActiveChatProps> = ({
                   isPickerOpen ? 'ring-2 ring-indigo-500/80 shadow-2xl scale-[1.01]' : 'active:scale-[0.98]'
                 }`}
               >
-                <p className="leading-relaxed whitespace-pre-wrap">{msg.text}</p>
+                <p className="leading-relaxed whitespace-pre-wrap">{renderMessageText(msg.text)}</p>
                 <span
                   className={`block text-[9px] mt-1 text-right ${
                     isMe ? 'text-indigo-200' : 'text-slate-500'

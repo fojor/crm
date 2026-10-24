@@ -18,6 +18,11 @@ const envSchema = z.object({
   NOVA_POSHTA_API_KEY: z.string().optional().default(''),
   MONO_TOKEN: z.string().optional().default(''),
   
+  // Checkbox (ПРРО)
+  CHECKBOX_LICENSE_KEY: z.string().optional().default(''),
+  CHECKBOX_CASHIER_LOGIN: z.string().optional().default(''),
+  CHECKBOX_CASHIER_PIN: z.string().optional().default(''),
+  
   // Сповіщення про заявки та зворотний зв'язок (Email / Telegram)
   ADMIN_EMAIL: z.string().optional(),
   SMTP_HOST: z.string().optional(),
