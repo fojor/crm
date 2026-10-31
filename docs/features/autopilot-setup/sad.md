@@ -279,6 +279,340 @@ sequenceDiagram
 
 In this slice the writer in step 1 of flow 3 is the owner's seed script on staging; from roadmap steps 2 and 3 it is the bot and the takeover. The 5 s polling fallback cannot meet the ≤ 2 s live-update target and is outside it (§10 QG-3).
 
+**Flows added by `sequences`.** The flows below complete the AC coverage of the three critical flows above. They use generic participants only — `<user>` (the Seller, or the Owner where named), `<ui>` (the dashboard), `<service>` (the API), `<data-store>`, `<external-system>` (Google or Meta, named in the precondition), `<message-bus>` — and are ordered by spec §4 user story. Every `persists …` note is an input for `data-model` indexes.
+
+### US-01 — Seller opens the Autopilot card
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor U as <user>
+    participant UI as <ui>
+    participant S as <service>
+    participant D as <data-store>
+
+    Note over U,UI: Precondition: Seller signed in, opens Settings (SCR-01)
+    UI->>S: ask for the Autopilot card state, no Shop id sent
+    S->>S: check the session and resolve the Shop from it
+    alt session missing or invalid
+        S-->>UI: not signed in
+        UI-->>U: sign-in screen, no card
+    else signed in
+        S->>S: read the rollout stage from config
+        S->>D: read the signed-in Shop row (admission, switch, both links with Link status, Instagram connection)
+        D-->>S: Shop row
+        alt Autopilot not available (stage off, or early access and Shop not admitted)
+            S-->>UI: not available, no Autopilot fields
+            UI-->>U: Settings without the Autopilot card
+        else available
+            S-->>UI: switch, each file as readable with check time or not linked, Instagram connected flag
+            UI-->>U: card with switch and both Link statuses
+            opt Autopilot on and a file not linked
+                UI-->>U: warning per missing file, its questions go to a person
+            end
+            opt Autopilot on and Instagram disconnected
+                UI-->>U: warning, Instagram disconnected and the bot is silent
+            end
+        end
+    end
+    Note over U,S: Postcondition: nothing written, only the signed-in Shop's own row was read
+```
+
+### US-01 — Instagram is disconnected and reconnected
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant X as <external-system>
+    participant S as <service>
+    participant D as <data-store>
+    actor U as <user>
+    participant UI as <ui>
+
+    Note over X,S: Trigger: Meta calls the deauthorize callback for the Shop's Instagram account
+    X->>S: deauthorize callback with a signed request
+    S->>S: verify the signature and read the account id
+    alt signature invalid or no account id
+        S-->>X: acknowledged, nothing changed
+    else valid
+        S->>S: idempotency key = account id, clearing an already cleared connection is a no-op
+        S->>D: clear the Shop's Instagram connection, Autopilot switch untouched
+        Note over S,D: persists Shop Instagram connection cleared, looked up by account id
+        S-->>X: acknowledged
+    end
+    Note over X,S: a failed write is not acknowledged and Meta retries with its own backoff
+    alt Meta retries exhausted
+        Note over X,S: dead-letter: the event is lost and the connection stays set until a later platform call fails (flagged)
+    end
+    Note over S,D: from this commit canBotSpeak is false for every conversation of the Shop
+    U->>UI: opens Settings
+    UI->>S: ask for the card state
+    S-->>UI: Autopilot on, Instagram disconnected
+    UI-->>U: warning, Instagram disconnected and the bot is silent
+    U->>UI: reconnects Instagram through the existing sign-in flow
+    UI->>S: complete the Instagram connection
+    S->>D: store the new connection for the Shop, Autopilot switch untouched
+    Note over S,D: persists Shop Instagram connection
+    S-->>UI: connected
+    UI-->>U: card without the warning, the bot may speak again
+```
+
+### US-01 — Customer message creates or updates a conversation, never paused
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant X as <external-system>
+    participant S as <service>
+    participant B as <message-bus>
+    participant D as <data-store>
+
+    Note over X,S: Trigger: a Customer writes to the Shop in Direct and Meta sends a message webhook
+    X->>S: message webhook
+    S->>B: enqueue the incoming message
+    S-->>X: acknowledged
+    B->>S: deliver the incoming message to the worker
+    S->>D: look up the message by its platform message id
+    alt message already stored
+        S->>S: idempotency key = platform message id, skip the duplicate delivery
+    else new message
+        S->>D: find the conversation of this Shop and Customer
+        alt no conversation yet
+            S->>D: create the conversation with no pause reason
+            Note over S,D: persists conversation (Shop, Customer) with pause reason empty
+        else existing conversation
+            S->>D: update last message and unread count, pause reason untouched
+            Note over S,D: persists conversation last message, the pause reason is never written here
+        end
+        S->>D: store the Customer message
+        Note over S,D: persists message keyed by platform message id
+    end
+    Note over S,B: retry 3 times with exponential backoff on failure
+    alt exhausted retries
+        B->>B: keep the job in the failed set
+        Note over S,B: dead-letter after 3 failed attempts, kept for inspection
+    end
+    Note over S,D: Postcondition: a new or never-paused conversation counts as active for the bot, and every conversation existing at release starts not paused
+```
+
+### US-01 — The bot-may-speak decision
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant C as <client>
+    participant S as <service>
+    participant D as <data-store>
+
+    Note over C,S: Precondition: a caller needs to know whether the bot may speak in one conversation (the bot from roadmap step 2, automated tests in this slice)
+    C->>S: may the bot speak in this conversation of this Shop
+    S->>S: read the rollout stage from config
+    S->>D: read the Shop row (admission, Autopilot switch, Instagram connection)
+    D-->>S: Shop row
+    S->>D: read the conversation row by its id, scoped to the Shop
+    D-->>S: conversation with its pause reason
+    alt Autopilot not available for the Shop
+        S-->>C: no, not available
+    else Autopilot off
+        S-->>C: no, Autopilot off
+    else Instagram disconnected
+        S-->>C: no, Instagram disconnected
+    else conversation paused with reason seller or needs a person
+        S-->>C: no, paused with its reason
+    else none of the above
+        S-->>C: yes
+    end
+    Note over S,D: Postcondition: nothing is written and nothing active is stored, so off takes effect at the commit of one Shop row and switching never touches a pause
+```
+
+### US-03 — Seller saves a Stock Sheet link
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor U as <user>
+    participant UI as <ui>
+    participant S as <service>
+    participant K as <data-store> counter
+    participant X as <external-system>
+    participant D as <data-store>
+
+    Note over U,UI: Precondition: Autopilot available, card open (SCR-01), Google is the external system
+    U->>UI: pastes a Stock Sheet link and saves the card
+    alt Stock Sheet field unchanged
+        UI-->>U: no link request sent, Link status and check time unchanged
+    else field changed
+        UI->>S: save the Stock Sheet link, only this field
+        S->>S: check session, own Shop, Autopilot available
+        S->>S: parse the link to a file id and kind, a link to one tab still counts as the Sheet
+        alt not a native Google Sheet (a Doc, an uploaded Drive file, a published link, another address)
+            S-->>UI: wrong kind, this field expects a Google Sheet, no outbound request made
+        else valid Sheet id
+            S->>K: count one link check for this Shop this minute
+            alt 10 checks already used this minute, or counter unavailable
+                S-->>UI: could not check now, try again in a minute
+            else under the limit
+                S->>X: fetch the public export of the file id, no redirects, within the time budget
+                alt export returned in time
+                    S->>D: store link, file id, Link status readable and check time
+                    Note over S,D: persists Shop Stock Sheet link, file id and last check time
+                    S-->>UI: Link status readable with the check time
+                else sign-in redirect or access denied
+                    S-->>UI: not shared, how to share the file, previous link kept
+                else timeout, throttled or Google error
+                    S-->>UI: could not check now, previous link kept
+                end
+            end
+        end
+        UI-->>U: result next to the Stock Sheet field only, switch and Terms Doc untouched
+    end
+    Note over U,S: Postcondition: the field holds the new readable link or exactly its previous link and Link status
+```
+
+### US-04 — Seller removes a file link
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor U as <user>
+    participant UI as <ui>
+    participant S as <service>
+    participant D as <data-store>
+
+    Note over U,UI: Precondition: Autopilot available, the Terms Doc or Stock Sheet field holds a link
+    U->>UI: clears the field and saves
+    UI->>S: remove this file link, only this field
+    S->>S: check session, own Shop, Autopilot available
+    alt Autopilot not available
+        S-->>UI: denied, nothing revealed
+    else available
+        S->>D: clear link, file id and check time of that field only
+        Note over S,D: persists Shop file link cleared, switch untouched
+        D-->>S: Shop row
+        S-->>UI: Link status not linked, Autopilot unchanged
+        opt Autopilot on
+            UI-->>U: warning for the now missing file, its questions go to a person
+        end
+    end
+    Note over U,S: Postcondition: no outbound check, no link-check count, the switch is as before
+```
+
+### US-05, US-06 — Seller opens the chat list and a conversation
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor U as <user>
+    participant UI as <ui>
+    participant S as <service>
+    participant D as <data-store>
+
+    Note over U,UI: Precondition: Seller signed in, opens Chats (SCR-02)
+    UI->>S: list the Shop's conversations
+    S->>D: read the Shop row (admission) and the Shop's conversations with their pause reason
+    D-->>S: conversations
+    alt Autopilot available
+        S-->>UI: conversations with their pause reason
+        UI-->>U: pause icon with reason, needs a person distinct from seller, the same while Autopilot is off
+    else not available
+        S-->>UI: conversations without a pause reason
+        UI-->>U: no pause icons
+    end
+    U->>UI: opens a conversation (SCR-03)
+    UI->>S: load the conversation's history
+    S->>D: read the conversation scoped to the Shop and its messages with sender type, in time order
+    D-->>S: conversation and messages
+    alt conversation not of this Shop
+        S-->>UI: not found, nothing revealed
+    else Autopilot available
+        S-->>UI: messages with sender customer, seller or ai, plus the pause reason
+        UI-->>U: ai messages on the Shop side with the AI label, Seller messages without it, pause icon in the header
+    else not available
+        S-->>UI: bot messages as Shop side without the ai sender, no pause reason
+        UI-->>U: no AI label, no pause icon
+    end
+    Note over U,S: Postcondition: read only, live arrivals follow critical flow 3, demo mode shows the markers only at stage all
+```
+
+### US-05, US-06 — Owner admits a Shop and seeds staging
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor O as <user> Owner
+    participant C as <client> admin script
+    participant D as <data-store>
+    participant B as <message-bus>
+
+    Note over O,C: Precondition: the Owner has a shell on the API deployment, rollout stage early_access
+    O->>C: admit a Shop by its id
+    C->>D: look up the Shop row
+    alt Shop not found
+        C-->>O: no such Shop, nothing changed
+    else found
+        C->>D: set the Shop's admission flag
+        Note over C,D: persists Shop admission, read on every availability check
+        C-->>O: admitted
+    end
+    opt revoke a Shop
+        O->>C: revoke the Shop
+        C->>D: clear the admission flag, switch and links kept
+        Note over C,D: persists Shop admission cleared
+        C-->>O: revoked, Autopilot hidden and canBotSpeak false for the Shop
+    end
+    opt seed records for the Shop
+        O->>C: seed bot-written messages and paused conversations
+        alt environment is not staging
+            C-->>O: refused, seeding runs on staging only
+        else staging
+            C->>D: insert messages with sender ai, and conversations paused with reason seller and needs a person
+            Note over C,D: persists messages with sender ai, conversation pause reason and paused time
+            C->>B: publish new message and conversation updated events for the Shop
+            C-->>O: seeded, markers reach an open dashboard by critical flow 3
+        end
+    end
+    Note over O,C: Postcondition: only admitted Shops see Autopilot at stage early_access, seeded records exist only on staging
+```
+
+**Coverage.** CF1–CF3 are the critical flows 1–3 above; the other names are the `###` flows.
+
+| User story | Flows |
+|---|---|
+| US-01 | CF2 · Opens the Autopilot card · Instagram disconnected and reconnected · Customer message creates or updates a conversation · Bot-may-speak decision |
+| US-02 | CF1 |
+| US-03 | Saves a Stock Sheet link |
+| US-04 | Opens the Autopilot card · Removes a file link · CF1 (AC-13 note) · Saves a Stock Sheet link (unchanged-field branch) |
+| US-05 | CF3 · Opens the chat list and a conversation · Owner admits a Shop and seeds staging |
+| US-06 | CF3 · Opens the chat list and a conversation · Owner admits a Shop and seeds staging |
+
+| AC | Shown by |
+|---|---|
+| AC-01 | CF2 «allowed» branch · Bot-may-speak «yes» |
+| AC-02 | CF2 (off path, prose) · Bot-may-speak «Autopilot off» branch |
+| AC-03 | Customer message creates or updates a conversation · Bot-may-speak |
+| AC-04 | CF2 notes · Bot-may-speak «paused» branch · Chat list (icons while Autopilot is off) |
+| AC-05 | CF2 «Instagram not connected» branch |
+| AC-05b | Instagram disconnected and reconnected · Opens the Autopilot card (warning) · Bot-may-speak «Instagram disconnected» branch |
+| AC-06 | Opens the Autopilot card (no Shop id sent) · Chat list «conversation not of this Shop» branch · §8 Authorization |
+| AC-07 | CF2 and CF3 «not available» branches · Opens the Autopilot card · Removes a file link · Chat list · Owner revoke |
+| AC-08 | Opens the Autopilot card (warning per missing file) · Removes a file link · CF2 (warning per missing file) |
+| AC-09 | CF1 |
+| AC-10 | Saves a Stock Sheet link |
+| AC-11 | CF1 · Saves a Stock Sheet link «not shared» branch |
+| AC-11b | CF1 · Saves a Stock Sheet link «limit» and «could not check» branches |
+| AC-12 | CF1 · Saves a Stock Sheet link «wrong kind» branch |
+| AC-13 | CF1 note · Saves a Stock Sheet link «field unchanged» branch |
+| AC-14 | Removes a file link |
+| AC-15 | Chat list and conversation · CF3 · Owner seed |
+| AC-16 | Chat list and conversation · CF3 |
+| AC-17 | Chat list and conversation · CF3 |
+| AC-18 | N/A as a runtime flow: independence holds by construction (ADR-0007), since every Autopilot field is its own request on its own route and the other cards keep their existing save; see the note under CF1 and the «only this field» steps |
+
+**Flagged by `sequences` (flag only, no ADR written):**
+- **Lost deauthorize event.** Meta's deauthorize callback has no dead-letter on our side: if every retry fails, the Instagram connection stays set and `canBotSpeak` can say yes for a revoked account. Design to decide (before roadmap step 2) whether a Graph «invalid token» error should also count as disconnected.
+- **Worker updates the conversation before its duplicate check.** `meta-worker.ts:166-212` updates the conversation (unread count +1) before checking the message id, so a redelivery double-counts. The flow above draws the check first. Decide in `tasks` whether to reorder while the worker is touched for ADR-0003.
+- **Index hints for `data-model`:** the deauthorize lookup reads `sellers` by Instagram account id; the chat list reads `conversations` by Shop; history reads `messages` by conversation in time order. All other reads and writes go by primary key. No pause-reason index is needed, because sorting and filtering by pause are out of scope (AC-17).
+- No new participants: `<message-bus>` is the existing queue and `seller:events` pub/sub, the counter `<data-store>` is the Redis link-check counter, and the admin `<client>` is `autopilot-admin.ts` — all already in §5.
 
 ## 7. Deployment view
 
