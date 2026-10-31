@@ -1,0 +1,616 @@
+# Contract for autopilot-setup — DERIVED, not hand-written:
+#   fields + constraints  ← data-model.md (sellers Autopilot columns, conversations.pause_reason, messages.sender_type)
+#   error responses       ← sad.md §6 alt-branches (CF1, CF2, CF3 and the `sequences` flows)
+#   endpoint list + shape ← spec.md §4 US-01..US-06 / §5 AC-01..AC-18, ADR-0007 (one request per field)
+# Deviation by ADR-0001 + sad.md §2 (binding repo conventions; see api-sync-report.md §C):
+#   unversioned `/api/...` paths, `{ data }` response wrapper, camelCase fields, the existing
+#   list endpoints stay unpaginated, and the error body is the Fastify/@fastify/sensible body extended with `code`
+#   (new routes only; existing endpoints keep their body as LegacyError).
+openapi: 3.1.0
+
+info:
+  title: autopilot-setup API
+  version: 0.1.0
+  description: |
+    The first slice of Autopilot. A Seller prepares a Shop for Autopilot in dashboard settings: a
+    Shop-level switch plus an optional Terms Doc link and an optional Stock Sheet link. Each link is
+    checked when it is added or changed, and the result is shown as its Link status. The dashboard
+    chat shows the AI label on bot-written messages and the pause icon with its reason on Paused
+    conversations. Every Autopilot operation and marker exists only while Autopilot is *available*
+    for the Shop: rollout stage `all`, or `early_access` with the Shop admitted (ADR-0005). Otherwise
+    the API refuses changes and leaves the markers out. Each field is saved by its own request, so a
+    failing link never blocks the switch, the other link or another settings card (ADR-0007, AC-11,
+    AC-18). No request carries a Shop id: every operation targets the signed-in Seller's own Shop
+    (AC-06).
+
+servers:
+  - url: https://api.indirect.biz
+    description: Production
+  - url: https://staging-api.indirect.biz
+    description: Staging
+  - url: http://localhost:3000
+    description: Local
+
+security:
+  - BearerAuth: []
+
+tags:
+  - name: autopilot
+    description: Autopilot card in settings (new, `apps/api/src/routes/autopilot.ts`)
+  - name: conversations
+    description: Existing chat endpoints, extended with the AI sender and the pause reason
+  - name: health
+    description: Availability probe for the uptime monitor
+
+paths:
+  /api/seller/autopilot:
+    get:
+      tags: [autopilot]
+      summary: Read the Autopilot card state of the signed-in Seller's Shop
+      description: |
+        sad §6 «Seller opens the Autopilot card». When Autopilot is not available, only
+        `available: false` is returned, with no other field, so the UI renders no card (AC-07).
+        The warnings for a missing file (AC-08) and for a disconnected Instagram (AC-05b) are
+        derived by the UI from `enabled`, `instagramConnected` and each file's `status`.
+      operationId: getAutopilotCard
+      responses:
+        "200":
+          description: Card state, or «not available»
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    oneOf:
+                      - $ref: "#/components/schemas/AutopilotCard"
+                      - $ref: "#/components/schemas/AutopilotUnavailable"
+              examples:
+                available:
+                  value:
+                    data:
+                      available: true
+                      enabled: true
+                      instagramConnected: true
+                      termsDoc:
+                        status: readable
+                        url: "https://docs.google.com/document/d/<test-doc-id>/edit"
+                        checkedAt: "2026-10-31T10:15:00.000Z"
+                      stockSheet:
+                        status: not_linked
+                        url: null
+                        checkedAt: null
+                notAvailable:
+                  value:
+                    data:
+                      available: false
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/SellerNotFound" }
+
+  /api/seller/autopilot/enabled:
+    put:
+      tags: [autopilot]
+      summary: Turn Autopilot on or off for the Shop
+      description: |
+        CF2. Writes only `sellers.autopilot_enabled`; pauses are never touched (AC-04). Turning it
+        on needs a connected Instagram account (AC-05); turning it off is always allowed. A missing
+        file never blocks either direction (AC-08).
+      operationId: setAutopilotEnabled
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AutopilotEnabledChange" }
+            example: { enabled: true }
+      responses:
+        "200":
+          description: Saved; the card state after the change
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AutopilotCardResponse" }
+              example:
+                data:
+                  available: true
+                  enabled: true
+                  instagramConnected: true
+                  termsDoc: { status: not_linked, url: null, checkedAt: null }
+                  stockSheet: { status: not_linked, url: null, checkedAt: null }
+        "400": { $ref: "#/components/responses/InvalidBody" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/NotAvailable" }
+        "404": { $ref: "#/components/responses/SellerNotFound" }
+        "409":
+          description: Turning on is refused because the Shop's Instagram account is not connected (AC-05)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+              example:
+                statusCode: 409
+                code: autopilot.instagram_disconnected
+                error: Conflict
+                message: "Спочатку підключіть Instagram-акаунт"
+
+  /api/seller/autopilot/files/{file}:
+    parameters:
+      - $ref: "#/components/parameters/LinkedFileKind"
+    put:
+      tags: [autopilot]
+      summary: Save a changed Terms Doc or Stock Sheet link (checks it first)
+      description: |
+        CF1 (Terms Doc) and sad §6 «Seller saves a Stock Sheet link». The UI sends this only when
+        the field changed (AC-13). The link is parsed to a Google file id. A wrong kind, or any
+        non-Google or internal address, is refused before any outbound request (AC-12, spec §6.1
+        SSRF). One check is counted against the Shop's limit of 10 per minute; then the public
+        export is fetched with no redirects and a ~4 s budget (ADR-0006). Only a readable result
+        stores the link, its file id and the check time. Every failure leaves the previous link and
+        Link status exactly as they were (AC-11, AC-11b).
+      operationId: saveLinkedFile
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/LinkedFileChange" }
+            example:
+              url: "https://docs.google.com/document/d/<test-doc-id>/edit"
+      responses:
+        "200":
+          description: The file was readable; link kept and Link status set (AC-09, AC-10)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AutopilotCardResponse" }
+              example:
+                data:
+                  available: true
+                  enabled: false
+                  instagramConnected: true
+                  termsDoc:
+                    status: readable
+                    url: "https://docs.google.com/document/d/<test-doc-id>/edit"
+                    checkedAt: "2026-10-31T10:15:00.000Z"
+                  stockSheet: { status: not_linked, url: null, checkedAt: null }
+        "400":
+          description: |
+            Not the kind of file this field expects: not a native Google Doc (for `terms-doc`) or
+            Google Sheet (for `stock-sheet`), a «published to the web» or Drive file link, or any
+            other address (AC-12, spec §6.1). No outbound request was made. A malformed body gets
+            the same status with `code: request.invalid_body`.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+              example:
+                statusCode: 400
+                code: autopilot.wrong_kind
+                error: Bad Request
+                message: "Це поле приймає посилання на Google Документ"
+                details: { field: termsDoc, expected: google_doc }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/NotAvailable" }
+        "404": { $ref: "#/components/responses/SellerNotFound" }
+        "422":
+          description: |
+            Google answered that the file is not shared «anyone with the link can view» (sign-in
+            redirect, 401, 403 or 404). The link is not kept; the response carries the sharing
+            instructions (AC-11).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+              example:
+                statusCode: 422
+                code: autopilot.not_shared
+                error: Unprocessable Entity
+                message: "Файл недоступний. Відкрийте доступ «Усі, хто має посилання — читач» і збережіть ще раз"
+                details: { field: termsDoc }
+        "429":
+          description: |
+            The Shop has already used its 10 link checks this minute (AC-11b, spec §6.1). No
+            outbound request was made. Same `code` and text as 503; no sharing instructions.
+          headers:
+            Retry-After:
+              description: Seconds until the per-minute counter resets
+              schema: { type: integer, minimum: 1, maximum: 60 }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+              example:
+                statusCode: 429
+                code: autopilot.cannot_check
+                error: Too Many Requests
+                message: "Не вдалося перевірити файл зараз. Спробуйте ще раз за хвилину"
+                details: { field: termsDoc, reason: rate_limited }
+        "503":
+          description: |
+            The check could not finish: Google timed out, threw an error or throttled us, or the
+            link-check counter (Redis) is unavailable (fail closed, ADR-0006). The previous link and
+            Link status are unchanged (AC-11b).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+              example:
+                statusCode: 503
+                code: autopilot.cannot_check
+                error: Service Unavailable
+                message: "Не вдалося перевірити файл зараз. Спробуйте ще раз за хвилину"
+                details: { field: termsDoc, reason: upstream_unavailable }
+    delete:
+      tags: [autopilot]
+      summary: Remove a Terms Doc or Stock Sheet link
+      description: |
+        sad §6 «Seller removes a file link». Clears the link, file id and check time of that field
+        only; the switch is unchanged; no outbound request and no link-check count (AC-14).
+        Removing a field that is already empty is a no-op that returns the same state.
+      operationId: removeLinkedFile
+      responses:
+        "200":
+          description: Removed; the field's Link status is `not_linked`
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AutopilotCardResponse" }
+              example:
+                data:
+                  available: true
+                  enabled: true
+                  instagramConnected: true
+                  termsDoc: { status: not_linked, url: null, checkedAt: null }
+                  stockSheet: { status: not_linked, url: null, checkedAt: null }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/NotAvailable" }
+        "404": { $ref: "#/components/responses/SellerNotFound" }
+
+  /api/conversations:
+    get:
+      tags: [conversations]
+      summary: List the Shop's conversations (existing; extended)
+      description: |
+        Existing endpoint (`routes/conversations.ts:25`), newest first, unpaginated, unchanged
+        apart from the following. `isAutopilotEnabled` is **removed** (ADR-0003). While Autopilot
+        is available, each item carries `pauseReason` (AC-16, AC-17), whether Autopilot is on or
+        off (AC-04). While it is not available, the property is omitted (AC-07).
+      operationId: listConversations
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: "#/components/schemas/ConversationListItem" }
+              example:
+                data:
+                  - id: conv_<seller-id>_<customer-ig-id>
+                    username: test_customer
+                    fullName: Test User
+                    avatar: "https://ui-avatars.com/api/?name=test_customer"
+                    unread: 2
+                    lastTime: "10:15"
+                    lastMessageText: "Чи є розмір M?"
+                    isWithin24hWindow: true
+                    pauseReason: needs_person
+        "401": { $ref: "#/components/responses/LegacyUnauthorized" }
+
+  /api/conversations/{id}/messages:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        description: Conversation id (existing prefixed text id)
+        schema: { type: string }
+    get:
+      tags: [conversations]
+      summary: Load a conversation's history (existing; extended)
+      description: |
+        Existing endpoint (`routes/conversations.ts:105`), in time order. While Autopilot is
+        available, bot-written messages (`sender_type = AI_AGENT`) have `sender: ai` (AC-15,
+        ADR-0008), and the response carries the conversation's `pauseReason` for the thread
+        header (AC-16, AC-17). While it is not available, bot messages are `sender: seller` (the
+        Shop's side, no label) and `pauseReason` is omitted (AC-07).
+      operationId: listConversationMessages
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: "#/components/schemas/ChatMessage" }
+                  pauseReason:
+                    description: Present only while Autopilot is available
+                    $ref: "#/components/schemas/PauseReason"
+              example:
+                data:
+                  - { id: msg_<test-1>, sender: customer, text: "Яка доставка?", time: "10:14", type: text }
+                  - { id: msg_<test-2>, sender: ai, text: "Доставляємо Новою Поштою", time: "10:14", type: text }
+                  - { id: msg_<test-3>, sender: seller, text: "Дякуємо!", time: "10:20", type: text }
+                pauseReason: null
+        "401": { $ref: "#/components/responses/LegacyUnauthorized" }
+        "404":
+          description: The conversation does not exist or belongs to another Shop; nothing is revealed (AC-06)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LegacyError" }
+              example:
+                statusCode: 404
+                error: Not Found
+                message: "Діалог не знайдено"
+
+  /api/health/autopilot:
+    get:
+      tags: [health]
+      summary: Availability probe of the Autopilot settings and chat-history surfaces
+      description: |
+        sad §7, QG-4. Runs a trivial query against `sellers`, `conversations` and `messages` and
+        returns only ok/fail, with no Shop data. Public, so the uptime monitor needs no credentials.
+      operationId: getAutopilotHealth
+      security: []
+      responses:
+        "200":
+          description: All three reads succeeded
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/HealthStatus" }
+              example: { status: ok }
+        "503":
+          description: At least one read failed
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/HealthStatus" }
+              example: { status: fail }
+
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Seller JWT (HMAC-SHA256), checked by `extractSellerFromRequest`
+
+  parameters:
+    LinkedFileKind:
+      in: path
+      name: file
+      required: true
+      description: Which linked file — `terms-doc` (a Google Doc) or `stock-sheet` (a Google Sheet)
+      schema:
+        type: string
+        enum: [terms-doc, stock-sheet]
+
+  responses:
+    Unauthorized:
+      description: No or invalid Seller session
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+          example:
+            statusCode: 401
+            code: auth.unauthorized
+            error: Unauthorized
+            message: "Необхідна авторизація через Instagram"
+    LegacyUnauthorized:
+      description: No or invalid Seller session (existing endpoints, unchanged body)
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/LegacyError" }
+          example:
+            statusCode: 401
+            error: Unauthorized
+            message: "Необхідна авторизація через Instagram"
+    SellerNotFound:
+      description: The session is valid but the Shop row no longer exists (repo precedent, `GET /api/seller/settings`)
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+          example:
+            statusCode: 404
+            code: seller.not_found
+            error: Not Found
+            message: "Профіль продавця не знайдено"
+    NotAvailable:
+      description: |
+        Autopilot is not available for this Shop (rollout stage `off`, or `early_access` and the
+        Shop is not admitted). Nothing about the settings is revealed (AC-07, spec §6.1 early-access
+        bypass).
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+          example:
+            statusCode: 403
+            code: autopilot.not_available
+            error: Forbidden
+            message: "Автопілот недоступний для цього магазину"
+    InvalidBody:
+      description: The request body does not match the schema
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+          example:
+            statusCode: 400
+            code: request.invalid_body
+            error: Bad Request
+            message: "Некоректні дані запиту"
+
+  schemas:
+    # Error envelope: the Fastify / @fastify/sensible body the repo already returns
+    # ({statusCode, error, message}), extended with the `code` and optional `details` the SAD §8
+    # requires. `code` follows the neutral `module.error_name` convention.
+    Error:
+      type: object
+      required: [statusCode, code, error, message]
+      additionalProperties: false
+      properties:
+        statusCode: { type: integer, minimum: 400, maximum: 599 }
+        code:
+          type: string
+          pattern: "^[a-z_]+\\.[a-z_]+$"
+          enum:
+            - auth.unauthorized
+            - request.invalid_body
+            - seller.not_found
+            - autopilot.not_available
+            - autopilot.instagram_disconnected
+            - autopilot.wrong_kind
+            - autopilot.not_shared
+            - autopilot.cannot_check
+        error: { type: string, description: HTTP reason phrase }
+        message: { type: string, description: "Ukrainian, user-facing" }
+        details:
+          type: object
+          additionalProperties: false
+          properties:
+            field:
+              description: The card field the error belongs to, so the UI shows it next to that field
+              $ref: "#/components/schemas/LinkedFileField"
+            expected:
+              type: string
+              enum: [google_doc, google_sheet]
+              description: "`autopilot.wrong_kind` only: the kind of file the field expects"
+            reason:
+              type: string
+              enum: [rate_limited, upstream_unavailable]
+              description: "`autopilot.cannot_check` only, for logs and tests; the UI shows the same text either way"
+
+    # Body the existing endpoints already return (@fastify/sensible); unchanged by this feature.
+    LegacyError:
+      type: object
+      required: [statusCode, error, message]
+      properties:
+        statusCode: { type: integer, minimum: 400, maximum: 599 }
+        error: { type: string }
+        message: { type: string }
+
+    AutopilotUnavailable:
+      type: object
+      required: [available]
+      additionalProperties: false
+      properties:
+        available: { type: boolean, const: false }
+
+    AutopilotCard:
+      type: object
+      required: [available, enabled, instagramConnected, termsDoc, stockSheet]
+      additionalProperties: false
+      properties:
+        available:
+          type: boolean
+          const: true
+          description: Derived from AUTOPILOT_ROLLOUT and `sellers.autopilot_admitted` (ADR-0005)
+        enabled:
+          type: boolean
+          description: "`sellers.autopilot_enabled`"
+        instagramConnected:
+          type: boolean
+          description: "`sellers.ig_access_token IS NOT NULL`. While false and `enabled` is true, the bot is silent (AC-05b)"
+        termsDoc: { $ref: "#/components/schemas/LinkedFile" }
+        stockSheet: { $ref: "#/components/schemas/LinkedFile" }
+
+    AutopilotCardResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: "#/components/schemas/AutopilotCard" }
+
+    LinkedFile:
+      type: object
+      description: |
+        Link status of one file, derived from `sellers.<file>_url` and `<file>_checked_at`
+        (ADR-0004). The file id is internal and not exposed. Only two states exist (AC-11b).
+      required: [status, url, checkedAt]
+      additionalProperties: false
+      properties:
+        status:
+          type: string
+          enum: [readable, not_linked]
+        url:
+          type: [string, "null"]
+          format: uri
+          description: "`sellers.terms_doc_url` / `stock_sheet_url`; null when not linked"
+        checkedAt:
+          type: [string, "null"]
+          format: date-time
+          description: "`sellers.terms_doc_checked_at` / `stock_sheet_checked_at`; time of the last readable check"
+
+    LinkedFileField:
+      type: string
+      enum: [termsDoc, stockSheet]
+
+    AutopilotEnabledChange:
+      type: object
+      required: [enabled]
+      additionalProperties: false
+      properties:
+        enabled: { type: boolean }
+
+    LinkedFileChange:
+      type: object
+      required: [url]
+      additionalProperties: false
+      properties:
+        url:
+          type: string
+          minLength: 1
+          description: |
+            The link as the Seller pasted it (trimmed). It is validated by the parser in
+            `services/google-files.ts` and is never fetched as pasted (ADR-0006). To remove a
+            link, use DELETE.
+
+    PauseReason:
+      description: |
+        `conversations.pause_reason`: `SELLER` → `seller`, `NEEDS_PERSON` → `needs_person`,
+        NULL → null (not paused; ADR-0003)
+      type: [string, "null"]
+      enum: [seller, needs_person, null]
+
+    ConversationListItem:
+      type: object
+      description: Existing list item; only `pauseReason` is new and `isAutopilotEnabled` is removed
+      required: [id, username, fullName, avatar, unread, lastTime, lastMessageText, isWithin24hWindow]
+      properties:
+        id: { type: string }
+        username: { type: string }
+        fullName: { type: string }
+        avatar: { type: string }
+        unread: { type: integer, minimum: 0 }
+        lastTime: { type: string, description: "HH:MM, uk-UA" }
+        lastMessageText: { type: string }
+        isWithin24hWindow: { type: boolean }
+        pauseReason:
+          description: Present only while Autopilot is available (AC-07)
+          $ref: "#/components/schemas/PauseReason"
+
+    ChatMessage:
+      type: object
+      description: Existing history item; only the `ai` sender value is new
+      required: [id, sender, time, type]
+      properties:
+        id: { type: string }
+        sender:
+          $ref: "#/components/schemas/MessageSender"
+        text: { type: [string, "null"] }
+        reaction: { type: string }
+        time: { type: string, description: "HH:MM, uk-UA" }
+        type: { type: string, enum: [text, invoice] }
+        orderId: { type: string }
+        amount: { type: integer }
+        item: { type: string }
+        orderStatus: { type: string, enum: [DRAFT, PROCESSING, PAID, FAILED] }
+
+    MessageSender:
+      description: |
+        `messages.sender_type`: `CUSTOMER` → `customer`; `AI_AGENT` → `ai` while Autopilot is
+        available, otherwise `seller`; `SELLER` and `SYSTEM` → `seller` (ADR-0008)
+      type: string
+      enum: [customer, seller, ai]
+
+    HealthStatus:
+      type: object
+      required: [status]
+      additionalProperties: false
+      properties:
+        status: { type: string, enum: [ok, fail] }
