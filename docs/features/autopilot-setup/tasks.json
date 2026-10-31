@@ -1,0 +1,391 @@
+{
+  "slug": "autopilot-setup",
+  "tasks": [
+    {
+      "id": "T1",
+      "title": "Promote expand migrations 01–03: Autopilot columns, pause reason, chat-read indexes",
+      "layer": "migration",
+      "deps": [],
+      "acs": [
+        "AC-03"
+      ],
+      "dod": "The generated drizzle migration for staged 01–03 applies and reverts cleanly, and a test proves every existing conversation starts with pause_reason NULL (AC-03).",
+      "files_hint": [
+        "docs/features/autopilot-setup/migrations/01_add_autopilot_to_sellers.up.sql",
+        "docs/features/autopilot-setup/migrations/01_add_autopilot_to_sellers.down.sql",
+        "docs/features/autopilot-setup/migrations/02_add_pause_reason_to_conversations.up.sql",
+        "docs/features/autopilot-setup/migrations/02_add_pause_reason_to_conversations.down.sql",
+        "docs/features/autopilot-setup/migrations/03_index_chat_reads.up.sql",
+        "docs/features/autopilot-setup/migrations/03_index_chat_reads.down.sql",
+        "packages/db/src/schema.ts",
+        "packages/db/drizzle/"
+      ],
+      "file": "docs/features/autopilot-setup/tasks/t01-expand-migration-autopilot-columns.md",
+      "status": "todo"
+    },
+    {
+      "id": "T2",
+      "title": "Implement Autopilot availability, canBotSpeak and the sender/pause mappings",
+      "layer": "domain",
+      "deps": [
+        "T1"
+      ],
+      "acs": [
+        "AC-01",
+        "AC-02",
+        "AC-03",
+        "AC-04",
+        "AC-05b",
+        "AC-07"
+      ],
+      "dod": "Unit tests over the full truth table prove canBotSpeak follows availability, the switch, the Instagram token and the pause (AC-01..AC-05b, AC-07), and the sender/pause mappings cover every enum value.",
+      "files_hint": [
+        "apps/api/src/services/autopilot.ts",
+        "apps/api/src/config/env.ts",
+        "apps/api/test/unit/autopilot-service.test.ts"
+      ],
+      "file": "docs/features/autopilot-setup/tasks/t02-domain-availability-can-bot-speak.md",
+      "status": "todo"
+    },
+    {
+      "id": "T3",
+      "title": "Parse a pasted link into a Google file id and kind, refusing everything else",
+      "layer": "domain",
+      "deps": [],
+      "acs": [
+        "AC-12"
+      ],
+      "dod": "Unit tests over an SSRF corpus and kind-swapped links prove the parser returns wrong_kind for every non-native or non-Google link and a file id only for native Docs/Sheets (AC-12).",
+      "files_hint": [
+        "apps/api/src/services/google-files.ts",
+        "apps/api/test/unit/google-files-parser.test.ts"
+      ],
+      "file": "docs/features/autopilot-setup/tasks/t03-domain-google-link-parser.md",
+      "status": "todo"
+    },
+    {
+      "id": "T4",
+      "title": "Check a parsed file through Google's public export with a per-Shop rate limit",
+      "layer": "infra",
+      "deps": [
+        "T3"
+      ],
+      "acs": [
+        "AC-09",
+        "AC-10",
+        "AC-11",
+        "AC-11b"
+      ],
+      "dod": "Unit tests with a fake Google and fake Redis prove the ADR-0006 outcome mapping, the ~4 s budget and the fail-closed 10-per-minute limit (AC-09, AC-10, AC-11, AC-11b), with the R1/R2 spike results recorded.",
+      "files_hint": [
+        "apps/api/src/services/google-files.ts",
+        "apps/api/test/unit/google-files-check.test.ts"
+      ],
+      "file": "docs/features/autopilot-setup/tasks/t04-infra-google-export-check-rate-limit.md",
+      "status": "todo"
+    },
+    {
+      "id": "T5",
+      "title": "Add GET /api/seller/autopilot and PUT /api/seller/autopilot/enabled",
+      "layer": "ports",
+      "deps": [
+        "T1",
+        "T2"
+      ],
+      "acs": [
+        "AC-01",
+        "AC-02",
+        "AC-04",
+        "AC-05",
+        "AC-06",
+        "AC-07"
+      ],
+      "dod": "Route tests prove GET /api/seller/autopilot and PUT /enabled return the openapi.yaml outcomes for AC-01, AC-02, AC-04, AC-05, AC-06 and AC-07, including the early-access bypass and the 409 on a disconnected Instagram.",
+      "files_hint": [
+        "apps/api/src/routes/autopilot.ts",
+        "apps/api/src/server.ts",
+        "apps/api/test/unit/autopilot-routes.test.ts"
+      ],
+      "file": "docs/features/autopilot-setup/tasks/t05-ports-autopilot-card-and-switch.md",
+      "status": "todo"
+    },
+    {
+      "id": "T6",
+      "title": "Add PUT and DELETE /api/seller/autopilot/files/{file} with the link-check log line",
+      "layer": "ports",
+      "deps": [
+        "T4",
+        "T5"
+      ],
+      "acs": [
+        "AC-09",
+        "AC-10",
+        "AC-11",
+        "AC-11b",
+        "AC-12",
+        "AC-14",
+        "AC-18"
+      ],
+      "dod": "Route tests prove PUT/DELETE /api/seller/autopilot/files/{file} return every openapi.yaml outcome and that a failed save leaves the previous link, the other field and the switch unchanged (AC-09..AC-12, AC-11b, AC-14, AC-18).",
+      "files_hint": [
+        "apps/api/src/routes/autopilot.ts",
+        "apps/api/test/unit/autopilot-files-routes.test.ts"
+      ],
+      "file": "docs/features/autopilot-setup/tasks/t06-ports-linked-file-save-remove.md",
+      "status": "todo"
+    },
+    {
+      "id": "T7",
+      "title": "Stop the meta-worker writing is_autopilot_enabled; new conversations start not paused",
+      "layer": "app",
+      "deps": [
+        "T1"
+      ],
+      "acs": [
+        "AC-03"
+      ],
+      "dod": "A worker test proves a new conversation is created with pauseReason null and an existing pause is never overwritten, and the worker no longer references isAutopilotEnabled (AC-03).",
+      "files_hint": [
+        "apps/api/src/queues/meta-worker.ts",
+        "apps/api/test/unit/meta-worker.test.ts"
+      ],
+      "file": "docs/features/autopilot-setup/tasks/t07-app-meta-worker-never-paused.md",
+      "status": "todo"
+    },
+    {
+      "id": "T8",
+      "title": "Expose the ai sender and pauseReason in the chat list and history endpoints",
+      "layer": "ports",
+      "deps": [
+        "T1",
+        "T2"
+      ],
+      "acs": [
+        "AC-06",
+        "AC-07",
+        "AC-15",
+        "AC-16",
+        "AC-17"
+      ],
+      "dod": "Route tests prove the list and history endpoints carry sender ai and pauseReason only while Autopilot is available, omit them otherwise, and keep the cross-Shop 404 (AC-06, AC-07, AC-15, AC-16, AC-17).",
+      "files_hint": [
+        "apps/api/src/routes/conversations.ts",
+        "apps/api/test/unit/conversations-routes.test.ts"
+      ],
+      "file": "docs/features/autopilot-setup/tasks/t08-ports-chat-endpoints-ai-sender-pause.md",
+      "status": "todo"
+    },
+    {
+      "id": "T9",
+      "title": "Carry sender ai and pauseReason in NEW_MESSAGE and CONVERSATION_UPDATED events",
+      "layer": "infra",
+      "deps": [
+        "T2"
+      ],
+      "acs": [
+        "AC-15",
+        "AC-16",
+        "AC-17"
+      ],
+      "dod": "Unit tests prove NEW_MESSAGE carries sender ai and CONVERSATION_UPDATED carries pauseReason only while Autopilot is available, in the existing envelope (AC-15, AC-16, AC-17).",
+      "files_hint": [
+        "apps/api/src/services/events.ts",
+        "apps/api/test/unit/events.test.ts"
+      ],
+      "file": "docs/features/autopilot-setup/tasks/t09-infra-events-sender-pause-reason.md",
+      "status": "todo"
+    },
+    {
+      "id": "T10",
+      "title": "Add the public GET /api/health/autopilot availability probe",
+      "layer": "ports",
+      "deps": [],
+      "acs": [],
+      "dod": "Unit tests prove GET /api/health/autopilot is public, returns 200 {status: ok} when the three table reads succeed and 503 {status: fail} otherwise, with no other data (spec §6 availability NFR).",
+      "files_hint": [
+        "apps/api/src/routes/health.ts",
+        "apps/api/test/unit/health-autopilot.test.ts"
+      ],
+      "file": "docs/features/autopilot-setup/tasks/t10-ports-health-autopilot-probe.md",
+      "status": "todo"
+    },
+    {
+      "id": "T11",
+      "title": "Add the owner's autopilot-admin script: admit, revoke and staging-only seed",
+      "layer": "app",
+      "deps": [
+        "T1",
+        "T9"
+      ],
+      "acs": [
+        "AC-15",
+        "AC-16",
+        "AC-17"
+      ],
+      "dod": "Script tests prove admit/revoke change only the admission flag and seed refuses outside staging, and on staging the seeded AI_AGENT message and both pause reasons are returned by the chat endpoints (AC-15, AC-16, AC-17).",
+      "files_hint": [
+        "apps/api/scripts/autopilot-admin.ts",
+        "apps/api/package.json",
+        "apps/api/test/unit/autopilot-admin.test.ts"
+      ],
+      "file": "docs/features/autopilot-setup/tasks/t11-app-autopilot-admin-script.md",
+      "status": "todo"
+    },
+    {
+      "id": "T12",
+      "title": "Add the Autopilot card calls, types and demo branches to the dashboard client",
+      "layer": "ui",
+      "deps": [],
+      "acs": [
+        "AC-07"
+      ],
+      "dod": "Client tests prove the four Autopilot calls return the openapi.yaml shapes with code/details on error, and demo mode returns available:false unless the demo build flag is on (AC-07).",
+      "files_hint": [
+        "apps/dashboard/src/api/client.ts",
+        "apps/dashboard/src/types.ts",
+        "apps/dashboard/src/api/__tests__/client-autopilot.test.ts"
+      ],
+      "file": "docs/features/autopilot-setup/tasks/t12-ui-client-autopilot-calls-demo.md",
+      "status": "todo"
+    },
+    {
+      "id": "T13",
+      "title": "Build the Autopilot card on SCR-01: switch, availability and warnings",
+      "layer": "ui",
+      "deps": [
+        "T12"
+      ],
+      "acs": [
+        "AC-01",
+        "AC-02",
+        "AC-05",
+        "AC-05b",
+        "AC-07",
+        "AC-08",
+        "AC-18"
+      ],
+      "dod": "Component tests prove the Autopilot card renders hidden/on/off/refused states and the missing-file and Instagram-disconnected warnings, and saves independently of the settings form (AC-01, AC-02, AC-05, AC-05b, AC-07, AC-08, AC-18).",
+      "files_hint": [
+        "apps/dashboard/src/components/settings/AutopilotCard.tsx",
+        "apps/dashboard/src/components/settings/SettingsView.tsx",
+        "apps/dashboard/src/components/settings/__tests__/AutopilotCard.test.tsx"
+      ],
+      "file": "docs/features/autopilot-setup/tasks/t13-ui-autopilot-card-switch-warnings.md",
+      "status": "todo"
+    },
+    {
+      "id": "T14",
+      "title": "Add the Terms Doc and Stock Sheet fields with Link status to the Autopilot card",
+      "layer": "ui",
+      "deps": [
+        "T13"
+      ],
+      "acs": [
+        "AC-09",
+        "AC-10",
+        "AC-11",
+        "AC-11b",
+        "AC-12",
+        "AC-13",
+        "AC-14"
+      ],
+      "dod": "Component tests prove each file field shows readable-with-time or not-linked, shows wrong_kind/not_shared/cannot_check under its own field while keeping the previous link, and sends no request for an unchanged field (AC-09..AC-14, AC-11b).",
+      "files_hint": [
+        "apps/dashboard/src/components/settings/AutopilotCard.tsx",
+        "apps/dashboard/src/components/settings/__tests__/AutopilotCard.test.tsx"
+      ],
+      "file": "docs/features/autopilot-setup/tasks/t14-ui-card-file-links-link-status.md",
+      "status": "todo"
+    },
+    {
+      "id": "T15",
+      "title": "Show the AI label on bot-written messages in the conversation thread (SCR-03)",
+      "layer": "ui",
+      "deps": [
+        "T12"
+      ],
+      "acs": [
+        "AC-15"
+      ],
+      "dod": "Component tests prove ActiveChat shows the AI label on the Shop side for sender ai only, both on load and for a live-arrived message, and demo mocks include an ai message only behind the demo flag (AC-15).",
+      "files_hint": [
+        "apps/dashboard/src/types.ts",
+        "apps/dashboard/src/components/chats/ActiveChat.tsx",
+        "apps/dashboard/src/App.tsx",
+        "apps/dashboard/src/api/client.ts",
+        "apps/dashboard/src/components/chats/__tests__/ActiveChat.test.tsx"
+      ],
+      "file": "docs/features/autopilot-setup/tasks/t15-ui-ai-label-thread.md",
+      "status": "todo"
+    },
+    {
+      "id": "T16",
+      "title": "Show the pause icon with its reason in the chat list (SCR-02) and thread header (SCR-03)",
+      "layer": "ui",
+      "deps": [
+        "T15"
+      ],
+      "acs": [
+        "AC-04",
+        "AC-16",
+        "AC-17"
+      ],
+      "dod": "Component tests prove the chat list and thread header show the pause icon with seller or needs_person (visually distinct), none when not paused, and the same while Autopilot is off, with isAutopilotEnabled gone from the dashboard (AC-04, AC-16, AC-17).",
+      "files_hint": [
+        "apps/dashboard/src/types.ts",
+        "apps/dashboard/src/api/client.ts",
+        "apps/dashboard/src/components/chats/ChatsList.tsx",
+        "apps/dashboard/src/components/chats/ActiveChat.tsx",
+        "apps/dashboard/src/App.tsx",
+        "apps/dashboard/src/components/chats/__tests__/ChatsList.test.tsx",
+        "apps/dashboard/src/components/chats/__tests__/ActiveChat.test.tsx"
+      ],
+      "file": "docs/features/autopilot-setup/tasks/t16-ui-pause-icon-list-and-thread.md",
+      "status": "todo"
+    },
+    {
+      "id": "T17",
+      "title": "Prove the bot-may-speak accuracy over N conversations (integration)",
+      "layer": "tests",
+      "deps": [
+        "T1",
+        "T2",
+        "T5"
+      ],
+      "acs": [
+        "AC-02",
+        "AC-03",
+        "AC-04",
+        "AC-05b"
+      ],
+      "dod": "An integration test over a Shop with N conversations proves 0 of N are active after off, pauses keep their reasons across off/on, and a cleared/restored Instagram token silences and restores the bot without touching the switch (AC-02, AC-03, AC-04, AC-05b).",
+      "files_hint": [
+        "apps/api/test/integration/autopilot-accuracy.test.ts"
+      ],
+      "file": "docs/features/autopilot-setup/tasks/t17-tests-bot-may-speak-accuracy.md",
+      "status": "todo"
+    },
+    {
+      "id": "T18",
+      "title": "Promote contract migration 04: drop conversations.is_autopilot_enabled (release B)",
+      "layer": "migration",
+      "deps": [
+        "T7",
+        "T8",
+        "T16"
+      ],
+      "acs": [
+        "AC-03"
+      ],
+      "dod": "The generated drizzle migration equal to staged 04 drops conversations.is_autopilot_enabled, applies and reverts cleanly, and no code references isAutopilotEnabled (AC-03).",
+      "files_hint": [
+        "docs/features/autopilot-setup/migrations/04_drop_is_autopilot_enabled_from_conversations.up.sql",
+        "docs/features/autopilot-setup/migrations/04_drop_is_autopilot_enabled_from_conversations.down.sql",
+        "packages/db/src/schema.ts",
+        "packages/db/drizzle/"
+      ],
+      "file": "docs/features/autopilot-setup/tasks/t18-contract-migration-drop-is-autopilot-enabled.md",
+      "status": "blocked"
+    }
+  ]
+}

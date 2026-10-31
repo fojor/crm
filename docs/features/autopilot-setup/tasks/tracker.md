@@ -1,0 +1,30 @@
+# Tracker — autopilot-setup
+
+> Status of every task in the epic. `implement` updates **Status** and **Step** after every
+> subagent it runs (and commits them with the task), so this table shows where the run is right now.
+> Status: `todo` · `in_progress` · `blocked` · `review` · `done`.
+> Step: `SELECT` · `RED` · `GREEN` · `REFACTOR` · `GATE` · `REVIEW` · `COMMIT` (`—` before the task starts).
+> A `blocked` row carries its reason in Step, e.g. `GATE — lint red after 3 retries`.
+
+| # | Task | Layer | Owner | Estimate | Blocked by | Status | Step |
+|---|---|---|---|---|---|---|---|
+| T1 | [Promote expand migrations 01–03: Autopilot columns, pause reason, chat-read indexes](./t01-expand-migration-autopilot-columns.md) | migration | Oleksii B | S | — | todo | — |
+| T2 | [Implement Autopilot availability, canBotSpeak and the sender/pause mappings](./t02-domain-availability-can-bot-speak.md) | domain | Oleksii B | M | T1 | todo | — |
+| T3 | [Parse a pasted link into a Google file id and kind, refusing everything else](./t03-domain-google-link-parser.md) | domain | Oleksii B | S | — | todo | — |
+| T4 | [Check a parsed file through Google's public export with a per-Shop rate limit](./t04-infra-google-export-check-rate-limit.md) | infra | Oleksii B | M | T3 | todo | — |
+| T5 | [Add GET /api/seller/autopilot and PUT /api/seller/autopilot/enabled](./t05-ports-autopilot-card-and-switch.md) | ports | Oleksii B | M | T1, T2 | todo | — |
+| T6 | [Add PUT and DELETE /api/seller/autopilot/files/{file} with the link-check log line](./t06-ports-linked-file-save-remove.md) | ports | Oleksii B | M | T4, T5 | todo | — |
+| T7 | [Stop the meta-worker writing is_autopilot_enabled; new conversations start not paused](./t07-app-meta-worker-never-paused.md) | app | Oleksii B | S | T1 | todo | — |
+| T8 | [Expose the ai sender and pauseReason in the chat list and history endpoints](./t08-ports-chat-endpoints-ai-sender-pause.md) | ports | Oleksii B | M | T1, T2 | todo | — |
+| T9 | [Carry sender ai and pauseReason in NEW_MESSAGE and CONVERSATION_UPDATED events](./t09-infra-events-sender-pause-reason.md) | infra | Oleksii B | S | T2 | todo | — |
+| T10 | [Add the public GET /api/health/autopilot availability probe](./t10-ports-health-autopilot-probe.md) | ports | Oleksii B | S | — | todo | — |
+| T11 | [Add the owner's autopilot-admin script: admit, revoke and staging-only seed](./t11-app-autopilot-admin-script.md) | app | Oleksii B | M | T1, T9 | todo | — |
+| T12 | [Add the Autopilot card calls, types and demo branches to the dashboard client](./t12-ui-client-autopilot-calls-demo.md) | ui | Oleksii B | S | — | todo | — |
+| T13 | [Build the Autopilot card on SCR-01: switch, availability and warnings](./t13-ui-autopilot-card-switch-warnings.md) | ui | Oleksii B | M | T12 | todo | — |
+| T14 | [Add the Terms Doc and Stock Sheet fields with Link status to the Autopilot card](./t14-ui-card-file-links-link-status.md) | ui | Oleksii B | M | T13 | todo | — |
+| T15 | [Show the AI label on bot-written messages in the conversation thread (SCR-03)](./t15-ui-ai-label-thread.md) | ui | Oleksii B | S | T12 | todo | — |
+| T16 | [Show the pause icon with its reason in the chat list (SCR-02) and thread header (SCR-03)](./t16-ui-pause-icon-list-and-thread.md) | ui | Oleksii B | M | T15 | todo | — |
+| T17 | [Prove the bot-may-speak accuracy over N conversations (integration)](./t17-tests-bot-may-speak-accuracy.md) | tests | Oleksii B | S | T1, T2, T5 | todo | — |
+| T18 | [Promote contract migration 04: drop conversations.is_autopilot_enabled (release B)](./t18-contract-migration-drop-is-autopilot-enabled.md) | migration | Oleksii B | S | T7, T8, T16 | blocked | release B — promote only after release A (T1–T17) is deployed |
+
+**Total:** 18 tasks, ~13.5 person-days (S ≈ ½ day, M ≈ 1 day). T18 ships separately as release B.
