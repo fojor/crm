@@ -25,7 +25,7 @@ ticket: "roadmap step 1 — autopilot-setup"
 
 ## Considered options
 
-1. **One nullable reason column** — replace `is_autopilot_enabled` with `pause_reason` (`SELLER` | `NEEDS_PERSON`, NULL = not paused) plus `paused_at`; drop the old column in the same migration.
+1. **One nullable reason column** — replace `is_autopilot_enabled` with `pause_reason` (`SELLER` | `NEEDS_PERSON`, NULL = not paused) plus `paused_at`; drop the old column in a separate contract migration, shipped in the deploy after the code stops referencing it (see Neutral).
 2. **A pause-history table** — `conversation_pauses` with one row per pause (reason, paused_at, resumed_at); the current pause is the open row.
 
 ## Decision outcome
@@ -44,6 +44,7 @@ ticket: "roadmap step 1 — autopilot-setup"
 
 **Neutral**
 - Exact column names and the enum type are finalized by `data-model`; adding a history table later does not invalidate the current-state column.
+- Amended 2026-10-31 (`data-model`, owner decision): the drop of `is_autopilot_enabled` is split off as expand/contract. During a Coolify redeploy the old container's meta-worker still inserts the column (`meta-worker.ts:186`), so the drop ships in the next deploy (staged migration `04`). No backfill is needed, because NULL already means «not paused». See [[../data-model.md]].
 
 ## Links
 

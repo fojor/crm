@@ -28,7 +28,7 @@ On a throwaway `postgres:16-alpine` container: applied `0000–0003`, then stage
 
 ## Convention deviations (deliberate)
 
-1. **Expand/contract instead of ADR-0003's «drop the old column in the same migration».** Owner decision, 2026-10-31. During a Coolify redeploy the old container's meta-worker still inserts `is_autopilot_enabled` (`meta-worker.ts:186`). `04` ships in the deploy after the code stops referencing the column (`meta-worker.ts:186`, `routes/conversations.ts:87`, `apps/dashboard/src/types.ts:29`, `client.ts:144,155,166`, `ActiveChat.test.tsx:17`). No backfill, because NULL already means «not paused». **Suggest amending ADR-0003's Option 1 wording** (or adding a note) so the ADR and the staged migrations agree. This run did not edit the ADR.
+1. **Expand/contract instead of ADR-0003's «drop the old column in the same migration».** Owner decision, 2026-10-31. During a Coolify redeploy the old container's meta-worker still inserts `is_autopilot_enabled` (`meta-worker.ts:186`). `04` ships in the deploy after the code stops referencing the column (`meta-worker.ts:186`, `routes/conversations.ts:87`, `apps/dashboard/src/types.ts:29`, `client.ts:144,155,166`, `ActiveChat.test.tsx:17`). No backfill, because NULL already means «not paused». ADR-0003 was amended to match (Option 1 wording plus a dated Neutral note).
 2. **Two indexes on existing tables in a blocking (non-concurrent) form.** drizzle's migrator applies pending migrations inside a single transaction, so `CREATE INDEX CONCURRENTLY` cannot run. At today's early-stage table sizes the lock is brief. Revisit if `messages` grows large before promotion.
 3. **Idempotency guards** in the staged SQL (see the promote hint). Not a schema difference.
 
