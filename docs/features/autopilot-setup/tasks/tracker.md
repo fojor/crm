@@ -24,7 +24,7 @@
 | T14 | [Add the Terms Doc and Stock Sheet fields with Link status to the Autopilot card](./t14-ui-card-file-links-link-status.md) | ui | Oleksii B | M | T13 | done | COMMIT |
 | T15 | [Show the AI label on bot-written messages in the conversation thread (SCR-03)](./t15-ui-ai-label-thread.md) | ui | Oleksii B | S | T12 | done | COMMIT |
 | T16 | [Show the pause icon with its reason in the chat list (SCR-02) and thread header (SCR-03)](./t16-ui-pause-icon-list-and-thread.md) | ui | Oleksii B | M | T15 | done | COMMIT |
-| T17 | [Prove the bot-may-speak accuracy over N conversations (integration)](./t17-tests-bot-may-speak-accuracy.md) | tests | Oleksii B | S | T1, T2, T5 | todo | — |
+| T17 | [Prove the bot-may-speak accuracy over N conversations (integration)](./t17-tests-bot-may-speak-accuracy.md) | tests | Oleksii B | S | T1, T2, T5 | done | COMMIT |
 | T18 | [Promote contract migration 04: drop conversations.is_autopilot_enabled (release B)](./t18-contract-migration-drop-is-autopilot-enabled.md) | migration | Oleksii B | S | T7, T8, T16 | blocked | release B — promote only after release A (T1–T17) is deployed |
 
 **Total:** 18 tasks, ~13.5 person-days (S ≈ ½ day, M ≈ 1 day). T18 ships separately as release B.

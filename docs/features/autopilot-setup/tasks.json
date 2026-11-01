@@ -363,7 +363,7 @@
         "apps/api/test/integration/autopilot-accuracy.test.ts"
       ],
       "file": "docs/features/autopilot-setup/tasks/t17-tests-bot-may-speak-accuracy.md",
-      "status": "todo"
+      "status": "done"
     },
     {
       "id": "T18",
