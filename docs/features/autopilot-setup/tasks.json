@@ -45,7 +45,7 @@
         "apps/api/test/unit/autopilot-service.test.ts"
       ],
       "file": "docs/features/autopilot-setup/tasks/t02-domain-availability-can-bot-speak.md",
-      "status": "todo"
+      "status": "done"
     },
     {
       "id": "T3",
