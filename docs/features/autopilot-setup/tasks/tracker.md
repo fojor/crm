@@ -36,5 +36,11 @@
 | T26 | [Keep the typed link on failure, show load errors, and announce card feedback](./t26-ui-keep-the-typed-link-on-failure-show-load-errors.md) | ui | Oleksii B | M | — | done | COMMIT |
 | T27 | [Prove AC-18 independence in both failing directions](./t27-tests-prove-ac-18-independence-in-both-failing-directi.md) | tests | Oleksii B | S | T26 | done | COMMIT |
 | T28 | [Add the e2e-through-UI and contract tests from the test plan](./t28-tests-add-the-e2e-through-ui-and-contract-tests-from-t.md) | tests | Oleksii B | M | T19, T21, T23, T24, T25, T26 | done | COMMIT |
+| T29 | [Correct the test plan's e2e backend, live-timing and redirect rows](./t29-docs-correct-the-test-plan-e2e-live-timing-and-redirect.md) | docs | Oleksii B | S | — | todo | SELECT |
+| T30 | [Document the 2048-character link limit and make the contract validator strict](./t30-contract-document-the-2048-link-limit-and-strict-validator.md) | contract | Oleksii B | S | — | todo | SELECT |
+| T31 | [Prove a switch save never re-checks a link (AC-13 integration)](./t31-tests-prove-a-switch-save-never-re-checks-a-link.md) | tests | Oleksii B | S | — | todo | SELECT |
+| T32 | [Guard and dedupe the unknown-conversation refetch](./t32-ui-guard-and-dedupe-the-unknown-conversation-refetch.md) | ui | Oleksii B | S | — | todo | SELECT |
+| T33 | [Show the load text when the Autopilot card fails to load](./t33-ui-show-the-load-text-when-the-autopilot-card-fails.md) | ui | Oleksii B | S | — | todo | SELECT |
+| T34 | [Stop re-fetching the open thread's history on every poll](./t34-ui-stop-re-fetching-the-open-thread-history-on-poll.md) | ui | Oleksii B | S | T32 | todo | SELECT |
 
-**Total:** 28 tasks (T19–T28 are follow-ups from review-2026-11-01), ~13.5 person-days (S ≈ ½ day, M ≈ 1 day). T18 ships separately as release B.
+**Total:** 34 tasks (T19–T28 are follow-ups from review-2026-11-01, T29–T34 from review-2026-11-01-2), ~16.5 person-days (S ≈ ½ day, M ≈ 1 day). T18 ships separately as release B.
