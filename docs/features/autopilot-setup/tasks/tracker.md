@@ -33,7 +33,7 @@
 | T23 | [Seed an existing conversation, never hang on Redis, and type-check the admin script](./t23-app-seed-an-existing-conversation-never-hang-on-redi.md) | app | Oleksii B | M | T20 | done | COMMIT |
 | T24 | [Refetch the chat list on unknown conversations and read the history pauseReason](./t24-ui-refetch-the-chat-list-on-unknown-conversations-a.md) | ui | Oleksii B | M | — | done | COMMIT |
 | T25 | [Show the pause reason as visible text with an accessible name](./t25-ui-show-the-pause-reason-as-visible-text-with-an-ac.md) | ui | Oleksii B | S | — | done | COMMIT |
-| T26 | [Keep the typed link on failure, show load errors, and announce card feedback](./t26-ui-keep-the-typed-link-on-failure-show-load-errors.md) | ui | Oleksii B | M | — | todo | — |
+| T26 | [Keep the typed link on failure, show load errors, and announce card feedback](./t26-ui-keep-the-typed-link-on-failure-show-load-errors.md) | ui | Oleksii B | M | — | done | COMMIT |
 | T27 | [Prove AC-18 independence in both failing directions](./t27-tests-prove-ac-18-independence-in-both-failing-directi.md) | tests | Oleksii B | S | T26 | todo | — |
 | T28 | [Add the e2e-through-UI and contract tests from the test plan](./t28-tests-add-the-e2e-through-ui-and-contract-tests-from-t.md) | tests | Oleksii B | M | T19, T21, T23, T24, T25, T26 | todo | — |
 

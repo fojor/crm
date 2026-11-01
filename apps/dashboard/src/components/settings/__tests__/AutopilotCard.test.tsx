@@ -60,12 +60,33 @@ describe('AutopilotCard (SCR-01)', () => {
     expect(screen.queryByText(/автопілот/i)).not.toBeInTheDocument();
   });
 
-  it('renders nothing when the card cannot be loaded', async () => {
-    getAutopilotCard.mockRejectedValue(new Error('network'));
+  it('Q4: a 403 not_available on load hides the card like available:false', async () => {
+    getAutopilotCard.mockRejectedValue(
+      new AutopilotApiError('Автопілот недоступний для цього магазину', 403, 'autopilot.not_available'),
+    );
     const { container } = render(<AutopilotCard />);
 
     await waitFor(() => expect(getAutopilotCard).toHaveBeenCalled());
     expect(container).toBeEmptyDOMElement();
+  });
+
+  it.each([
+    ['a network error', () => new AutopilotApiError('Немає зв’язку з сервером. Спробуйте ще раз', 0)],
+    ['a 5xx', () => new AutopilotApiError('Внутрішня помилка', 503)],
+  ])('Q4: %s on load shows an error inside the card with a retry that reloads it', async (_name, makeError) => {
+    getAutopilotCard.mockRejectedValueOnce(makeError());
+    render(<AutopilotCard />);
+
+    const retry = await screen.findByRole('button', { name: /спробувати ще раз/i });
+    expect(screen.getByTestId('autopilot-card')).toContainElement(retry);
+    expect(screen.queryByRole('checkbox', { name: /автопілот/i })).not.toBeInTheDocument();
+
+    getAutopilotCard.mockResolvedValueOnce(card({ enabled: false }));
+    fireEvent.click(retry);
+
+    await waitFor(() => expect(getAutopilotCard).toHaveBeenCalledTimes(2));
+    expect(await screen.findByRole('checkbox', { name: /автопілот/i })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /спробувати ще раз/i })).not.toBeInTheDocument();
   });
 
   it('shows the switch off when Autopilot is off', async () => {
@@ -110,6 +131,7 @@ describe('AutopilotCard (SCR-01)', () => {
     fireEvent.click(await screen.findByRole('checkbox', { name: /автопілот/i }));
 
     expect(await screen.findByText('Спочатку підключіть Instagram-акаунт')).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent('Спочатку підключіть Instagram-акаунт');
     expect(screen.getByRole('checkbox', { name: /автопілот/i })).not.toBeChecked();
   });
 
@@ -283,7 +305,7 @@ describe('AutopilotCard — Terms Doc and Stock Sheet links (US-02, US-03, US-04
     expect(screen.getByRole('checkbox', { name: /автопілот/i })).toBeChecked();
   });
 
-  it('AC-12: wrong kind → the expected kind under that field; previous link and status kept', async () => {
+  it('AC-12: wrong kind → the expected kind under that field; typed value kept, Save enabled, status line unchanged', async () => {
     saveLinkedFile.mockRejectedValue(
       new AutopilotApiError('Це поле приймає посилання на Google Документ', 400, 'autopilot.wrong_kind', {
         field: 'termsDoc',
@@ -297,11 +319,16 @@ describe('AutopilotCard — Terms Doc and Stock Sheet links (US-02, US-03, US-04
     fireEvent.click(saveLinks());
 
     expect(await within(fieldBox('terms-doc-field')).findByText(/приймає посилання на Google Документ/i)).toBeInTheDocument();
-    expect(termsInput().value).toBe(READABLE.url);
+    expect(termsInput().value).toBe(SHEET);
+    expect(saveLinks()).toBeEnabled();
     expect(within(fieldBox('terms-doc-field')).getByText(/читається/i)).toBeInTheDocument();
+
+    fireEvent.click(saveLinks());
+    await waitFor(() => expect(saveLinkedFile).toHaveBeenCalledTimes(2));
+    expect(saveLinkedFile).toHaveBeenLastCalledWith('termsDoc', SHEET);
   });
 
-  it('AC-11: not shared → sharing instructions under that field; previous link kept', async () => {
+  it('AC-11: not shared → sharing instructions under that field; typed value kept, Save enabled, resend works', async () => {
     saveLinkedFile.mockRejectedValue(
       new AutopilotApiError('server text', 422, 'autopilot.not_shared', { field: 'termsDoc' }),
     );
@@ -312,7 +339,13 @@ describe('AutopilotCard — Terms Doc and Stock Sheet links (US-02, US-03, US-04
     fireEvent.click(saveLinks());
 
     expect(await within(fieldBox('terms-doc-field')).findByText(/усі, хто має посилання — читач/i)).toBeInTheDocument();
-    expect(termsInput().value).toBe(READABLE.url);
+    expect(termsInput().value).toBe(NEW_DOC);
+    expect(saveLinks()).toBeEnabled();
+    expect(within(fieldBox('terms-doc-field')).getByText(/читається/i)).toBeInTheDocument();
+
+    fireEvent.click(saveLinks());
+    await waitFor(() => expect(saveLinkedFile).toHaveBeenCalledTimes(2));
+    expect(saveLinkedFile).toHaveBeenLastCalledWith('termsDoc', NEW_DOC);
   });
 
   it('AC-11b: cannot check → try again in a minute, without sharing instructions; not linked stays', async () => {
@@ -329,6 +362,33 @@ describe('AutopilotCard — Terms Doc and Stock Sheet links (US-02, US-03, US-04
     expect(await within(box).findByText(/спробуйте ще раз за хвилину/i)).toBeInTheDocument();
     expect(within(box).queryByText(/усі, хто має посилання — читач/i)).not.toBeInTheDocument();
     expect(within(box).getByText(/не підключено/i)).toBeInTheDocument();
+    expect(stockInput().value).toBe(SHEET);
+    expect(saveLinks()).toBeEnabled();
+
+    fireEvent.click(saveLinks());
+    await waitFor(() => expect(saveLinkedFile).toHaveBeenCalledTimes(2));
+    expect(saveLinkedFile).toHaveBeenLastCalledWith('stockSheet', SHEET);
+  });
+
+  it('Q7: a per-field error is role=alert, and each input is described by its status and error lines', async () => {
+    saveLinkedFile.mockRejectedValue(
+      new AutopilotApiError('server text', 422, 'autopilot.not_shared', { field: 'termsDoc' }),
+    );
+    render(<AutopilotCard />);
+    await screen.findByLabelText('Документ умов (Google Документ)');
+
+    expect(termsInput()).toHaveAccessibleDescription(/читається/i);
+    expect(stockInput()).toHaveAccessibleDescription(/не підключено/i);
+
+    fireEvent.change(termsInput(), { target: { value: NEW_DOC } });
+    fireEvent.click(saveLinks());
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent(/усі, хто має посилання — читач/i);
+    expect(fieldBox('terms-doc-field')).toContainElement(alert);
+    expect(termsInput()).toHaveAccessibleDescription(/читається/i);
+    expect(termsInput()).toHaveAccessibleDescription(/усі, хто має посилання — читач/i);
+    expect(stockInput()).not.toHaveAccessibleDescription(/усі, хто має посилання — читач/i);
   });
 
   it('AC-11 / AC-18: both changed, one fails → the other still saves; the error shows only under the failing field', async () => {

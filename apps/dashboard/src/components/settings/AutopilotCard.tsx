@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useId, useState } from 'react';
 import { AlertTriangle, Bot, Loader2 } from 'lucide-react';
 import { AutopilotCard as AutopilotCardData, LinkedFile, LinkedFileField } from '../../types';
 import { getAutopilotCard, setAutopilotEnabled, saveLinkedFile, removeLinkedFile } from '../../api/client';
@@ -56,6 +56,9 @@ export const AutopilotCard: React.FC = () => {
   const [links, setLinks] = useState<Record<LinkedFileField, string>>({ termsDoc: '', stockSheet: '' });
   const [fileErrors, setFileErrors] = useState<Partial<Record<LinkedFileField, string>>>({});
   const [isSavingLinks, setIsSavingLinks] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
+  const idPrefix = useId();
 
   useEffect(() => {
     let cancelled = false;
@@ -66,14 +69,39 @@ export const AutopilotCard: React.FC = () => {
           setCard(state);
           setLinks({ termsDoc: state.termsDoc.url || '', stockSheet: state.stockSheet.url || '' });
         }
-      } catch {
-        // Not loaded — the card stays hidden
+      } catch (err: any) {
+        // 403 not_available hides the card; any other failure shows a retry
+        if (!cancelled && err?.code !== 'autopilot.not_available') {
+          setLoadError(err?.message || 'Не вдалося завантажити Автопілот');
+        }
       }
     })();
     return () => {
       cancelled = true;
     };
+  }, [reloadKey]);
+
+  const handleRetry = useCallback(() => {
+    setLoadError(null);
+    setReloadKey((k) => k + 1);
   }, []);
+
+  if (!card && loadError) {
+    return (
+      <div data-testid="autopilot-card" className="bg-slate-900/60 border border-slate-800 rounded-2xl p-4 md:p-5 space-y-3">
+        <div role="alert" className="p-3 rounded-xl bg-rose-950/60 border border-rose-800 text-rose-200 text-xs">
+          {loadError}
+        </div>
+        <button
+          type="button"
+          onClick={handleRetry}
+          className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-xs transition-all"
+        >
+          Спробувати ще раз
+        </button>
+      </div>
+    );
+  }
 
   if (!card) return null;
 
@@ -104,7 +132,6 @@ export const AutopilotCard: React.FC = () => {
           setLinks((prev) => ({ ...prev, [field]: updated[field].url || '' }));
         } catch (err: any) {
           setFileErrors((prev) => ({ ...prev, [field]: fileErrorText(err, wrongKind) }));
-          setLinks((prev) => ({ ...prev, [field]: card[field].url || '' }));
         }
       })
     );
@@ -148,7 +175,7 @@ export const AutopilotCard: React.FC = () => {
       </div>
 
       {switchError && (
-        <div className="p-3 rounded-xl bg-rose-950/60 border border-rose-800 text-rose-200 text-xs">{switchError}</div>
+        <div role="alert" className="p-3 rounded-xl bg-rose-950/60 border border-rose-800 text-rose-200 text-xs">{switchError}</div>
       )}
 
       <div className="space-y-3 pt-2 border-t border-slate-800">
@@ -163,16 +190,23 @@ export const AutopilotCard: React.FC = () => {
               value={links[field]}
               placeholder={placeholder}
               disabled={isSavingLinks}
+              aria-describedby={
+                fileErrors[field] ? `${idPrefix}-${field}-status ${idPrefix}-${field}-error` : `${idPrefix}-${field}-status`
+              }
               onChange={(e) => {
                 const value = e.target.value;
                 setLinks((prev) => ({ ...prev, [field]: value }));
               }}
               className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2 text-xs text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
             />
-            <p className={`text-[11px] ${card[field].status === 'readable' ? 'text-emerald-400' : 'text-slate-400'}`}>
+            <p id={`${idPrefix}-${field}-status`} className={`text-[11px] ${card[field].status === 'readable' ? 'text-emerald-400' : 'text-slate-400'}`}>
               {linkStatusText(card[field])}
             </p>
-            {fileErrors[field] && <p className="text-[11px] text-rose-300">{fileErrors[field]}</p>}
+            {fileErrors[field] && (
+              <p id={`${idPrefix}-${field}-error`} role="alert" className="text-[11px] text-rose-300">
+                {fileErrors[field]}
+              </p>
+            )}
           </div>
         ))}
 

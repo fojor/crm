@@ -551,7 +551,7 @@
         "apps/dashboard/src/components/settings/__tests__/AutopilotCard.test.tsx"
       ],
       "file": "docs/features/autopilot-setup/tasks/t26-ui-keep-the-typed-link-on-failure-show-load-errors.md",
-      "status": "todo",
+      "status": "done",
       "source": "review-2026-11-01 Q3, Q4, Q7"
     },
     {

@@ -11,8 +11,8 @@ files_hint:
 owner: "Oleksii B"
 estimate: "M"
 source: "review-2026-11-01 Q3, Q4, Q7"
-status: "todo"
-step: "—"
+status: "done"
+step: "COMMIT"
 ---
 
 # T26 — Keep the typed link on failure, show load errors, and announce card feedback
