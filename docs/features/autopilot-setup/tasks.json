@@ -598,7 +598,7 @@
         "docs/features/autopilot-setup/test-plan.md"
       ],
       "file": "docs/features/autopilot-setup/tasks/t28-tests-add-the-e2e-through-ui-and-contract-tests-from-t.md",
-      "status": "todo",
+      "status": "done",
       "source": "review-2026-11-01 S5"
     }
   ]

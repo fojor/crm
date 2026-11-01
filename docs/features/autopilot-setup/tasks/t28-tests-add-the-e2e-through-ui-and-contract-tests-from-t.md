@@ -12,8 +12,8 @@ files_hint:
 owner: "Oleksii B"
 estimate: "M"
 source: "review-2026-11-01 S5"
-status: "todo"
-step: "—"
+status: "done"
+step: "COMMIT"
 ---
 
 # T28 — Add the e2e-through-UI and contract tests from the test plan

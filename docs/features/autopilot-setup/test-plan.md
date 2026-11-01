@@ -76,7 +76,7 @@ Surfaces from [`sad.md`](sad.md) frontmatter: `target_surfaces: [backend-service
 | AC-16 «seller» pause | `pause icon with «seller» shows in the list and the thread` | component | the list row and the thread header both show the pause icon with «seller» |
 | AC-17 «needs a person» pause | `chat list and conversation expose the «needs a person» pause` | integration | the list and the conversation return the pause reason «needs a person», with Autopilot on and off |
 | AC-17 «needs a person» pause | `pause icon with «needs a person» shows in the list and the thread` | component | both places show the pause icon with «needs a person», with a different marker from «seller» |
-| AC-17 «needs a person» pause | `«needs a person» row looks different from a «seller» row` | visual-regression | the three list-row states match their approved baselines, and the «needs a person» baseline differs from the «seller» one |
+| AC-17 «needs a person» pause | `«needs a person» row looks different from a «seller» row` | visual-regression (**deferred**) | the three list-row states match their approved baselines, and the «needs a person» baseline differs from the «seller» one. **Deferred** by review 2026-11-01 S5 ([_review/review-2026-11-01.md](_review/review-2026-11-01.md)); tracked in [spec.md §8](spec.md) (owner Oleksii B, due before `/sdd:specify` of roadmap step 2). Meanwhile AC-17 is asserted through visible reason text and distinct accessible names in `ChatsList.test.tsx`. |
 | AC-18 cards save independently (error) | `Autopilot card saves on its own, outside the settings form` | component | a failing check on another settings card does not block or undo the Autopilot save, and a failing Autopilot field does not block another card's save |
 | AC-18 cards save independently (error) | `a failing card does not block the other card` (flows US-02/US-03 → node R) | e2e-through-UI | change the Autopilot switch and another settings card where the other card fails its check: after reload the Autopilot change is kept and the other card shows its own error; and the reverse with a failing link |
 
@@ -114,5 +114,5 @@ Run on staging, against a real public test Doc and Sheet, with Shops admitted fo
 
 ## CI placement
 
-- On every PR: unit, component, contract, integration (the throwaway containers start in CI) and visual-regression.
+- On every PR: unit, component, contract, integration (the throwaway containers start in CI) and visual-regression (visual-regression deferred by review 2026-11-01, see the AC-17 row).
 - On schedule / pre-release: e2e-through-UI (CI runs AC-01, AC-09, AC-18; the AC-15 timing run needs staging) and the three load scenarios on staging.
