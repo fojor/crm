@@ -11,8 +11,8 @@ files_hint:
 owner: "Oleksii B"
 estimate: "S"
 source: "review-2026-11-01-2 R2-Q2"
-status: "todo"
-step: "SELECT"
+status: "done"
+step: "COMMIT"
 ---
 
 # T33 — Show the load text when the Autopilot card fails to load

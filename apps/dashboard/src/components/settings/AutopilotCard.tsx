@@ -70,9 +70,10 @@ export const AutopilotCard: React.FC = () => {
           setLinks({ termsDoc: state.termsDoc.url || '', stockSheet: state.stockSheet.url || '' });
         }
       } catch (err: any) {
-        // 403 not_available hides the card; any other failure shows a retry
+        // 403 not_available hides the card; any other failure shows a retry.
+        // Only a network failure (status 0) keeps its own text — the rest is the client's save fallback or raw server text.
         if (!cancelled && err?.code !== 'autopilot.not_available') {
-          setLoadError(err?.message || 'Не вдалося завантажити Автопілот');
+          setLoadError(err?.status === 0 && err.message ? err.message : 'Не вдалося завантажити Автопілот');
         }
       }
     })();

@@ -684,7 +684,7 @@
         "apps/dashboard/src/components/settings/__tests__/AutopilotCard.test.tsx"
       ],
       "file": "docs/features/autopilot-setup/tasks/t33-ui-show-the-load-text-when-the-autopilot-card-fails.md",
-      "status": "todo",
+      "status": "done",
       "source": "review-2026-11-01-2 R2-Q2"
     },
     {

@@ -89,6 +89,24 @@ describe('AutopilotCard (SCR-01)', () => {
     expect(screen.queryByRole('button', { name: /спробувати ще раз/i })).not.toBeInTheDocument();
   });
 
+  it.each([
+    ['a 502 with the client save fallback', () => new AutopilotApiError('Не вдалося зберегти Автопілот', 502)],
+    ['a 500 with raw server text', () => new AutopilotApiError('Internal Server Error', 500)],
+  ])('R2-Q2: %s on load shows the load text, never the save or server text', async (_name, makeError) => {
+    getAutopilotCard.mockRejectedValueOnce(makeError());
+    render(<AutopilotCard />);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Не вдалося завантажити Автопілот');
+    expect(screen.queryByText(/зберегти|Internal Server Error/)).not.toBeInTheDocument();
+  });
+
+  it('R2-Q2: a network error on load keeps the connection text', async () => {
+    getAutopilotCard.mockRejectedValueOnce(new AutopilotApiError('Немає зв’язку з сервером. Спробуйте ще раз', 0));
+    render(<AutopilotCard />);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Немає зв’язку з сервером. Спробуйте ще раз');
+  });
+
   it('shows the switch off when Autopilot is off', async () => {
     getAutopilotCard.mockResolvedValue(card({ enabled: false }));
     render(<AutopilotCard />);
