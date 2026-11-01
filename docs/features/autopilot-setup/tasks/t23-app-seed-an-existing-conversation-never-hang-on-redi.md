@@ -13,8 +13,8 @@ files_hint:
 owner: "Oleksii B"
 estimate: "M"
 source: "review-2026-11-01 S3, Q10, Q11"
-status: "todo"
-step: "—"
+status: "done"
+step: "COMMIT"
 ---
 
 # T23 — Seed an existing conversation, never hang on Redis, and type-check the admin script

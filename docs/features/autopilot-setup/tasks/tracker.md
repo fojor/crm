@@ -30,7 +30,7 @@
 | T20 | [Move the DB-backed suites out of pnpm test into test/integration with a DB-reachable skip](./t20-tests-move-the-db-backed-suites-out-of-pnpm-test-into.md) | tests | Oleksii B | S | — | done | COMMIT |
 | T21 | [Log the [GoogleFiles] line through console.info and cap the link length](./t21-ports-log-the-googlefiles-line-through-console-info-an.md) | ports | Oleksii B | S | T20 | done | COMMIT |
 | T22 | [Cover rate limit, deauthorize and early-access refusals on the real path](./t22-tests-cover-rate-limit-deauthorize-and-early-access-re.md) | tests | Oleksii B | M | T20, T21 | done | COMMIT |
-| T23 | [Seed an existing conversation, never hang on Redis, and type-check the admin script](./t23-app-seed-an-existing-conversation-never-hang-on-redi.md) | app | Oleksii B | M | T20 | todo | — |
+| T23 | [Seed an existing conversation, never hang on Redis, and type-check the admin script](./t23-app-seed-an-existing-conversation-never-hang-on-redi.md) | app | Oleksii B | M | T20 | done | COMMIT |
 | T24 | [Refetch the chat list on unknown conversations and read the history pauseReason](./t24-ui-refetch-the-chat-list-on-unknown-conversations-a.md) | ui | Oleksii B | M | — | todo | — |
 | T25 | [Show the pause reason as visible text with an accessible name](./t25-ui-show-the-pause-reason-as-visible-text-with-an-ac.md) | ui | Oleksii B | S | — | todo | — |
 | T26 | [Keep the typed link on failure, show load errors, and announce card feedback](./t26-ui-keep-the-typed-link-on-failure-show-load-errors.md) | ui | Oleksii B | M | — | todo | — |

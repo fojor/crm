@@ -9,7 +9,7 @@
     "test": "vitest run test/unit",
     "test:unit": "vitest run test/unit",
     "test:all": "vitest run",
-    "check-types": "tsc --noEmit",
+    "check-types": "tsc --noEmit && tsc -p tsconfig.scripts.json",
     "autopilot:admin": "tsx scripts/autopilot-admin.ts"
   },
   "dependencies": {

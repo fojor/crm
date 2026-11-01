@@ -488,7 +488,7 @@
         "apps/api/package.json"
       ],
       "file": "docs/features/autopilot-setup/tasks/t23-app-seed-an-existing-conversation-never-hang-on-redi.md",
-      "status": "todo",
+      "status": "done",
       "source": "review-2026-11-01 S3, Q10, Q11"
     },
     {
