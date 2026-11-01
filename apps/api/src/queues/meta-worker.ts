@@ -183,7 +183,6 @@ export function createMetaWorker(db: DbClient): Worker<MetaWebhookPayload> {
               lastMessageText: text,
               lastMessageAt: messageTime,
               isWithin24hWindow: true,
-              isAutopilotEnabled: false,
               unreadCount: newUnreadCount,
             });
             console.log(`[BullMQ:meta-worker] Created new conversation ${conversationId}`);

@@ -150,7 +150,7 @@
         "apps/api/test/unit/meta-worker.test.ts"
       ],
       "file": "docs/features/autopilot-setup/tasks/t07-app-meta-worker-never-paused.md",
-      "status": "todo"
+      "status": "done"
     },
     {
       "id": "T8",
