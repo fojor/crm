@@ -61,7 +61,7 @@
         "apps/api/test/unit/google-files-parser.test.ts"
       ],
       "file": "docs/features/autopilot-setup/tasks/t03-domain-google-link-parser.md",
-      "status": "todo"
+      "status": "done"
     },
     {
       "id": "T4",
