@@ -12,7 +12,7 @@
 | T2 | [Implement Autopilot availability, canBotSpeak and the sender/pause mappings](./t02-domain-availability-can-bot-speak.md) | domain | Oleksii B | M | T1 | done | COMMIT |
 | T3 | [Parse a pasted link into a Google file id and kind, refusing everything else](./t03-domain-google-link-parser.md) | domain | Oleksii B | S | — | done | COMMIT |
 | T4 | [Check a parsed file through Google's public export with a per-Shop rate limit](./t04-infra-google-export-check-rate-limit.md) | infra | Oleksii B | M | T3 | done | COMMIT |
-| T5 | [Add GET /api/seller/autopilot and PUT /api/seller/autopilot/enabled](./t05-ports-autopilot-card-and-switch.md) | ports | Oleksii B | M | T1, T2 | todo | — |
+| T5 | [Add GET /api/seller/autopilot and PUT /api/seller/autopilot/enabled](./t05-ports-autopilot-card-and-switch.md) | ports | Oleksii B | M | T1, T2 | done | COMMIT |
 | T6 | [Add PUT and DELETE /api/seller/autopilot/files/{file} with the link-check log line](./t06-ports-linked-file-save-remove.md) | ports | Oleksii B | M | T4, T5 | todo | — |
 | T7 | [Stop the meta-worker writing is_autopilot_enabled; new conversations start not paused](./t07-app-meta-worker-never-paused.md) | app | Oleksii B | S | T1 | done | COMMIT |
 | T8 | [Expose the ai sender and pauseReason in the chat list and history endpoints](./t08-ports-chat-endpoints-ai-sender-pause.md) | ports | Oleksii B | M | T1, T2 | todo | — |

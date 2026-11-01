@@ -107,7 +107,7 @@
         "apps/api/test/unit/autopilot-routes.test.ts"
       ],
       "file": "docs/features/autopilot-setup/tasks/t05-ports-autopilot-card-and-switch.md",
-      "status": "todo"
+      "status": "done"
     },
     {
       "id": "T6",
