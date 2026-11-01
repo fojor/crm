@@ -1,6 +1,6 @@
 ---
 status: living
-updated_at: "2026-10-31"
+updated_at: "2026-11-01"
 ---
 
 # Roadmap — crm (inDirect) · Autopilot
@@ -19,7 +19,7 @@ A seller who turns on Autopilot has an AI bot that answers Instagram Direct cust
 
 | # | Step | Source | Size | Status |
 |---|---|---|:---:|---|
-| 1 | Autopilot setup — the seller turns Autopilot on per shop in dashboard settings, links the Sheet and the Doc, AI-authored messages render with an AI label, and paused conversations show a pause icon with their reason → [spec](features/autopilot-setup/spec.md) | `docs/idea-brief.md` §1 Raw idea; §5 Out of scope (existing constraints) | M | building |
+| 1 | Autopilot setup — the seller turns Autopilot on per shop in dashboard settings, links the Sheet and the Doc, AI-authored messages render with an AI label, and paused conversations show a pause icon with their reason → [spec](features/autopilot-setup/spec.md) | `docs/idea-brief.md` §1 Raw idea; §5 Out of scope (existing constraints) | M | shipped |
 | 2 | Delivery & refund answers — with Autopilot on, the bot answers delivery/refund questions in Direct from the linked Doc; with no source it tells the customer a manager will reply and pauses the conversation as «needs a person»; its own Meta echoes are recognised as `AI_AGENT`, not duplicated as seller messages | `docs/idea-brief.md` §7 Recommendation; §6 Risks (risk 2) | L | idea |
 | 3 | Seller takeover — the bot pauses a conversation when the seller replies from the dashboard or the native Instagram app; the seller can resume it per conversation | `docs/idea-brief.md` §7 Recommendation; §6 Risks (risk 2) | M | idea |
 | 4 | Stock & price answers — the bot answers availability and price questions from the linked Sheet in any layout (read-only) | `docs/idea-brief.md` §7 Recommendation | M | idea |
@@ -87,4 +87,4 @@ flowchart LR
 
 | Step | Shipped | Link |
 |---|---|---|
-| — | — | — |
+| 1 · Autopilot setup | 2026-11-01 | [changelog](features/autopilot-setup/CHANGELOG.md) |
