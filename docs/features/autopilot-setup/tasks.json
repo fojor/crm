@@ -701,7 +701,7 @@
         "apps/dashboard/src/__tests__/App-conversations.test.tsx"
       ],
       "file": "docs/features/autopilot-setup/tasks/t34-ui-stop-re-fetching-the-open-thread-history-on-poll.md",
-      "status": "todo",
+      "status": "done",
       "source": "review-2026-11-01-2 R2-Q4"
     }
   ]

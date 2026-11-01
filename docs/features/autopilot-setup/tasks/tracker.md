@@ -41,6 +41,6 @@
 | T31 | [Prove a switch save never re-checks a link (AC-13 integration)](./t31-tests-prove-a-switch-save-never-re-checks-a-link.md) | tests | Oleksii B | S | — | done | COMMIT |
 | T32 | [Guard and dedupe the unknown-conversation refetch](./t32-ui-guard-and-dedupe-the-unknown-conversation-refetch.md) | ui | Oleksii B | S | — | done | COMMIT |
 | T33 | [Show the load text when the Autopilot card fails to load](./t33-ui-show-the-load-text-when-the-autopilot-card-fails.md) | ui | Oleksii B | S | — | done | COMMIT |
-| T34 | [Stop re-fetching the open thread's history on every poll](./t34-ui-stop-re-fetching-the-open-thread-history-on-poll.md) | ui | Oleksii B | S | T32 | todo | SELECT |
+| T34 | [Stop re-fetching the open thread's history on every poll](./t34-ui-stop-re-fetching-the-open-thread-history-on-poll.md) | ui | Oleksii B | S | T32 | done | COMMIT |
 
 **Total:** 34 tasks (T19–T28 are follow-ups from review-2026-11-01, T29–T34 from review-2026-11-01-2), ~16.5 person-days (S ≈ ½ day, M ≈ 1 day). T18 ships separately as release B.

@@ -208,16 +208,6 @@ export const App: React.FC = () => {
           })
         );
       }
-      // Список не містить паузи з історії — повертаємо її для активного діалогу
-      if (activeChatId) {
-        fetchMessageThread(activeChatId).then((thread) => {
-          if ('pauseReason' in thread) {
-            setConversations((prev) =>
-              prev.map((c) => (c.id === activeChatId ? { ...c, pauseReason: thread.pauseReason } : c))
-            );
-          }
-        });
-      }
     });
     fetchOrders(orderFilter).then((res) => {
       if (res?.data) {

@@ -55,6 +55,7 @@ const conv = (id: string, username: string, extra: Partial<Conversation> = {}): 
 
 const emptyOrders = { data: [], totalCount: 0, paidCount: 0, draftCount: 0, totalPaidAmount: 0 };
 let emit: (event: unknown) => void;
+let setSocketStatus: (connected: boolean) => void;
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -65,6 +66,7 @@ beforeEach(() => {
   api.fetchSettings.mockResolvedValue({ igUsername: 'shop', igConnected: true, monoConnected: false, npConnected: false });
   api.connectDashboardWebSocket.mockImplementation((onEvent: (e: unknown) => void, onStatus?: (c: boolean) => void) => {
     emit = (e) => act(() => onEvent(e));
+    setSocketStatus = (c) => act(() => onStatus?.(c));
     onStatus?.(true);
     return () => {};
   });
@@ -79,6 +81,11 @@ async function renderApp() {
 describe('App — opening a thread merges the history pauseReason (review Q6, AC-16/AC-17)', () => {
   it('shows the seller pause in the header when the list says null and the history says seller', async () => {
     api.fetchMessageThread.mockResolvedValue({ messages: [], pauseReason: 'seller' });
+    // Later list syncs fail ([]), so only the history merge can put the pause in the header (R2-Q4:
+    // a successful sync takes pauseReason from the fresh list instead).
+    api.fetchConversations
+      .mockResolvedValueOnce([conv('conv_1', 'olena_k', { pauseReason: null })])
+      .mockResolvedValue([]);
     await renderApp();
 
     expect((await screen.findAllByLabelText('Пауза: відповідає продавець')).length).toBeGreaterThan(0);
@@ -155,5 +162,22 @@ describe('App — unknown conversation in a socket event refetches the list once
     await new Promise((r) => setTimeout(r, 50));
 
     expect(api.fetchConversations.mock.calls.length).toBe(before);
+  });
+});
+
+describe('App — a reconnect/poll sync takes pauseReason from the list (review R2-Q4)', () => {
+  it('does not re-fetch the open thread history, and the list pauseReason reaches the header', async () => {
+    await renderApp();
+    await waitFor(() => expect(api.fetchMessageThread).toHaveBeenCalledWith('conv_1'));
+    const threadCalls = api.fetchMessageThread.mock.calls.length;
+    const listCalls = api.fetchConversations.mock.calls.length;
+    api.fetchConversations.mockResolvedValue([conv('conv_1', 'olena_k', { pauseReason: 'seller' })]);
+
+    await setSocketStatus(false);
+    await setSocketStatus(true);
+
+    await waitFor(() => expect(api.fetchConversations.mock.calls.length).toBeGreaterThan(listCalls));
+    expect((await screen.findAllByLabelText('Пауза: відповідає продавець')).length).toBeGreaterThan(0);
+    expect(api.fetchMessageThread.mock.calls.length).toBe(threadCalls);
   });
 });

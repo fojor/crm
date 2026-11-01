@@ -11,8 +11,8 @@ files_hint:
 owner: "Oleksii B"
 estimate: "S"
 source: "review-2026-11-01-2 R2-Q4"
-status: "todo"
-step: "SELECT"
+status: "done"
+step: "COMMIT"
 ---
 
 # T34 — Stop re-fetching the open thread's history on every poll
