@@ -10,8 +10,8 @@ files_hint:
 owner: "Oleksii B"
 estimate: "S"
 source: "review-2026-11-01-2 R2-S4"
-status: "todo"
-step: "SELECT"
+status: "done"
+step: "COMMIT"
 ---
 
 # T31 — Prove a switch save never re-checks a link (AC-13 integration)

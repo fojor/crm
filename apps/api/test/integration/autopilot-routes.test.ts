@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from 'vitest';
 import { FastifyInstance } from 'fastify';
 import { buildServer } from '../../src/server';
 import { signJwt } from '../../src/utils/jwt';
@@ -184,6 +184,28 @@ describe.skipIf(!(await reachable))('Autopilot card routes — GET /api/seller/a
     it('AC-08: turning on with no file linked is allowed', async () => {
       await resetShop({ termsDocUrl: null, termsDocFileId: null, termsDocCheckedAt: null });
       expect((await put({ enabled: true })).statusCode).toBe(200);
+    });
+
+    it('AC-13: a switch save never checks a link again — no Google request, each checked-at time kept', async () => {
+      const sheetCheckedAt = new Date('2026-10-30T08:00:00.000Z');
+      await resetShop({
+        stockSheetUrl: 'https://docs.google.com/spreadsheets/d/sheet1/edit',
+        stockSheetFileId: 'sheet1',
+        stockSheetCheckedAt: sheetCheckedAt,
+      });
+      const fetchSpy = vi.spyOn(globalThis, 'fetch');
+      try {
+        expect((await put({ enabled: true })).statusCode).toBe(200);
+        expect((await put({ enabled: false })).statusCode).toBe(200);
+        expect(fetchSpy).not.toHaveBeenCalled();
+      } finally {
+        fetchSpy.mockRestore();
+      }
+      const row = await readShop();
+      expect(row.termsDocCheckedAt).toEqual(checkedAt);
+      expect(row.stockSheetCheckedAt).toEqual(sheetCheckedAt);
+      expect(row.termsDocFileId).toBe('doc1');
+      expect(row.stockSheetFileId).toBe('sheet1');
     });
 
     it('AC-07: not available → 403 autopilot.not_available, nothing revealed, nothing written', async () => {
