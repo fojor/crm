@@ -5,7 +5,8 @@ import { resolve } from 'path';
  * Contract-test support. The workspace has no YAML parser and ajv is only a transitive dependency
  * of fastify, so this file holds (1) a reader for the YAML subset openapi.yaml uses and (2) a
  * validator for the JSON-schema subset it uses (type, enum, const, required, properties,
- * additionalProperties:false, items, oneOf, min/max, minLength, pattern, format, $ref).
+ * additionalProperties:false, items, oneOf, min/max, minLength, maxLength, pattern, format, $ref).
+ * Any other schema keyword throws, so a schema the validator cannot check never passes vacuously.
  * The contract itself is never copied: it is read from docs/features/autopilot-setup/contracts.
  */
 
@@ -264,6 +265,9 @@ export class OpenApiContract {
   }
 
   private check(schema: Json, value: any, at: string, errors: string[]): void {
+    for (const key of Object.keys(schema)) {
+      if (!SUPPORTED_KEYWORDS.has(key)) throw new Error(`${at}: unsupported schema keyword "${key}" — teach OpenApiContract to check it`);
+    }
     if (schema.$ref) this.check(this.resolveRef(schema.$ref), value, at, errors);
 
     if (schema.oneOf) {
@@ -288,6 +292,7 @@ export class OpenApiContract {
 
     if (typeof value === 'string') {
       if (schema.minLength !== undefined && value.length < schema.minLength) errors.push(`${at}: shorter than ${schema.minLength}`);
+      if (schema.maxLength !== undefined && value.length > schema.maxLength) errors.push(`${at}: longer than ${schema.maxLength}`);
       if (schema.pattern && !new RegExp(schema.pattern).test(value)) errors.push(`${at}: ${JSON.stringify(value)} does not match ${schema.pattern}`);
       if (schema.format === 'date-time' && !(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})$/.test(value) && !isNaN(Date.parse(value)))) {
         errors.push(`${at}: ${JSON.stringify(value)} is not a date-time`);
@@ -322,6 +327,13 @@ export class OpenApiContract {
     }
   }
 }
+
+/** Every keyword check() enforces, plus the annotations it may ignore; anything else throws. */
+const SUPPORTED_KEYWORDS = new Set([
+  '$ref', 'oneOf', 'const', 'enum', 'type', 'minLength', 'maxLength', 'pattern', 'format',
+  'minimum', 'maximum', 'items', 'required', 'properties', 'additionalProperties',
+  'description', 'example',
+]);
 
 function typeMatches(type: string, value: unknown): boolean {
   switch (type) {

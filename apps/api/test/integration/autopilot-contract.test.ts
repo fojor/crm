@@ -48,6 +48,18 @@ describe('contract support (no database needed)', () => {
     expect(errors.join('\n')).toMatch(/stockSheet.status: "unknown" is not one of/);
     expect(errors.join('\n')).toMatch(/stockSheet.checkedAt: "yesterday" is not a date-time/);
   });
+
+  it('documents the 2048-character link limit the route enforces', () => {
+    const schema = contract.schema('LinkedFileChange');
+    expect(contract.validate(schema, { url: 'x'.repeat(2048) })).toEqual([]);
+    expect(contract.validate(schema, { url: 'x'.repeat(2049) }).join('\n')).toMatch(/\$\.url: longer than 2048/);
+  });
+
+  it('throws on a schema keyword it does not check, so conformance can never pass vacuously', () => {
+    expect(() => contract.validate({ type: 'object', allOf: [{ required: ['a'] }] }, {})).toThrow(/unsupported schema keyword "allOf"/);
+    expect(() => contract.validate({ type: 'array', items: { type: 'string', nullable: true } }, ['a'])).toThrow(/unsupported schema keyword "nullable"/);
+    expect(contract.validate({ type: 'string', description: 'd', example: 'e' }, 'a')).toEqual([]);
+  });
 });
 
 describe.skipIf(!(await reachable))('Autopilot contract — real responses against contracts/openapi.yaml and events.md', () => {

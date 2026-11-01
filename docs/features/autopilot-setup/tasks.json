@@ -632,7 +632,7 @@
         "apps/api/test/integration/autopilot-contract.test.ts"
       ],
       "file": "docs/features/autopilot-setup/tasks/t30-contract-document-the-2048-link-limit-and-strict-validator.md",
-      "status": "todo",
+      "status": "done",
       "source": "review-2026-11-01-2 R2-S3, R2-Q3"
     },
     {

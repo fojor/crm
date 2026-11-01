@@ -173,8 +173,9 @@ paths:
           description: |
             Not the kind of file this field expects: not a native Google Doc (for `terms-doc`) or
             Google Sheet (for `stock-sheet`), a «published to the web» or Drive file link, or any
-            other address (AC-12, spec §6.1). No outbound request was made. A malformed body gets
-            the same status with `code: request.invalid_body`.
+            other address (AC-12, spec §6.1). No outbound request was made. A malformed body,
+            including a `url` longer than 2048 characters, gets the same status with
+            `code: request.invalid_body`.
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
@@ -555,6 +556,7 @@ components:
         url:
           type: string
           minLength: 1
+          maxLength: 2048
           description: |
             The link as the Seller pasted it (trimmed). It is validated by the parser in
             `services/google-files.ts` and is never fetched as pasted (ADR-0006). To remove a

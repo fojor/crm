@@ -12,8 +12,8 @@ files_hint:
 owner: "Oleksii B"
 estimate: "S"
 source: "review-2026-11-01-2 R2-S3, R2-Q3"
-status: "todo"
-step: "SELECT"
+status: "done"
+step: "COMMIT"
 ---
 
 # T30 — Document the 2048-character link limit and make the contract validator strict
