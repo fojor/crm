@@ -132,7 +132,7 @@
         "apps/api/test/unit/autopilot-files-routes.test.ts"
       ],
       "file": "docs/features/autopilot-setup/tasks/t06-ports-linked-file-save-remove.md",
-      "status": "todo"
+      "status": "done"
     },
     {
       "id": "T7",

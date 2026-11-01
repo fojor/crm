@@ -5,6 +5,7 @@ import { eq, sellers, Seller } from '@crm/db';
 import { env } from '../config/env';
 import { extractSellerFromRequest } from '../utils/jwt';
 import { isAutopilotAvailable } from '../services/autopilot';
+import { parseGoogleLink, checkLinkedFile, GoogleFileKind } from '../services/google-files';
 
 type ErrorCode =
   | 'auth.unauthorized'
@@ -17,6 +18,24 @@ type ErrorCode =
   | 'autopilot.cannot_check';
 
 const enabledChangeSchema = z.object({ enabled: z.boolean() }).strict();
+const linkedFileChangeSchema = z.object({ url: z.string().trim().min(1) }).strict();
+
+type LinkedFileField = 'termsDoc' | 'stockSheet';
+
+/** Path segment → card field, file kind and the three columns written together (ADR-0004). */
+const LINKED_FILES: Record<string, { field: LinkedFileField; kind: GoogleFileKind; wrongKindMessage: string }> = {
+  'terms-doc': { field: 'termsDoc', kind: 'doc', wrongKindMessage: 'Це поле приймає посилання на Google Документ' },
+  'stock-sheet': { field: 'stockSheet', kind: 'sheet', wrongKindMessage: 'Це поле приймає посилання на Google Таблицю' },
+};
+
+function fileColumns(field: LinkedFileField, url: string | null, fileId: string | null, checkedAt: Date | null) {
+  return field === 'termsDoc'
+    ? { termsDocUrl: url, termsDocFileId: fileId, termsDocCheckedAt: checkedAt }
+    : { stockSheetUrl: url, stockSheetFileId: fileId, stockSheetCheckedAt: checkedAt };
+}
+
+const NOT_SHARED_MESSAGE = 'Файл недоступний. Відкрийте доступ «Усі, хто має посилання — читач» і збережіть ще раз';
+const CANNOT_CHECK_MESSAGE = 'Не вдалося перевірити файл зараз. Спробуйте ще раз за хвилину';
 
 /** Error body of the Autopilot routes: { statusCode, code, error, message, details? }. */
 export function sendError(
@@ -102,6 +121,93 @@ export const autopilotRoutes: FastifyPluginAsync = async (fastify) => {
     const [updated] = await fastify.db
       .update(sellers)
       .set({ autopilotEnabled: enabled, updatedAt: new Date() })
+      .where(eq(sellers.id, seller.id))
+      .returning();
+    return { data: toAutopilotCard(updated) };
+  });
+
+  /**
+   * PUT /api/seller/autopilot/files/:file
+   * Збереження посилання на Документ умов / Таблицю залишків після перевірки доступу (ADR-0006)
+   */
+  fastify.put<{ Params: { file: string } }>('/files/:file', async (request, reply) => {
+    const seller = await loadOwnShop(request, reply);
+    if (!seller) return reply;
+
+    const target = LINKED_FILES[request.params.file];
+    const parseResult = linkedFileChangeSchema.safeParse(request.body);
+    if (!target || !parseResult.success) {
+      return sendError(reply, 400, 'request.invalid_body', 'Некоректні дані запиту');
+    }
+    if (!isAutopilotAvailable(env.AUTOPILOT_ROLLOUT, seller.autopilotAdmitted)) {
+      return sendError(reply, 403, 'autopilot.not_available', 'Автопілот недоступний для цього магазину');
+    }
+
+    const { field, kind } = target;
+    const url = parseResult.data.url;
+    const started = Date.now();
+    const logCheck = (outcome: string) =>
+      fastify.log.info(
+        {
+          sellerId: seller.id,
+          field,
+          outcome,
+          firstCheck: !(field === 'termsDoc' ? seller.termsDocUrl : seller.stockSheetUrl),
+          durationMs: Date.now() - started,
+        },
+        '[GoogleFiles] link check'
+      );
+
+    const parsed = parseGoogleLink(url, kind);
+    if (!parsed.ok) {
+      logCheck('wrong_kind');
+      return sendError(reply, 400, 'autopilot.wrong_kind', target.wrongKindMessage, { field, expected: parsed.expected });
+    }
+
+    const outcome = await checkLinkedFile(fastify.redis, seller.id, kind, parsed.fileId);
+    logCheck(outcome.status);
+
+    if (outcome.status === 'not_shared') {
+      return sendError(reply, 422, 'autopilot.not_shared', NOT_SHARED_MESSAGE, { field });
+    }
+    if (outcome.status === 'cannot_check') {
+      if (outcome.reason === 'rate_limited') {
+        reply.header('Retry-After', String(60 - (Math.floor(Date.now() / 1000) % 60)));
+        return sendError(reply, 429, 'autopilot.cannot_check', CANNOT_CHECK_MESSAGE, { field, reason: outcome.reason });
+      }
+      return sendError(reply, 503, 'autopilot.cannot_check', CANNOT_CHECK_MESSAGE, { field, reason: outcome.reason });
+    }
+
+    const [updated] = await fastify.db
+      .update(sellers)
+      .set({ ...fileColumns(field, url, parsed.fileId, new Date()), updatedAt: new Date() })
+      .where(eq(sellers.id, seller.id))
+      .returning();
+    return { data: toAutopilotCard(updated) };
+  });
+
+  /**
+   * DELETE /api/seller/autopilot/files/:file
+   * Видалення посилання — очищує три колонки цього файлу, перемикач не змінюється (AC-14)
+   */
+  fastify.delete<{ Params: { file: string } }>('/files/:file', async (request, reply) => {
+    const seller = await loadOwnShop(request, reply);
+    if (!seller) return reply;
+
+    const target = LINKED_FILES[request.params.file];
+    if (!target) {
+      return sendError(reply, 400, 'request.invalid_body', 'Некоректні дані запиту');
+    }
+    if (!isAutopilotAvailable(env.AUTOPILOT_ROLLOUT, seller.autopilotAdmitted)) {
+      return sendError(reply, 403, 'autopilot.not_available', 'Автопілот недоступний для цього магазину');
+    }
+
+    const isLinked = target.field === 'termsDoc' ? seller.termsDocUrl : seller.stockSheetUrl;
+    if (!isLinked) return { data: toAutopilotCard(seller) };
+
+    const [updated] = await fastify.db
+      .update(sellers)
+      .set({ ...fileColumns(target.field, null, null, null), updatedAt: new Date() })
       .where(eq(sellers.id, seller.id))
       .returning();
     return { data: toAutopilotCard(updated) };
