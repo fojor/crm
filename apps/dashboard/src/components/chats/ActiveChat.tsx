@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Conversation, Message, Order } from '../../types';
+import { Sparkles } from 'lucide-react';
 
 interface ActiveChatProps {
   chat: Conversation;
@@ -273,13 +274,15 @@ export const ActiveChat: React.FC<ActiveChatProps> = ({
         )}
 
         {messages.map((msg) => {
-          const isMe = msg.sender === 'seller';
+          const isAi = msg.sender === 'ai';
+          const isMe = msg.sender === 'seller' || isAi;
           const isPickerOpen = activeReactionMsgId === msg.id;
           const invoiceInfo = getInvoiceInfo(msg, orders);
 
           return (
             <div
               key={msg.id}
+              data-message-id={msg.id}
               className={`flex ${isMe ? 'justify-end' : 'justify-start'} animate-in fade-in duration-200 group items-end gap-1.5 my-1.5 relative`}
             >
               {/* Плаваюча панель реакцій при затисканні / кліку */}
@@ -349,6 +352,15 @@ export const ActiveChat: React.FC<ActiveChatProps> = ({
                   isPickerOpen ? 'ring-2 ring-indigo-500/80 shadow-2xl scale-[1.01]' : 'active:scale-[0.98]'
                 }`}
               >
+                {isAi && (
+                  <span
+                    className="inline-flex items-center gap-1 mb-1 px-1.5 py-0.5 rounded-md bg-white/15 border border-white/25 text-[9px] font-semibold uppercase tracking-wide text-indigo-100"
+                    title="Повідомлення написав бот Автопілота"
+                  >
+                    <Sparkles className="w-2.5 h-2.5" />
+                    ШІ
+                  </span>
+                )}
                 <p className="leading-relaxed whitespace-pre-wrap">{renderMessageText(msg.text)}</p>
                 <span
                   className={`block text-[9px] mt-1 text-right ${

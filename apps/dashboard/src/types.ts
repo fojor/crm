@@ -6,7 +6,7 @@ export type OrderStatus = 'PAID' | 'DRAFT' | 'PROCESSING' | 'FAILED';
 
 export interface Message {
   id: string;
-  sender: 'seller' | 'customer';
+  sender: 'seller' | 'customer' | 'ai';
   text: string;
   reaction?: string;
   time: string;

@@ -269,9 +269,23 @@ export async function fetchConversations(): Promise<Conversation[]> {
   return [];
 }
 
+// Демо-відповідь бота Автопілота — лише коли Автопілот відкрито в демо-режимі
+const DEMO_AI_MESSAGES: Record<string, Message[]> = {
+  chat_3: [
+    {
+      id: 'm3_ai',
+      sender: 'ai',
+      text: 'Вітаю! Чорні штани очікуємо в середу. Менеджер напише вам, щойно вони з’являться.',
+      time: 'Вчора',
+      type: 'text',
+    },
+  ],
+};
+
 export async function fetchMessages(chatId: string): Promise<Message[]> {
   if (isDemoMode()) {
-    return INITIAL_MOCK_MESSAGES[chatId] || [];
+    const thread = INITIAL_MOCK_MESSAGES[chatId] || [];
+    return isAutopilotDemoEnabled() ? [...thread, ...(DEMO_AI_MESSAGES[chatId] || [])] : thread;
   }
 
   try {

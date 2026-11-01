@@ -6,6 +6,8 @@ import {
   removeLinkedFile,
   isAutopilotDemoEnabled,
   AutopilotApiError,
+  fetchMessages,
+  INITIAL_MOCK_MESSAGES,
 } from '../client';
 import { AutopilotCard } from '../../types';
 
@@ -167,4 +169,23 @@ describe('dashboard client — Autopilot card calls', () => {
       expect(fetchMock).not.toHaveBeenCalled();
     });
   });
+
+  describe('AC-15: demo threads carry an ai message only behind the demo flag', () => {
+    beforeEach(() => setDemo(true));
+
+    async function demoSenders() {
+      const all = await Promise.all(Object.keys(INITIAL_MOCK_MESSAGES).map((id) => fetchMessages(id)));
+      return all.flat().map((m) => m.sender);
+    }
+
+    it('flag off: no ai message', async () => {
+      expect(await demoSenders()).not.toContain('ai');
+    });
+
+    it('flag on: an ai message in a demo thread', async () => {
+      demoFlag = true;
+      expect(await demoSenders()).toContain('ai');
+    });
+  });
 });
+
