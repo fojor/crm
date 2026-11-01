@@ -10,8 +10,8 @@ files_hint:
 owner: "Oleksii B"
 estimate: "S"
 source: "review-2026-11-01 S6"
-status: "todo"
-step: "—"
+status: "done"
+step: "COMMIT"
 ---
 
 # T27 — Prove AC-18 independence in both failing directions

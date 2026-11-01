@@ -233,6 +233,86 @@ describe('AC-18: the Autopilot card saves independently of the settings form', (
     expect(setAutopilotEnabled).toHaveBeenCalledTimes(1);
     expect(screen.getByRole('checkbox', { name: /автопілот/i })).toBeChecked();
   });
+
+  const fullSettings = {
+    ...settings,
+    monoTokenMasked: 'u_test••••••••••••••••••••••••••••••••',
+    npApiKeyMasked: 'np_test••••••••••••••••••••••••••••••',
+    senderCity: 'Київ',
+    senderCityRef: 'city-ref-kyiv',
+    senderWarehouse: 'Відділення №1',
+    senderWarehouseRef: 'wh-ref-1',
+    monoConnected: true,
+    npConnected: true,
+  };
+
+  it('another card failing its check does not undo the Autopilot switch or its link status', async () => {
+    const onSave = vi.fn();
+    getAutopilotCard.mockResolvedValue(card({ enabled: false }));
+    setAutopilotEnabled.mockResolvedValue(card({ enabled: true }));
+    const { container } = render(<SettingsView settings={fullSettings} onSave={onSave} />);
+
+    fireEvent.click(await screen.findByRole('checkbox', { name: /автопілот/i }));
+    await waitFor(() => expect(screen.getByRole('checkbox', { name: /автопілот/i })).toBeChecked());
+
+    // Nova Poshta city typed without picking it from the directory -> the settings card fails its check
+    fireEvent.change(screen.getByDisplayValue('Київ'), { target: { value: 'Одеса' } });
+    expect(screen.getByRole('button', { name: 'Зберегти зміни' })).toBeDisabled();
+    fireEvent.submit(container.querySelector('form')!);
+
+    expect(onSave).not.toHaveBeenCalled();
+    expect(setAutopilotEnabled).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('checkbox', { name: /автопілот/i })).toBeChecked();
+    expect(within(screen.getByTestId('terms-doc-field')).getByText(/читається/i)).toBeInTheDocument();
+    expect(within(screen.getByTestId('stock-sheet-field')).getByText(/читається/i)).toBeInTheDocument();
+  });
+
+  it('another card save rejecting does not undo the Autopilot switch or its link status', async () => {
+    const onSave = vi.fn(() => {
+      const failed = Promise.reject(new Error('save failed'));
+      failed.catch(() => {});
+      return failed;
+    });
+    getAutopilotCard.mockResolvedValue(card({ enabled: false }));
+    setAutopilotEnabled.mockResolvedValue(card({ enabled: true }));
+    render(<SettingsView settings={fullSettings} onSave={onSave} />);
+
+    fireEvent.click(await screen.findByRole('checkbox', { name: /автопілот/i }));
+    await waitFor(() => expect(screen.getByRole('checkbox', { name: /автопілот/i })).toBeChecked());
+
+    fireEvent.click(screen.getByTitle('Очистити токен Monobank'));
+    fireEvent.click(screen.getByRole('button', { name: 'Зберегти зміни' }));
+    await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
+    await Promise.resolve();
+
+    expect(setAutopilotEnabled).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('checkbox', { name: /автопілот/i })).toBeChecked();
+    expect(within(screen.getByTestId('terms-doc-field')).getByText(/читається/i)).toBeInTheDocument();
+    expect(within(screen.getByTestId('stock-sheet-field')).getByText(/читається/i)).toBeInTheDocument();
+  });
+
+  it('an Autopilot link check failing does not block the settings form save, and its error stays in the card', async () => {
+    const onSave = vi.fn();
+    getAutopilotCard.mockResolvedValue(card({ enabled: true }));
+    saveLinkedFile.mockRejectedValue(new AutopilotApiError('x', 422, 'autopilot.not_shared', { field: 'termsDoc' }));
+    const { container } = render(<SettingsView settings={fullSettings} onSave={onSave} />);
+
+    const terms = (await screen.findByLabelText('Документ умов (Google Документ)')) as HTMLInputElement;
+    fireEvent.change(terms, { target: { value: 'https://docs.google.com/document/d/newDoc/edit' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Зберегти посилання' }));
+    const termsBox = screen.getByTestId('terms-doc-field');
+    expect(await within(termsBox).findByText(/усі, хто має посилання — читач/i)).toBeInTheDocument();
+    expect(onSave).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByTitle('Очистити токен Monobank'));
+    fireEvent.click(screen.getByRole('button', { name: 'Зберегти зміни' }));
+
+    expect(onSave).toHaveBeenCalledTimes(1);
+    expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ monoToken: '' }));
+    const form = container.querySelector('form')!;
+    expect(within(form).queryByText(/усі, хто має посилання — читач/i)).not.toBeInTheDocument();
+    expect(within(termsBox).getByText(/усі, хто має посилання — читач/i)).toBeInTheDocument();
+  });
 });
 
 describe('AutopilotCard — Terms Doc and Stock Sheet links (US-02, US-03, US-04)', () => {

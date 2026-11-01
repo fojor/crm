@@ -569,7 +569,7 @@
         "apps/dashboard/src/components/settings/__tests__/"
       ],
       "file": "docs/features/autopilot-setup/tasks/t27-tests-prove-ac-18-independence-in-both-failing-directi.md",
-      "status": "todo",
+      "status": "done",
       "source": "review-2026-11-01 S6"
     },
     {

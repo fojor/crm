@@ -34,7 +34,7 @@
 | T24 | [Refetch the chat list on unknown conversations and read the history pauseReason](./t24-ui-refetch-the-chat-list-on-unknown-conversations-a.md) | ui | Oleksii B | M | — | done | COMMIT |
 | T25 | [Show the pause reason as visible text with an accessible name](./t25-ui-show-the-pause-reason-as-visible-text-with-an-ac.md) | ui | Oleksii B | S | — | done | COMMIT |
 | T26 | [Keep the typed link on failure, show load errors, and announce card feedback](./t26-ui-keep-the-typed-link-on-failure-show-load-errors.md) | ui | Oleksii B | M | — | done | COMMIT |
-| T27 | [Prove AC-18 independence in both failing directions](./t27-tests-prove-ac-18-independence-in-both-failing-directi.md) | tests | Oleksii B | S | T26 | todo | — |
+| T27 | [Prove AC-18 independence in both failing directions](./t27-tests-prove-ac-18-independence-in-both-failing-directi.md) | tests | Oleksii B | S | T26 | done | COMMIT |
 | T28 | [Add the e2e-through-UI and contract tests from the test plan](./t28-tests-add-the-e2e-through-ui-and-contract-tests-from-t.md) | tests | Oleksii B | M | T19, T21, T23, T24, T25, T26 | todo | — |
 
 **Total:** 28 tasks (T19–T28 are follow-ups from review-2026-11-01), ~13.5 person-days (S ≈ ½ day, M ≈ 1 day). T18 ships separately as release B.
