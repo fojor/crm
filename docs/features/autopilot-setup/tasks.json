@@ -616,7 +616,7 @@
         "docs/features/autopilot-setup/test-plan.md"
       ],
       "file": "docs/features/autopilot-setup/tasks/t29-docs-correct-the-test-plan-e2e-live-timing-and-redirect.md",
-      "status": "todo",
+      "status": "done",
       "source": "review-2026-11-01-2 R2-S1, R2-S2"
     },
     {

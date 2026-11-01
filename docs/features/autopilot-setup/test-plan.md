@@ -23,7 +23,7 @@ Surfaces from [`sad.md`](sad.md) frontmatter: `target_surfaces: [backend-service
 | Load | The three numeric latency NFRs in spec §6. | The load tool already in your repo, or e.g. k6 or Locust, run on staging. |
 | Component | `AutopilotCard` (switch, two link fields, Link status, warnings, own Save outside the settings form), `SettingsView` (renders the card only when available), `ChatsList` (pause icon and reason), `ActiveChat` (AI label, pause icon in the header). | Render in a component harness with the API client faked at its boundary; assert output + behaviour, no full app boot. |
 | Visual-regression | The chat list row in its three states: not paused, paused «seller», paused «needs a person» (AC-17 «told apart at a glance»). | Snapshot the render; fail on an unintended visual diff; update the baseline deliberately. |
-| E2E-through-UI | The `ux-flows.md` flows US-01, US-02 and US-05 driven through the real dashboard against the real `api`. | The flow exercised through the rendered UI against ephemeral dependencies (CI) or staging (the live-update timing). |
+| E2E-through-UI | The `ux-flows.md` flows US-01, US-02 and US-05 driven through the real dashboard. | In CI the rendered UI runs against a contract-shaped fake of the `api` (`page.route`) and an emulated WebSocket, so CI needs no services; the real-`api` contract is held by the contract tier. The ≤ 2 s live-update timing against the real `api` on staging is deferred to spec §8 (review 2026-11-01-2, R2-S1). |
 
 ## AC coverage
 
@@ -70,7 +70,7 @@ Surfaces from [`sad.md`](sad.md) frontmatter: `target_surfaces: [backend-service
 | AC-15 AI label | `history and live events mark bot-written messages` | integration | for an available Shop, the history returns bot-written messages with the AI sender and Seller messages without it; the live event for a new bot-written message carries the AI sender |
 | AC-15 AI label | `chat responses and message events match the agreed contract` | contract | the history response matches `openapi.yaml`; the `NEW_MESSAGE` payload matches `events.md` |
 | AC-15 AI label | `bot-written messages carry the AI label on the Shop side` | component | an AI-sender message renders on the Shop side with the AI label; a Seller message renders without it, in demo mode too at rollout all |
-| AC-15 AI label | `a seeded bot message appears labelled in an open dashboard within 2 s` (flow US-05 → node D) | e2e-through-UI | on staging, the seed script records a bot-written message; the open thread shows it with the AI label within 2 s of the record |
+| AC-15 AI label | `a seeded bot message appears labelled in an open dashboard within 2 s` (flow US-05 → node D) | e2e-through-UI | CI: a pushed `NEW_MESSAGE` for a bot-written message shows in the open thread with the AI label. Staging timing (the seed script records it; it shows within 2 s of the record) is deferred to spec §8 (review 2026-11-01-2, R2-S1) |
 | AC-16 «seller» pause | `chat list and conversation expose the «seller» pause` | integration | for an available Shop, the list and the conversation return the pause reason «seller», with Autopilot on and off; the live conversation-updated event carries it |
 | AC-16 «seller» pause | `chat list responses and conversation events match the agreed contract` | contract | the list response matches `openapi.yaml`; the `CONVERSATION_UPDATED` payload matches `events.md` |
 | AC-16 «seller» pause | `pause icon with «seller» shows in the list and the thread` | component | the list row and the thread header both show the pause icon with «seller» |
@@ -89,7 +89,7 @@ Each error / authorization AC above already has its own rows (AC-05, AC-06, AC-0
 - Turning Autopilot on when it is already on (repeated save) → expected: still on; no warning duplicated; no conversation touched.
 - Revoking a Shop's admission while Autopilot is on → expected: the card and markers disappear; the switch and links are kept as they were (ADR-0005), and the bot may speak nowhere.
 - Malformed link (empty string, not a URL, very long string) → expected: refused as the wrong kind of file, before any request.
-- Google answers readable after a redirect → expected: treated as not readable; the check follows no redirects (sad §6 critical flow 1).
+- Google answers with a redirect → expected: the redirect is never followed; a 3xx to https `*.googleusercontent.com` is readable, a 3xx to `accounts.google.com` is not shared, and any other 3xx is «could not check now» (ADR-0006 amendment; sad §6 critical flow 1).
 - Both links changed in one card save, one readable and one not shared → expected: the readable one is kept and shown readable; the other gets the sharing instructions; two checks are counted.
 - A failed check while the field already holds a readable link → expected: the old link and its check time stay exactly as they were (no partial update of link / file id / time).
 - Rate limit window rolls over → expected: after the minute passes, checks are allowed again.
@@ -115,4 +115,4 @@ Run on staging, against a real public test Doc and Sheet, with Shops admitted fo
 ## CI placement
 
 - On every PR: unit, component, contract, integration (the throwaway containers start in CI) and visual-regression (visual-regression deferred by review 2026-11-01, see the AC-17 row).
-- On schedule / pre-release: e2e-through-UI (CI runs AC-01, AC-09, AC-18; the AC-15 timing run needs staging) and the three load scenarios on staging.
+- On schedule / pre-release: e2e-through-UI (CI runs AC-01, AC-09, AC-15, AC-18 against the contract-shaped fake; the AC-15 staging timing run is deferred to spec §8) and the three load scenarios on staging.

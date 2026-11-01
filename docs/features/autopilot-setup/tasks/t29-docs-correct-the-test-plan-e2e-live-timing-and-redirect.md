@@ -10,8 +10,8 @@ files_hint:
 owner: "Oleksii B"
 estimate: "S"
 source: "review-2026-11-01-2 R2-S1, R2-S2"
-status: "todo"
-step: "SELECT"
+status: "done"
+step: "COMMIT"
 ---
 
 # T29 — Correct the test plan's e2e backend, live-timing and redirect rows
