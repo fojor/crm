@@ -28,6 +28,30 @@ describe('parseGoogleLink', () => {
     });
   });
 
+  describe('T19: account-switcher links (/u/<n>/) are accepted', () => {
+    it('doc: /document/u/1/d/<id>/edit', () => {
+      expect(parseGoogleLink(`https://docs.google.com/document/u/1/d/${DOC_ID}/edit`, 'doc')).toEqual({
+        ok: true,
+        fileId: DOC_ID,
+      });
+    });
+
+    it('sheet: /spreadsheets/u/0/d/<id>/edit#gid=0', () => {
+      expect(parseGoogleLink(`https://docs.google.com/spreadsheets/u/0/d/${SHEET_ID}/edit#gid=0`, 'sheet')).toEqual({
+        ok: true,
+        fileId: SHEET_ID,
+      });
+    });
+
+    it('a non-digit account index is still wrong kind', () => {
+      expect(parseGoogleLink(`https://docs.google.com/document/u/x/d/${DOC_ID}`, 'doc')).toEqual({
+        ok: false,
+        code: 'wrong_kind',
+        expected: 'google_doc',
+      });
+    });
+  });
+
   describe('AC-12: a link of the other kind is refused, naming the expected kind', () => {
     it('a Sheet pasted into the Terms Doc field', () => {
       expect(parseGoogleLink(`https://docs.google.com/spreadsheets/d/${SHEET_ID}/edit`, 'doc')).toEqual({

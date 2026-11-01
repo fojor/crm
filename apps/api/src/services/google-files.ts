@@ -37,7 +37,11 @@ export function parseGoogleLink(raw: string, expected: GoogleFileKind): ParsedGo
   if (url.username || url.password || url.port) return wrongKind;
   if (url.hostname !== 'docs.google.com') return wrongKind;
 
-  const [prefix, d, fileId] = url.pathname.split('/').slice(1);
+  const segments = url.pathname.split('/').slice(1);
+  const prefix = segments.shift();
+  // optional account-switcher segment: /u/<digits>/
+  if (segments[0] === 'u' && /^\d+$/.test(segments[1] ?? '')) segments.splice(0, 2);
+  const [d, fileId] = segments;
   if (prefix !== PATH_PREFIX[expected] || d !== 'd') return wrongKind;
   if (!fileId || fileId === 'e' || !FILE_ID.test(fileId)) return wrongKind;
 
@@ -110,7 +114,17 @@ export async function checkGoogleFile(
     if (res.status === 401 || res.status === 403 || res.status === 404) return { status: 'not_shared' };
     if (res.status >= 300 && res.status < 400) {
       const location = res.headers.get('location') ?? '';
-      return location.startsWith('https://accounts.google.com/') ? { status: 'not_shared' } : cannotCheck('upstream_unavailable');
+      if (location.startsWith('https://accounts.google.com/')) return { status: 'not_shared' };
+      // A shared file answers 307 to its content host; the hop is never followed (SSRF rule).
+      try {
+        const target = new URL(location);
+        if (target.protocol === 'https:' && target.hostname.endsWith('.googleusercontent.com')) {
+          return { status: 'readable' };
+        }
+      } catch {
+        // unparseable Location falls through to cannot_check
+      }
+      return cannotCheck('upstream_unavailable');
     }
     return cannotCheck('upstream_unavailable');
   } catch {

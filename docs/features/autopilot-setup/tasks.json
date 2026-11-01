@@ -406,7 +406,7 @@
         "docs/features/autopilot-setup/adr/0006-check-links-via-public-export-of-parsed-file-id.md"
       ],
       "file": "docs/features/autopilot-setup/tasks/t19-infra-treat-a-307-to-googleusercontent-com-as-readable.md",
-      "status": "todo",
+      "status": "done",
       "source": "review-2026-11-01 S1, S4"
     },
     {

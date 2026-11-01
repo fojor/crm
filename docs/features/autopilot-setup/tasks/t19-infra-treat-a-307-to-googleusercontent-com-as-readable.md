@@ -13,8 +13,8 @@ files_hint:
 owner: "Oleksii B"
 estimate: "S"
 source: "review-2026-11-01 S1, S4"
-status: "todo"
-step: "—"
+status: "done"
+step: "COMMIT"
 ---
 
 # T19 — Treat a 307 to googleusercontent.com as readable and accept /u/<n>/ links

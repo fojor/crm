@@ -87,6 +87,44 @@ describe('checkGoogleFile — ADR-0006 outcome mapping', () => {
     expect(fetchImpl).toHaveBeenCalledTimes(1);
   });
 
+  it('T19: 307 to a googleusercontent.com export host (sheet) → readable, no hop followed', async () => {
+    const fetchImpl = vi
+      .fn()
+      .mockResolvedValue(response(307, { location: 'https://doc-08-4o-sheets.googleusercontent.com/export/abc?format=csv' }));
+    expect(await checkGoogleFile('sheet', ID, { fetchImpl })).toEqual({ status: 'readable' });
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+  });
+
+  it('T19: 307 to a googleusercontent.com export host (doc) → readable, no hop followed', async () => {
+    const fetchImpl = vi
+      .fn()
+      .mockResolvedValue(response(307, { location: 'https://doc-0g-3o-docstext.googleusercontent.com/export/abc?format=txt' }));
+    expect(await checkGoogleFile('doc', ID, { fetchImpl })).toEqual({ status: 'readable' });
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['non-https googleusercontent', 'http://doc-x.googleusercontent.com/export/abc'],
+    ['foreign host with googleusercontent.com in the path', 'https://evil.example.com/googleusercontent.com/export/abc'],
+    ['lookalike host', 'https://googleusercontent.com.evil.com/export/abc'],
+    ['lookalike suffix', 'https://evilgoogleusercontent.com/export/abc'],
+  ])('T19: 307 to %s → cannot_check (upstream_unavailable)', async (_label, location) => {
+    const fetchImpl = vi.fn().mockResolvedValue(response(307, { location }));
+    expect(await checkGoogleFile('doc', ID, { fetchImpl })).toEqual({
+      status: 'cannot_check',
+      reason: 'upstream_unavailable',
+    });
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+  });
+
+  it('T19: 307 to accounts.google.com still → not_shared', async () => {
+    const fetchImpl = vi
+      .fn()
+      .mockResolvedValue(response(307, { location: 'https://accounts.google.com/ServiceLogin?continue=x' }));
+    expect(await checkGoogleFile('sheet', ID, { fetchImpl })).toEqual({ status: 'not_shared' });
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+  });
+
   it.each([
     ['429', () => Promise.resolve(response(429))],
     ['500', () => Promise.resolve(response(500))],

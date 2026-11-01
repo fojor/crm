@@ -40,6 +40,8 @@ When a Seller adds or changes the Stock Sheet or Terms Doc link, the system must
 | could not check now (AC-11b) | timeout (~4 s budget), network error, `429`, `5xx`, or the Shop's 10-per-minute counter exhausted |
 | wrong kind (AC-12, no request made) | host is not `docs.google.com`, path is not `/document/d/<id>` (Terms Doc) or `/spreadsheets/d/<id>` (Stock Sheet), `/d/e/…` «published to the web», or a `drive.google.com/file/…` link |
 
+> **Amendment 2026-11-01 (review S1):** observed live, a shared file answers `307 → https://*.googleusercontent.com/...` rather than `200`. A redirect over `https` to a host ending in `.googleusercontent.com` maps to **readable** and is not followed (the fixed-host, id-only rule stays). A redirect to Google sign-in stays **not shared**; any other redirect is **could not check now**. Links with an account-switcher segment (`/document/u/<n>/d/<id>`, `/spreadsheets/u/<n>/d/<id>`) are accepted by the parser (review S4).
+
 Only the first kilobytes of the body are read; the content is never stored or judged in this slice. The per-Shop counter is a Redis key with a 60 s expiry; if Redis is unavailable the check answers «could not check now» rather than skipping the limit.
 
 ## Consequences
