@@ -295,7 +295,7 @@
         "apps/dashboard/src/components/settings/__tests__/AutopilotCard.test.tsx"
       ],
       "file": "docs/features/autopilot-setup/tasks/t14-ui-card-file-links-link-status.md",
-      "status": "todo"
+      "status": "done"
     },
     {
       "id": "T15",

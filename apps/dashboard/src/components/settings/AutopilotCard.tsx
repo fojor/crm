@@ -1,11 +1,49 @@
 import React, { useEffect, useState } from 'react';
 import { AlertTriangle, Bot, Loader2 } from 'lucide-react';
-import { AutopilotCard as AutopilotCardData } from '../../types';
-import { getAutopilotCard, setAutopilotEnabled } from '../../api/client';
+import { AutopilotCard as AutopilotCardData, LinkedFile, LinkedFileField } from '../../types';
+import { getAutopilotCard, setAutopilotEnabled, saveLinkedFile, removeLinkedFile } from '../../api/client';
 
 const TERMS_DOC_MISSING = 'Без Документа умов питання про доставку та повернення буде передано людині.';
 const STOCK_SHEET_MISSING = 'Без Таблиці залишків питання про наявність і ціни буде передано людині.';
 const INSTAGRAM_DISCONNECTED = 'Instagram-акаунт відключено — бот мовчить, доки ви не підключите його знову.';
+
+const FILE_FIELDS: { field: LinkedFileField; testId: string; label: string; wrongKind: string; placeholder: string }[] = [
+  {
+    field: 'termsDoc',
+    testId: 'terms-doc-field',
+    label: 'Документ умов (Google Документ)',
+    wrongKind: 'Це поле приймає посилання на Google Документ',
+    placeholder: 'https://docs.google.com/document/d/…',
+  },
+  {
+    field: 'stockSheet',
+    testId: 'stock-sheet-field',
+    label: 'Таблиця залишків (Google Таблиця)',
+    wrongKind: 'Це поле приймає посилання на Google Таблицю',
+    placeholder: 'https://docs.google.com/spreadsheets/d/…',
+  },
+];
+
+const NOT_SHARED = 'Файл недоступний. Відкрийте доступ «Усі, хто має посилання — читач» і збережіть ще раз';
+const CANNOT_CHECK = 'Не вдалося перевірити файл зараз. Спробуйте ще раз за хвилину';
+
+function fileErrorText(err: any, wrongKind: string): string {
+  if (err?.code === 'autopilot.wrong_kind') return wrongKind;
+  if (err?.code === 'autopilot.not_shared') return NOT_SHARED;
+  if (err?.code === 'autopilot.cannot_check') return CANNOT_CHECK;
+  return err?.message || CANNOT_CHECK;
+}
+
+function linkStatusText(file: LinkedFile): string {
+  if (file.status === 'not_linked' || !file.checkedAt) return 'Не підключено';
+  const time = new Date(file.checkedAt).toLocaleString('uk-UA', {
+    day: '2-digit',
+    month: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+  return `Читається · перевірено ${time}`;
+}
 
 /**
  * Autopilot card on SCR-01. Loads and saves on its own, outside the settings <form> (AC-18);
@@ -15,13 +53,19 @@ export const AutopilotCard: React.FC = () => {
   const [card, setCard] = useState<AutopilotCardData | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [switchError, setSwitchError] = useState<string | null>(null);
+  const [links, setLinks] = useState<Record<LinkedFileField, string>>({ termsDoc: '', stockSheet: '' });
+  const [fileErrors, setFileErrors] = useState<Partial<Record<LinkedFileField, string>>>({});
+  const [isSavingLinks, setIsSavingLinks] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
     (async () => {
       try {
         const state = await getAutopilotCard();
-        if (!cancelled && state.available) setCard(state);
+        if (!cancelled && state.available) {
+          setCard(state);
+          setLinks({ termsDoc: state.termsDoc.url || '', stockSheet: state.stockSheet.url || '' });
+        }
       } catch {
         // Not loaded — the card stays hidden
       }
@@ -43,6 +87,28 @@ export const AutopilotCard: React.FC = () => {
     } finally {
       setIsSaving(false);
     }
+  };
+
+  const changedFields = FILE_FIELDS.filter(({ field }) => links[field].trim() !== (card[field].url || ''));
+
+  /** Each changed field is its own request; unchanged fields are not sent (AC-13, ADR-0007). */
+  const handleSaveLinks = async () => {
+    setIsSavingLinks(true);
+    setFileErrors({});
+    await Promise.all(
+      changedFields.map(async ({ field, wrongKind }) => {
+        const url = links[field].trim();
+        try {
+          const updated = url ? await saveLinkedFile(field, url) : await removeLinkedFile(field);
+          setCard((prev) => (prev ? { ...prev, [field]: updated[field] } : prev));
+          setLinks((prev) => ({ ...prev, [field]: updated[field].url || '' }));
+        } catch (err: any) {
+          setFileErrors((prev) => ({ ...prev, [field]: fileErrorText(err, wrongKind) }));
+          setLinks((prev) => ({ ...prev, [field]: card[field].url || '' }));
+        }
+      })
+    );
+    setIsSavingLinks(false);
   };
 
   const warnings = card.enabled
@@ -84,6 +150,46 @@ export const AutopilotCard: React.FC = () => {
       {switchError && (
         <div className="p-3 rounded-xl bg-rose-950/60 border border-rose-800 text-rose-200 text-xs">{switchError}</div>
       )}
+
+      <div className="space-y-3 pt-2 border-t border-slate-800">
+        {FILE_FIELDS.map(({ field, testId, label, placeholder }) => (
+          <div key={field} data-testid={testId} className="space-y-1.5">
+            <label htmlFor={`autopilot-${testId}`} className="block text-xs font-medium text-slate-300">
+              {label}
+            </label>
+            <input
+              id={`autopilot-${testId}`}
+              type="url"
+              value={links[field]}
+              placeholder={placeholder}
+              disabled={isSavingLinks}
+              onChange={(e) => {
+                const value = e.target.value;
+                setLinks((prev) => ({ ...prev, [field]: value }));
+              }}
+              className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2 text-xs text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            />
+            <p className={`text-[11px] ${card[field].status === 'readable' ? 'text-emerald-400' : 'text-slate-400'}`}>
+              {linkStatusText(card[field])}
+            </p>
+            {fileErrors[field] && <p className="text-[11px] text-rose-300">{fileErrors[field]}</p>}
+          </div>
+        ))}
+
+        <p className="text-[11px] text-slate-500">
+          Файл може відкрити кожен, хто має посилання. Тримайте в ньому лише залишки, ціни та умови — без даних покупців.
+        </p>
+
+        <button
+          type="button"
+          onClick={handleSaveLinks}
+          disabled={changedFields.length === 0 || isSavingLinks}
+          className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-xs transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+        >
+          {isSavingLinks && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+          Зберегти посилання
+        </button>
+      </div>
 
       {warnings.map((warning) => (
         <div

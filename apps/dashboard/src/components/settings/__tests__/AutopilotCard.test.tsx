@@ -1,22 +1,28 @@
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { AutopilotCard as AutopilotCardData, LinkedFile } from '../../../types';
 
-const { getAutopilotCard, setAutopilotEnabled, AutopilotApiError } = vi.hoisted(() => {
+const { getAutopilotCard, setAutopilotEnabled, saveLinkedFile, removeLinkedFile, AutopilotApiError } = vi.hoisted(() => {
   class AutopilotApiError extends Error {
     constructor(message: string, public status: number, public code?: string, public details?: any) {
       super(message);
     }
   }
-  return { getAutopilotCard: vi.fn(), setAutopilotEnabled: vi.fn(), AutopilotApiError };
+  return {
+    getAutopilotCard: vi.fn(),
+    setAutopilotEnabled: vi.fn(),
+    saveLinkedFile: vi.fn(),
+    removeLinkedFile: vi.fn(),
+    AutopilotApiError,
+  };
 });
 
 vi.mock('../../../api/client', () => ({
   getAutopilotCard,
   setAutopilotEnabled,
-  saveLinkedFile: vi.fn(),
-  removeLinkedFile: vi.fn(),
+  saveLinkedFile,
+  removeLinkedFile,
   AutopilotApiError,
   searchCities: vi.fn().mockResolvedValue([]),
   fetchWarehouses: vi.fn().mockResolvedValue([]),
@@ -206,3 +212,156 @@ describe('AC-18: the Autopilot card saves independently of the settings form', (
     expect(screen.getByRole('checkbox', { name: /автопілот/i })).toBeChecked();
   });
 });
+
+describe('AutopilotCard — Terms Doc and Stock Sheet links (US-02, US-03, US-04)', () => {
+  const NEW_DOC = 'https://docs.google.com/document/d/newDoc/edit';
+  const SHEET = 'https://docs.google.com/spreadsheets/d/sheet1/edit#gid=0';
+  const termsInput = () => screen.getByLabelText('Документ умов (Google Документ)') as HTMLInputElement;
+  const stockInput = () => screen.getByLabelText('Таблиця залишків (Google Таблиця)') as HTMLInputElement;
+  const saveLinks = () => screen.getByRole('button', { name: 'Зберегти посилання' });
+  const fieldBox = (testId: string) => screen.getByTestId(testId);
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    getAutopilotCard.mockResolvedValue(card({ enabled: true, termsDoc: READABLE, stockSheet: NOT_LINKED }));
+  });
+
+  it('shows each field with its Link status: readable with the check time, or not linked', async () => {
+    render(<AutopilotCard />);
+
+    await screen.findByLabelText('Документ умов (Google Документ)');
+    expect(termsInput().value).toBe(READABLE.url);
+    expect(stockInput().value).toBe('');
+    expect(within(fieldBox('terms-doc-field')).getByText(/читається/i)).toBeInTheDocument();
+    expect(within(fieldBox('terms-doc-field')).getByText(/31\.10/)).toBeInTheDocument();
+    expect(within(fieldBox('stock-sheet-field')).getByText(/не підключено/i)).toBeInTheDocument();
+  });
+
+  it('spec §6.1: tells the Seller that anyone with the link can open the file', async () => {
+    render(<AutopilotCard />);
+    expect(await screen.findByText(/кожен, хто має посилання/i)).toBeInTheDocument();
+  });
+
+  it('AC-13: nothing changed → Save is disabled and no file request is sent', async () => {
+    render(<AutopilotCard />);
+    await screen.findByLabelText('Документ умов (Google Документ)');
+
+    expect(saveLinks()).toBeDisabled();
+    fireEvent.click(saveLinks());
+    expect(saveLinkedFile).not.toHaveBeenCalled();
+    expect(removeLinkedFile).not.toHaveBeenCalled();
+  });
+
+  it('AC-10: saving a changed Stock Sheet sends only that field and shows it readable', async () => {
+    saveLinkedFile.mockResolvedValue(
+      card({ enabled: true, termsDoc: READABLE, stockSheet: { status: 'readable', url: SHEET, checkedAt: '2026-11-01T09:30:00.000Z' } }),
+    );
+    render(<AutopilotCard />);
+    await screen.findByLabelText('Таблиця залишків (Google Таблиця)');
+
+    fireEvent.change(stockInput(), { target: { value: SHEET } });
+    fireEvent.click(saveLinks());
+
+    await waitFor(() => expect(saveLinkedFile).toHaveBeenCalledWith('stockSheet', SHEET));
+    expect(saveLinkedFile).toHaveBeenCalledTimes(1);
+    expect(setAutopilotEnabled).not.toHaveBeenCalled();
+    await waitFor(() => expect(within(fieldBox('stock-sheet-field')).getByText(/читається/i)).toBeInTheDocument());
+  });
+
+  it('AC-14: clearing a linked field removes it → not linked, plus the AC-08 warning while on', async () => {
+    removeLinkedFile.mockResolvedValue(card({ enabled: true, termsDoc: NOT_LINKED, stockSheet: NOT_LINKED }));
+    render(<AutopilotCard />);
+    await screen.findByLabelText('Документ умов (Google Документ)');
+
+    fireEvent.change(termsInput(), { target: { value: '' } });
+    fireEvent.click(saveLinks());
+
+    await waitFor(() => expect(removeLinkedFile).toHaveBeenCalledWith('termsDoc'));
+    expect(saveLinkedFile).not.toHaveBeenCalled();
+    await waitFor(() => expect(within(fieldBox('terms-doc-field')).getByText(/не підключено/i)).toBeInTheDocument());
+    expect(screen.getByText(TERMS_WARNING)).toBeInTheDocument();
+    expect(screen.getByRole('checkbox', { name: /автопілот/i })).toBeChecked();
+  });
+
+  it('AC-12: wrong kind → the expected kind under that field; previous link and status kept', async () => {
+    saveLinkedFile.mockRejectedValue(
+      new AutopilotApiError('Це поле приймає посилання на Google Документ', 400, 'autopilot.wrong_kind', {
+        field: 'termsDoc',
+        expected: 'google_doc',
+      }),
+    );
+    render(<AutopilotCard />);
+    await screen.findByLabelText('Документ умов (Google Документ)');
+
+    fireEvent.change(termsInput(), { target: { value: SHEET } });
+    fireEvent.click(saveLinks());
+
+    expect(await within(fieldBox('terms-doc-field')).findByText(/приймає посилання на Google Документ/i)).toBeInTheDocument();
+    expect(termsInput().value).toBe(READABLE.url);
+    expect(within(fieldBox('terms-doc-field')).getByText(/читається/i)).toBeInTheDocument();
+  });
+
+  it('AC-11: not shared → sharing instructions under that field; previous link kept', async () => {
+    saveLinkedFile.mockRejectedValue(
+      new AutopilotApiError('server text', 422, 'autopilot.not_shared', { field: 'termsDoc' }),
+    );
+    render(<AutopilotCard />);
+    await screen.findByLabelText('Документ умов (Google Документ)');
+
+    fireEvent.change(termsInput(), { target: { value: NEW_DOC } });
+    fireEvent.click(saveLinks());
+
+    expect(await within(fieldBox('terms-doc-field')).findByText(/усі, хто має посилання — читач/i)).toBeInTheDocument();
+    expect(termsInput().value).toBe(READABLE.url);
+  });
+
+  it('AC-11b: cannot check → try again in a minute, without sharing instructions; not linked stays', async () => {
+    saveLinkedFile.mockRejectedValue(
+      new AutopilotApiError('server text', 429, 'autopilot.cannot_check', { field: 'stockSheet', reason: 'rate_limited' }),
+    );
+    render(<AutopilotCard />);
+    await screen.findByLabelText('Таблиця залишків (Google Таблиця)');
+
+    fireEvent.change(stockInput(), { target: { value: SHEET } });
+    fireEvent.click(saveLinks());
+
+    const box = fieldBox('stock-sheet-field');
+    expect(await within(box).findByText(/спробуйте ще раз за хвилину/i)).toBeInTheDocument();
+    expect(within(box).queryByText(/усі, хто має посилання — читач/i)).not.toBeInTheDocument();
+    expect(within(box).getByText(/не підключено/i)).toBeInTheDocument();
+  });
+
+  it('AC-11 / AC-18: both changed, one fails → the other still saves; the error shows only under the failing field', async () => {
+    saveLinkedFile.mockImplementation(async (field: string) => {
+      if (field === 'termsDoc') {
+        throw new AutopilotApiError('x', 422, 'autopilot.not_shared', { field: 'termsDoc' });
+      }
+      return card({ enabled: true, termsDoc: READABLE, stockSheet: { status: 'readable', url: SHEET, checkedAt: '2026-11-01T09:30:00.000Z' } });
+    });
+    render(<AutopilotCard />);
+    await screen.findByLabelText('Документ умов (Google Документ)');
+
+    fireEvent.change(termsInput(), { target: { value: NEW_DOC } });
+    fireEvent.change(stockInput(), { target: { value: SHEET } });
+    fireEvent.click(saveLinks());
+
+    await waitFor(() => expect(saveLinkedFile).toHaveBeenCalledTimes(2));
+    expect(await within(fieldBox('terms-doc-field')).findByText(/усі, хто має посилання — читач/i)).toBeInTheDocument();
+    await waitFor(() => expect(within(fieldBox('stock-sheet-field')).getByText(/читається/i)).toBeInTheDocument());
+    expect(within(fieldBox('stock-sheet-field')).queryByText(/усі, хто має посилання — читач/i)).not.toBeInTheDocument();
+    expect(stockInput().value).toBe(SHEET);
+  });
+
+  it('AC-13: toggling the switch sends no file request', async () => {
+    setAutopilotEnabled.mockResolvedValue(card({ enabled: false, termsDoc: READABLE, stockSheet: NOT_LINKED }));
+    render(<AutopilotCard />);
+
+    fireEvent.click(await screen.findByRole('checkbox', { name: /автопілот/i }));
+
+    await waitFor(() => expect(setAutopilotEnabled).toHaveBeenCalled());
+    expect(saveLinkedFile).not.toHaveBeenCalled();
+    expect(removeLinkedFile).not.toHaveBeenCalled();
+    expect(within(fieldBox('terms-doc-field')).getByText(/читається/i)).toBeInTheDocument();
+  });
+});
+

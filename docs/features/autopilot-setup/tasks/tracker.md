@@ -21,7 +21,7 @@
 | T11 | [Add the owner's autopilot-admin script: admit, revoke and staging-only seed](./t11-app-autopilot-admin-script.md) | app | Oleksii B | M | T1, T9 | todo | — |
 | T12 | [Add the Autopilot card calls, types and demo branches to the dashboard client](./t12-ui-client-autopilot-calls-demo.md) | ui | Oleksii B | S | — | done | COMMIT |
 | T13 | [Build the Autopilot card on SCR-01: switch, availability and warnings](./t13-ui-autopilot-card-switch-warnings.md) | ui | Oleksii B | M | T12 | done | COMMIT |
-| T14 | [Add the Terms Doc and Stock Sheet fields with Link status to the Autopilot card](./t14-ui-card-file-links-link-status.md) | ui | Oleksii B | M | T13 | todo | — |
+| T14 | [Add the Terms Doc and Stock Sheet fields with Link status to the Autopilot card](./t14-ui-card-file-links-link-status.md) | ui | Oleksii B | M | T13 | done | COMMIT |
 | T15 | [Show the AI label on bot-written messages in the conversation thread (SCR-03)](./t15-ui-ai-label-thread.md) | ui | Oleksii B | S | T12 | done | COMMIT |
 | T16 | [Show the pause icon with its reason in the chat list (SCR-02) and thread header (SCR-03)](./t16-ui-pause-icon-list-and-thread.md) | ui | Oleksii B | M | T15 | todo | — |
 | T17 | [Prove the bot-may-speak accuracy over N conversations (integration)](./t17-tests-bot-may-speak-accuracy.md) | tests | Oleksii B | S | T1, T2, T5 | todo | — |
