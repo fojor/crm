@@ -5,6 +5,7 @@ import { MetaService } from '../services/meta';
 import { broadcastSellerEvent } from '../services/events';
 import { env } from '../config/env';
 import { extractSellerFromRequest } from '../utils/jwt';
+import { isAutopilotAvailable, toChatSender, toPauseReason } from '../services/autopilot';
 
 const sendMessageSchema = z.object({
   text: z.string().trim().min(1, 'Повідомлення не може бути порожнім'),
@@ -40,6 +41,8 @@ export const conversationRoutes: FastifyPluginAsync = async (fastify) => {
       .from(conversations)
       .where(eq(conversations.sellerId, authSeller.sellerId))
       .orderBy(desc(conversations.lastMessageAt));
+
+    const autopilotAvailable = Boolean(seller) && isAutopilotAvailable(env.AUTOPILOT_ROLLOUT, seller.autopilotAdmitted);
 
     const conversationsWithAvatars = await Promise.all(
       dbConversations.map(async (c) => {
@@ -84,7 +87,7 @@ export const conversationRoutes: FastifyPluginAsync = async (fastify) => {
           }),
           lastMessageText: c.lastMessageText || '',
           isWithin24hWindow: c.isWithin24hWindow,
-          isAutopilotEnabled: c.isAutopilotEnabled,
+          ...(autopilotAvailable ? { pauseReason: toPauseReason(c.pauseReason) } : {}),
         };
       })
     );
@@ -116,6 +119,13 @@ export const conversationRoutes: FastifyPluginAsync = async (fastify) => {
     if (!conv) {
       return reply.notFound('Діалог не знайдено');
     }
+
+    const [seller] = await fastify.db
+      .select({ autopilotAdmitted: sellers.autopilotAdmitted })
+      .from(sellers)
+      .where(eq(sellers.id, authSeller.sellerId))
+      .limit(1);
+    const autopilotAvailable = Boolean(seller) && isAutopilotAvailable(env.AUTOPILOT_ROLLOUT, seller.autopilotAdmitted);
 
     const dbMessages = await fastify.db
       .select()
@@ -154,7 +164,7 @@ export const conversationRoutes: FastifyPluginAsync = async (fastify) => {
 
         return {
           id: m.id,
-          sender: m.senderType === 'CUSTOMER' ? 'customer' : 'seller',
+          sender: toChatSender(m.senderType, autopilotAvailable),
           text: m.text,
           reaction: m.reaction || undefined,
           time: new Date(m.createdAt).toLocaleTimeString('uk-UA', {
@@ -170,7 +180,10 @@ export const conversationRoutes: FastifyPluginAsync = async (fastify) => {
       })
     );
 
-    return { data: enrichedMessages };
+    return {
+      data: enrichedMessages,
+      ...(autopilotAvailable ? { pauseReason: toPauseReason(conv.pauseReason) } : {}),
+    };
   });
 
   /**

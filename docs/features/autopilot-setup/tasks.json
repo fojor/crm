@@ -173,7 +173,7 @@
         "apps/api/test/unit/conversations-routes.test.ts"
       ],
       "file": "docs/features/autopilot-setup/tasks/t08-ports-chat-endpoints-ai-sender-pause.md",
-      "status": "todo"
+      "status": "done"
     },
     {
       "id": "T9",

@@ -15,7 +15,7 @@
 | T5 | [Add GET /api/seller/autopilot and PUT /api/seller/autopilot/enabled](./t05-ports-autopilot-card-and-switch.md) | ports | Oleksii B | M | T1, T2 | done | COMMIT |
 | T6 | [Add PUT and DELETE /api/seller/autopilot/files/{file} with the link-check log line](./t06-ports-linked-file-save-remove.md) | ports | Oleksii B | M | T4, T5 | done | COMMIT |
 | T7 | [Stop the meta-worker writing is_autopilot_enabled; new conversations start not paused](./t07-app-meta-worker-never-paused.md) | app | Oleksii B | S | T1 | done | COMMIT |
-| T8 | [Expose the ai sender and pauseReason in the chat list and history endpoints](./t08-ports-chat-endpoints-ai-sender-pause.md) | ports | Oleksii B | M | T1, T2 | todo | — |
+| T8 | [Expose the ai sender and pauseReason in the chat list and history endpoints](./t08-ports-chat-endpoints-ai-sender-pause.md) | ports | Oleksii B | M | T1, T2 | done | COMMIT |
 | T9 | [Carry sender ai and pauseReason in NEW_MESSAGE and CONVERSATION_UPDATED events](./t09-infra-events-sender-pause-reason.md) | infra | Oleksii B | S | T2 | todo | — |
 | T10 | [Add the public GET /api/health/autopilot availability probe](./t10-ports-health-autopilot-probe.md) | ports | Oleksii B | S | — | done | COMMIT |
 | T11 | [Add the owner's autopilot-admin script: admit, revoke and staging-only seed](./t11-app-autopilot-admin-script.md) | app | Oleksii B | M | T1, T9 | todo | — |
