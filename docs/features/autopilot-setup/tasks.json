@@ -193,7 +193,7 @@
         "apps/api/test/unit/events.test.ts"
       ],
       "file": "docs/features/autopilot-setup/tasks/t09-infra-events-sender-pause-reason.md",
-      "status": "todo"
+      "status": "done"
     },
     {
       "id": "T10",

@@ -1,5 +1,7 @@
 import Redis from 'ioredis';
+import { Conversation, Message } from '@crm/db';
 import { env } from '../config/env';
+import { ChatSender, PauseReason, toChatSender, toPauseReason } from './autopilot';
 
 export interface ClientSocket {
   send(data: string): void;
@@ -114,4 +116,80 @@ export async function broadcastSellerEvent(event: SellerEvent) {
       // ignore
     }
   }
+}
+
+// ─── Autopilot payloads (contracts/events.md) ───────────────────────────────
+
+export interface NewMessageEvent extends SellerEvent {
+  type: 'NEW_MESSAGE';
+  data: {
+    conversationId: string;
+    message: { id: string; sender: ChatSender; text: string; time: string; type: 'text' };
+  };
+}
+
+export interface ConversationUpdatedEvent extends SellerEvent {
+  type: 'CONVERSATION_UPDATED';
+  data: { conversationId: string; pauseReason?: PauseReason | null; [field: string]: unknown };
+}
+
+type StoredMessage = Pick<Message, 'id' | 'senderType' | 'text' | 'createdAt'>;
+
+/** NEW_MESSAGE with the history's sender mapping: `ai` only while Autopilot is available (ADR-0008). */
+export function buildNewMessageEvent(
+  sellerId: string,
+  conversationId: string,
+  message: StoredMessage,
+  available: boolean
+): NewMessageEvent {
+  return {
+    type: 'NEW_MESSAGE',
+    sellerId,
+    data: {
+      conversationId,
+      message: {
+        id: message.id,
+        sender: toChatSender(message.senderType, available),
+        text: message.text || '',
+        time: new Date(message.createdAt).toLocaleTimeString('uk-UA', { hour: '2-digit', minute: '2-digit' }),
+        type: 'text',
+      },
+    },
+  };
+}
+
+/**
+ * CONVERSATION_UPDATED. `pauseReason` is sent only when the write set or cleared the pause
+ * (`undefined` = untouched) and only while Autopilot is available; `null` means resumed.
+ */
+export function buildConversationUpdatedEvent(
+  sellerId: string,
+  conversationId: string,
+  fields: Record<string, unknown>,
+  pauseReason: Conversation['pauseReason'] | undefined,
+  available: boolean
+): ConversationUpdatedEvent {
+  return {
+    type: 'CONVERSATION_UPDATED',
+    sellerId,
+    data: {
+      conversationId,
+      ...fields,
+      ...(available && pauseReason !== undefined ? { pauseReason: toPauseReason(pauseReason) } : {}),
+    },
+  };
+}
+
+/** One message write → NEW_MESSAGE, then CONVERSATION_UPDATED. */
+export async function publishMessageWrite(input: {
+  sellerId: string;
+  conversationId: string;
+  message: StoredMessage;
+  conversation: Record<string, unknown>;
+  pauseReason?: Conversation['pauseReason'];
+  available: boolean;
+}) {
+  const { sellerId, conversationId, message, conversation, pauseReason, available } = input;
+  await broadcastSellerEvent(buildNewMessageEvent(sellerId, conversationId, message, available));
+  await broadcastSellerEvent(buildConversationUpdatedEvent(sellerId, conversationId, conversation, pauseReason, available));
 }
