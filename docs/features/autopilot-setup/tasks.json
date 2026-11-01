@@ -82,7 +82,7 @@
         "apps/api/test/unit/google-files-check.test.ts"
       ],
       "file": "docs/features/autopilot-setup/tasks/t04-infra-google-export-check-rate-limit.md",
-      "status": "todo"
+      "status": "done"
     },
     {
       "id": "T5",
