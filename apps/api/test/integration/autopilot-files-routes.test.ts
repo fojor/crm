@@ -196,7 +196,7 @@ describe.skipIf(!(await reachable))('Linked file routes — PUT / DELETE /api/se
       });
     });
 
-    it.each([[{}], [{ url: '' }], [{ url: 42 }], [{ url: DOC_URL, sellerId: 'x' }]])(
+    it.each([[{}], [{ url: '' }], [{ url: 42 }], [{ url: DOC_URL, sellerId: 'x' }], [{ url: `${DOC_URL}?${'a'.repeat(2048)}` }]])(
       'an invalid body (%j) → 400 request.invalid_body',
       async (payload) => {
         const res = await put('terms-doc', payload);
@@ -226,18 +226,18 @@ describe.skipIf(!(await reachable))('Linked file routes — PUT / DELETE /api/se
       expect(res.json().code).toBe('auth.unauthorized');
     });
 
-    it('logs one [GoogleFiles] line per check with Shop, field, outcome, first-check flag and duration', async () => {
-      const info = vi.spyOn(server.log, 'info');
+    it('logs one [GoogleFiles] JSON line per check to the console, whatever the Fastify log level', async () => {
+      const info = vi.spyOn(console, 'info').mockImplementation(() => {});
       checkLinkedFile.mockResolvedValue({ status: 'readable' });
 
       await put('stock-sheet', { url: SHEET_URL });
       await put('terms-doc', { url: SHEET_URL });
 
-      const lines = info.mock.calls.filter((c) => String(c[1] ?? '').includes('[GoogleFiles]'));
+      const lines = info.mock.calls.filter((c) => c[0] === '[GoogleFiles]').map((c) => JSON.parse(String(c[1])));
       expect(lines).toHaveLength(2);
-      expect(lines[0][0]).toMatchObject({ sellerId: shop, field: 'stockSheet', outcome: 'readable', firstCheck: true });
-      expect(typeof (lines[0][0] as any).durationMs).toBe('number');
-      expect(lines[1][0]).toMatchObject({ sellerId: shop, field: 'termsDoc', outcome: 'wrong_kind', firstCheck: false });
+      expect(lines[0]).toMatchObject({ sellerId: shop, field: 'stockSheet', outcome: 'readable', firstCheck: true });
+      expect(typeof lines[0].durationMs).toBe('number');
+      expect(lines[1]).toMatchObject({ sellerId: shop, field: 'termsDoc', outcome: 'wrong_kind', firstCheck: false });
       info.mockRestore();
     });
   });

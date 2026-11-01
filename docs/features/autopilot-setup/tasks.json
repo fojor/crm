@@ -442,7 +442,7 @@
         "apps/api/test/integration/autopilot-files-routes.test.ts"
       ],
       "file": "docs/features/autopilot-setup/tasks/t21-ports-log-the-googlefiles-line-through-console-info-an.md",
-      "status": "todo",
+      "status": "done",
       "source": "review-2026-11-01 Q2, Q9"
     },
     {

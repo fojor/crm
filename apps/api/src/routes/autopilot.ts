@@ -18,7 +18,7 @@ type ErrorCode =
   | 'autopilot.cannot_check';
 
 const enabledChangeSchema = z.object({ enabled: z.boolean() }).strict();
-const linkedFileChangeSchema = z.object({ url: z.string().trim().min(1) }).strict();
+const linkedFileChangeSchema = z.object({ url: z.string().trim().min(1).max(2048) }).strict();
 
 type LinkedFileField = 'termsDoc' | 'stockSheet';
 
@@ -146,16 +146,17 @@ export const autopilotRoutes: FastifyPluginAsync = async (fastify) => {
     const { field, kind } = target;
     const url = parseResult.data.url;
     const started = Date.now();
+    // console, not fastify.log: the line feeds the KPI and must survive the 'warn' level (sad §8)
     const logCheck = (outcome: string) =>
-      fastify.log.info(
-        {
+      console.info(
+        '[GoogleFiles]',
+        JSON.stringify({
           sellerId: seller.id,
           field,
           outcome,
           firstCheck: !(field === 'termsDoc' ? seller.termsDocUrl : seller.stockSheetUrl),
           durationMs: Date.now() - started,
-        },
-        '[GoogleFiles] link check'
+        })
       );
 
     const parsed = parseGoogleLink(url, kind);

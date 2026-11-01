@@ -11,8 +11,8 @@ files_hint:
 owner: "Oleksii B"
 estimate: "S"
 source: "review-2026-11-01 Q2, Q9"
-status: "todo"
-step: "—"
+status: "done"
+step: "COMMIT"
 ---
 
 # T21 — Log the [GoogleFiles] line through console.info and cap the link length
