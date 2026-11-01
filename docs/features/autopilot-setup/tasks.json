@@ -21,7 +21,7 @@
         "packages/db/drizzle/"
       ],
       "file": "docs/features/autopilot-setup/tasks/t01-expand-migration-autopilot-columns.md",
-      "status": "todo"
+      "status": "done"
     },
     {
       "id": "T2",

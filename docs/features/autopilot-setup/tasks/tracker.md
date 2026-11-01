@@ -8,7 +8,7 @@
 
 | # | Task | Layer | Owner | Estimate | Blocked by | Status | Step |
 |---|---|---|---|---|---|---|---|
-| T1 | [Promote expand migrations 01–03: Autopilot columns, pause reason, chat-read indexes](./t01-expand-migration-autopilot-columns.md) | migration | Oleksii B | S | — | todo | — |
+| T1 | [Promote expand migrations 01–03: Autopilot columns, pause reason, chat-read indexes](./t01-expand-migration-autopilot-columns.md) | migration | Oleksii B | S | — | done | COMMIT |
 | T2 | [Implement Autopilot availability, canBotSpeak and the sender/pause mappings](./t02-domain-availability-can-bot-speak.md) | domain | Oleksii B | M | T1 | todo | — |
 | T3 | [Parse a pasted link into a Google file id and kind, refusing everything else](./t03-domain-google-link-parser.md) | domain | Oleksii B | S | — | todo | — |
 | T4 | [Check a parsed file through Google's public export with a per-Shop rate limit](./t04-infra-google-export-check-rate-limit.md) | infra | Oleksii B | M | T3 | todo | — |

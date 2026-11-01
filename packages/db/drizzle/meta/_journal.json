@@ -29,6 +29,13 @@
       "when": 1792780289900,
       "tag": "0003_lethal_norrin_radd",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1793527976692,
+      "tag": "0004_aromatic_taskmaster",
+      "breakpoints": true
     }
   ]
 }
