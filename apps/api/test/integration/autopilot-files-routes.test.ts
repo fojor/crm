@@ -220,6 +220,16 @@ describe.skipIf(!(await reachable))('Linked file routes — PUT / DELETE /api/se
       expect(checkLinkedFile).not.toHaveBeenCalled();
     });
 
+    it('AC-07: early access and the Shop not admitted → 403, nothing checked or written', async () => {
+      env.AUTOPILOT_ROLLOUT = 'early_access';
+      await resetShop({ autopilotAdmitted: false });
+      const res = await put('terms-doc', { url: DOC_URL });
+      expect(res.statusCode).toBe(403);
+      expect(res.json().code).toBe('autopilot.not_available');
+      expect(checkLinkedFile).not.toHaveBeenCalled();
+      expect(await readShop()).toMatchObject({ termsDocUrl: OLD_DOC_URL, termsDocFileId: 'oldDoc', termsDocCheckedAt: OLD_CHECKED });
+    });
+
     it('401 without a token', async () => {
       const res = await put('terms-doc', { url: DOC_URL }, {});
       expect(res.statusCode).toBe(401);
@@ -274,6 +284,15 @@ describe.skipIf(!(await reachable))('Linked file routes — PUT / DELETE /api/se
       env.AUTOPILOT_ROLLOUT = 'off';
       expect((await del('terms-doc')).statusCode).toBe(403);
       expect((await readShop()).termsDocUrl).toBe(OLD_DOC_URL);
+    });
+
+    it('AC-07: early access and the Shop not admitted → 403, nothing removed', async () => {
+      env.AUTOPILOT_ROLLOUT = 'early_access';
+      await resetShop({ autopilotAdmitted: false });
+      const res = await del('terms-doc');
+      expect(res.statusCode).toBe(403);
+      expect(res.json().code).toBe('autopilot.not_available');
+      expect(await readShop()).toMatchObject({ termsDocUrl: OLD_DOC_URL, termsDocFileId: 'oldDoc', termsDocCheckedAt: OLD_CHECKED });
     });
 
     it('401 without a token', async () => {

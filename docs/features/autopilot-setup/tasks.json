@@ -465,7 +465,7 @@
         "apps/api/test/integration/autopilot-accuracy.test.ts"
       ],
       "file": "docs/features/autopilot-setup/tasks/t22-tests-cover-rate-limit-deauthorize-and-early-access-re.md",
-      "status": "todo",
+      "status": "done",
       "source": "review-2026-11-01 S7"
     },
     {

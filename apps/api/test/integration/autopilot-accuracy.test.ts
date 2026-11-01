@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { FastifyInstance } from 'fastify';
+import { createHmac } from 'crypto';
 import { buildServer } from '../../src/server';
 import { signJwt } from '../../src/utils/jwt';
 import { env } from '../../src/config/env';
@@ -12,6 +13,7 @@ describe.skipIf(!(await reachable))('Autopilot accuracy over N conversations', (
   let server: FastifyInstance;
   const stamp = Date.now();
   const shop = `sell_autopilot_acc_${stamp}`;
+  const shopIgUserId = `ig_acc_${stamp}`;
   const N = 12;
   const reasons = [null, 'SELLER', 'NEEDS_PERSON'] as const;
   const convs = Array.from({ length: N }, (_, n) => ({
@@ -51,7 +53,7 @@ describe.skipIf(!(await reachable))('Autopilot accuracy over N conversations', (
     await server.ready();
     await server.db
       .insert(sellers)
-      .values({ id: shop, email: `${shop}@example.test`, igAccessToken: 'tok', autopilotAdmitted: true })
+      .values({ id: shop, email: `${shop}@example.test`, igAccessToken: 'tok', igUserId: shopIgUserId, autopilotAdmitted: true })
       .onConflictDoNothing();
     await server.db
       .insert(conversations)
@@ -111,6 +113,26 @@ describe.skipIf(!(await reachable))('Autopilot accuracy over N conversations', (
 
     await server.db.update(sellers).set({ igAccessToken: 'tok_restored' }).where(eq(sellers.id, shop));
     expect(await activeIds()).toEqual(active);
+    expect(await switchValue()).toBe(true);
+  });
+
+  it('AC-05b: Meta deauthorize webhook silences the bot for every conversation without touching the switch', async () => {
+    await server.db.update(sellers).set({ igAccessToken: 'tok' }).where(eq(sellers.id, shop));
+    expect((await activeIds()).length).toBeGreaterThan(0);
+
+    const payload = Buffer.from(JSON.stringify({ user_id: shopIgUserId, algorithm: 'HMAC-SHA256' })).toString('base64url');
+    const sig = createHmac('sha256', env.META_APP_SECRET ?? '').update(payload).digest('base64url');
+    const res = await server.inject({
+      method: 'POST',
+      url: '/api/webhooks/meta/deauthorize',
+      payload: { signed_request: `${sig}.${payload}` },
+    });
+
+    expect(res.statusCode).toBe(200);
+    expect(await activeIds()).toEqual([]);
+    for (const id of allIds()) {
+      expect(await canBotSpeakFor(server.db, shop, id)).toMatchObject({ allowed: false });
+    }
     expect(await switchValue()).toBe(true);
   });
 });

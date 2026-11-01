@@ -199,6 +199,20 @@ describe.skipIf(!(await reachable))('Autopilot card routes — GET /api/seller/a
       expect((await readShop()).autopilotEnabled).toBe(false);
     });
 
+    it('AC-07: early access and the Shop not admitted → 403 autopilot.not_available, nothing written', async () => {
+      env.AUTOPILOT_ROLLOUT = 'early_access';
+      await resetShop({ autopilotAdmitted: false, autopilotEnabled: false });
+      const res = await put({ enabled: true });
+      expect(res.statusCode).toBe(403);
+      expect(res.json()).toEqual({
+        statusCode: 403,
+        code: 'autopilot.not_available',
+        error: 'Forbidden',
+        message: 'Автопілот недоступний для цього магазину',
+      });
+      expect((await readShop()).autopilotEnabled).toBe(false);
+    });
+
     it.each([
       [{}],
       [{ enabled: 'yes' }],

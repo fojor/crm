@@ -12,8 +12,8 @@ files_hint:
 owner: "Oleksii B"
 estimate: "M"
 source: "review-2026-11-01 S7"
-status: "todo"
-step: "—"
+status: "done"
+step: "COMMIT"
 ---
 
 # T22 — Cover rate limit, deauthorize and early-access refusals on the real path
