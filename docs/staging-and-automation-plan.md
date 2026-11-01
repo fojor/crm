@@ -74,7 +74,10 @@ flowchart TD
    META_APP_ID=28993465816942067
    META_APP_SECRET=<ВАШ_META_APP_SECRET>
    MONO_TOKEN=<ТЕСТОВИЙ_АБО_ОСНОВНИЙ_ТОКЕН>
+   APP_ENV=staging
+   AUTOPILOT_ROLLOUT=early_access
    ```
+   `APP_ENV=staging` дозволяє `pnpm --filter @crm/api autopilot:admin seed <sellerId>` (на production — `APP_ENV=production`, сід відхиляється). `AUTOPILOT_ROLLOUT` (`off` | `early_access` | `all`) — етап розгортання Автопілота; на production `off` до кроку 2 роадмапу.
 4. У вкладці **Post-deployment Commands** або в Terminal додайте виконання міграцій:
    ```bash
    pnpm db:migrate

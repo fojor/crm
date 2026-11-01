@@ -35,6 +35,9 @@ const envSchema = z.object({
 
   // Автопілот: етап розгортання (off | early_access | all) — також аварійний вимикач (ADR-0005)
   AUTOPILOT_ROLLOUT: z.enum(['off', 'early_access', 'all']).default('off'),
+
+  // Середовище розгортання (staging задається в Coolify; NODE_ENV там теж production)
+  APP_ENV: z.enum(['development', 'staging', 'production']).default('development'),
 });
 
 export const env = envSchema.parse(process.env);

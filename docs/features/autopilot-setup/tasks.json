@@ -229,7 +229,7 @@
         "apps/api/test/unit/autopilot-admin.test.ts"
       ],
       "file": "docs/features/autopilot-setup/tasks/t11-app-autopilot-admin-script.md",
-      "status": "todo"
+      "status": "done"
     },
     {
       "id": "T12",
