@@ -509,7 +509,7 @@
         "apps/dashboard/src/__tests__/"
       ],
       "file": "docs/features/autopilot-setup/tasks/t24-ui-refetch-the-chat-list-on-unknown-conversations-a.md",
-      "status": "todo",
+      "status": "done",
       "source": "review-2026-11-01 S3, Q6"
     },
     {

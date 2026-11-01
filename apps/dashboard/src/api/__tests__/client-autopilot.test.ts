@@ -7,6 +7,7 @@ import {
   isAutopilotDemoEnabled,
   AutopilotApiError,
   fetchMessages,
+  fetchMessageThread,
   fetchConversations,
   INITIAL_MOCK_MESSAGES,
 } from '../client';
@@ -209,3 +210,34 @@ describe('dashboard client — Autopilot card calls', () => {
   });
 });
 
+
+describe('dashboard client — fetchMessageThread exposes the history pauseReason (review Q6)', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    demoFlag = false;
+    localStorage.setItem('indirect_auth_token', 'jwt_test');
+    setDemo(false);
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  const MSG = { id: 'm1', sender: 'customer', text: 'hi', time: '10:00', type: 'text' };
+
+  it.each(['seller', 'needs_person', null])('returns messages and pauseReason %s', async (reason) => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse(200, { data: [MSG], pauseReason: reason })));
+    await expect(fetchMessageThread('c1')).resolves.toEqual({ messages: [MSG], pauseReason: reason });
+  });
+
+  it('omits pauseReason when the response omits it (Autopilot not available)', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse(200, { data: [MSG] })));
+    const thread = await fetchMessageThread('c1');
+    expect(thread.messages).toEqual([MSG]);
+    expect('pauseReason' in thread).toBe(false);
+  });
+
+  it('fetchMessages still returns the plain array', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse(200, { data: [MSG], pauseReason: 'seller' })));
+    await expect(fetchMessages('c1')).resolves.toEqual([MSG]);
+  });
+});

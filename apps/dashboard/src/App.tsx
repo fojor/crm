@@ -11,6 +11,7 @@ import { SettingsView } from './components/settings/SettingsView';
 import {
   fetchConversations,
   fetchMessages,
+  fetchMessageThread,
   sendMessage,
   createInvoice,
   sendReaction,
@@ -163,12 +164,29 @@ export const App: React.FC = () => {
     loadDashboardData();
   }, [isAuthenticated, loadDashboardData]);
 
+  // Зберігає історію діалогу; pauseReason (якщо є у відповіді) зливається в список
+  const applyThread = (
+    chatId: string,
+    thread: { messages: Message[]; pauseReason?: Conversation['pauseReason'] }
+  ) => {
+    setMessagesMap((prev) => ({ ...prev, [chatId]: thread.messages }));
+    if ('pauseReason' in thread) {
+      setConversations((prev) =>
+        prev.map((c) => (c.id === chatId ? { ...c, pauseReason: thread.pauseReason } : c))
+      );
+    }
+  };
+
+  // Актуальний список діалогів для WebSocket-обробника (без застарілого замикання)
+  const conversationsRef = useRef<Conversation[]>([]);
+  conversationsRef.current = conversations;
+
   // Підвантаження повідомлень для активного діалогу
   useEffect(() => {
     if (!isAuthenticated || !activeChatId) return;
 
-    fetchMessages(activeChatId).then((msgs) => {
-      setMessagesMap((prev) => ({ ...prev, [activeChatId]: msgs }));
+    fetchMessageThread(activeChatId).then((thread) => {
+      applyThread(activeChatId, thread);
     });
   }, [isAuthenticated, activeChatId]);
 
@@ -187,6 +205,16 @@ export const App: React.FC = () => {
             return fresh;
           })
         );
+      }
+      // Список не містить паузи з історії — повертаємо її для активного діалогу
+      if (activeChatId) {
+        fetchMessageThread(activeChatId).then((thread) => {
+          if ('pauseReason' in thread) {
+            setConversations((prev) =>
+              prev.map((c) => (c.id === activeChatId ? { ...c, pauseReason: thread.pauseReason } : c))
+            );
+          }
+        });
       }
     });
     fetchOrders(orderFilter).then((res) => {
@@ -215,6 +243,13 @@ export const App: React.FC = () => {
 
     const disconnect = connectDashboardWebSocket(
       (event) => {
+        if (
+          (event.type === 'NEW_MESSAGE' || event.type === 'CONVERSATION_UPDATED') &&
+          !conversationsRef.current.some((c) => c.id === event.data.conversationId)
+        ) {
+          // Невідомий діалог (новий покупець) — підтягуємо список
+          fetchConversations().then((data) => setConversations(data));
+        }
         if (event.type === 'NEW_MESSAGE') {
           const { conversationId, message } = event.data;
           setMessagesMap((prev) => {
@@ -414,8 +449,8 @@ export const App: React.FC = () => {
     setActiveChatId(chatId);
     setIsMobileChatOpen(true);
 
-    fetchMessages(chatId).then((msgs) => {
-      setMessagesMap((prev) => ({ ...prev, [chatId]: msgs }));
+    fetchMessageThread(chatId).then((thread) => {
+      applyThread(chatId, thread);
     });
 
     setConversations((prev) =>

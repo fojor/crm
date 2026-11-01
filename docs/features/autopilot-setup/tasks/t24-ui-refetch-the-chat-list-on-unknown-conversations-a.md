@@ -13,8 +13,8 @@ files_hint:
 owner: "Oleksii B"
 estimate: "M"
 source: "review-2026-11-01 S3, Q6"
-status: "todo"
-step: "—"
+status: "done"
+step: "COMMIT"
 ---
 
 # T24 — Refetch the chat list on unknown conversations and read the history pauseReason

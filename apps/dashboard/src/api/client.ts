@@ -306,6 +306,28 @@ export async function fetchMessages(chatId: string): Promise<Message[]> {
   return [];
 }
 
+export async function fetchMessageThread(
+  chatId: string,
+): Promise<{ messages: Message[]; pauseReason?: Conversation['pauseReason'] }> {
+  if (isDemoMode()) return { messages: await fetchMessages(chatId) };
+
+  try {
+    const res = await fetch(`${API_BASE}/conversations/${chatId}/messages`, {
+      headers: getAuthHeaders(),
+    });
+    if (res.ok) {
+      const json = await res.json();
+      return {
+        messages: Array.isArray(json.data) ? json.data : [],
+        ...('pauseReason' in json ? { pauseReason: json.pauseReason } : {}),
+      };
+    }
+  } catch {
+    // network error
+  }
+  return { messages: [] };
+}
+
 export async function sendMessage(chatId: string, text: string): Promise<Message> {
   const now = new Date();
   const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
