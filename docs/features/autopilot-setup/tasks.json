@@ -207,7 +207,7 @@
         "apps/api/test/unit/health-autopilot.test.ts"
       ],
       "file": "docs/features/autopilot-setup/tasks/t10-ports-health-autopilot-probe.md",
-      "status": "todo"
+      "status": "done"
     },
     {
       "id": "T11",

@@ -17,7 +17,7 @@
 | T7 | [Stop the meta-worker writing is_autopilot_enabled; new conversations start not paused](./t07-app-meta-worker-never-paused.md) | app | Oleksii B | S | T1 | todo | — |
 | T8 | [Expose the ai sender and pauseReason in the chat list and history endpoints](./t08-ports-chat-endpoints-ai-sender-pause.md) | ports | Oleksii B | M | T1, T2 | todo | — |
 | T9 | [Carry sender ai and pauseReason in NEW_MESSAGE and CONVERSATION_UPDATED events](./t09-infra-events-sender-pause-reason.md) | infra | Oleksii B | S | T2 | todo | — |
-| T10 | [Add the public GET /api/health/autopilot availability probe](./t10-ports-health-autopilot-probe.md) | ports | Oleksii B | S | — | todo | — |
+| T10 | [Add the public GET /api/health/autopilot availability probe](./t10-ports-health-autopilot-probe.md) | ports | Oleksii B | S | — | done | COMMIT |
 | T11 | [Add the owner's autopilot-admin script: admit, revoke and staging-only seed](./t11-app-autopilot-admin-script.md) | app | Oleksii B | M | T1, T9 | todo | — |
 | T12 | [Add the Autopilot card calls, types and demo branches to the dashboard client](./t12-ui-client-autopilot-calls-demo.md) | ui | Oleksii B | S | — | todo | — |
 | T13 | [Build the Autopilot card on SCR-01: switch, availability and warnings](./t13-ui-autopilot-card-switch-warnings.md) | ui | Oleksii B | M | T12 | todo | — |
