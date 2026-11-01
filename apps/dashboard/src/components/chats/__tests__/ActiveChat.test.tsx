@@ -180,10 +180,12 @@ describe('ActiveChat Component', () => {
   describe('AC-16 / AC-17: pause icon in the thread header (SCR-03)', () => {
     it('shows the reason a conversation is paused', () => {
       const { rerender } = render(<ActiveChat {...defaultProps} chat={{ ...mockChat, pauseReason: 'seller' }} />);
-      expect(screen.getByLabelText('Пауза: відповідає продавець')).toBeInTheDocument();
+      expect(screen.getByRole('img', { name: 'Пауза: відповідає продавець' })).toBeInTheDocument();
+      expect(screen.getByText('Пауза: продавець')).toBeVisible();
 
       rerender(<ActiveChat {...defaultProps} chat={{ ...mockChat, pauseReason: 'needs_person' }} />);
-      expect(screen.getByLabelText('Пауза: потрібна людина')).toBeInTheDocument();
+      expect(screen.getByRole('img', { name: 'Пауза: потрібна людина' })).toBeInTheDocument();
+      expect(screen.getByText('Потрібна людина')).toBeVisible();
     });
 
     it('no icon when not paused or when the reason is absent', () => {

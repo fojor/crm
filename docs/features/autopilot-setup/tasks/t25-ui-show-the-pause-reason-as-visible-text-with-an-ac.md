@@ -13,8 +13,8 @@ files_hint:
 owner: "Oleksii B"
 estimate: "S"
 source: "review-2026-11-01 S2, Q5, Q8"
-status: "todo"
-step: "—"
+status: "done"
+step: "COMMIT"
 ---
 
 # T25 — Show the pause reason as visible text with an accessible name

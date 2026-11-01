@@ -25,17 +25,20 @@ describe('ChatsList — pause icon (SCR-02)', () => {
 
   it('AC-16: a conversation paused by the Seller shows the seller pause icon with its reason', () => {
     render(<ChatsList {...props} conversations={[chat('paused_seller', 'seller')]} />);
-    expect(within(row('paused_seller')).getByLabelText('Пауза: відповідає продавець')).toBeInTheDocument();
+    const r = within(row('paused_seller'));
+    expect(r.getByRole('img', { name: 'Пауза: відповідає продавець' })).toBeInTheDocument();
+    expect(r.getByText('Продавець')).toBeVisible();
   });
 
   it('AC-17: a conversation that needs a person shows a distinct icon', () => {
     render(<ChatsList {...props} conversations={[chat('paused_person', 'needs_person'), chat('paused_seller', 'seller')]} />);
 
-    const person = within(row('paused_person')).getByLabelText('Пауза: потрібна людина');
-    const seller = within(row('paused_seller')).getByLabelText('Пауза: відповідає продавець');
-    expect(person.getAttribute('data-pause-reason')).toBe('needs_person');
-    expect(seller.getAttribute('data-pause-reason')).toBe('seller');
-    expect(person.className).not.toBe(seller.className);
+    const person = within(row('paused_person'));
+    const seller = within(row('paused_seller'));
+    expect(person.getByRole('img', { name: 'Пауза: потрібна людина' })).toBeInTheDocument();
+    expect(person.getByText('Людина')).toBeVisible();
+    expect(person.queryByText('Продавець')).not.toBeInTheDocument();
+    expect(seller.queryByText('Людина')).not.toBeInTheDocument();
   });
 
   it('no icon for a conversation that is not paused, or when the reason is absent (not available)', () => {
