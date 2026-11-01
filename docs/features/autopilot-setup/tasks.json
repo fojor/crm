@@ -271,7 +271,7 @@
         "apps/dashboard/src/components/settings/__tests__/AutopilotCard.test.tsx"
       ],
       "file": "docs/features/autopilot-setup/tasks/t13-ui-autopilot-card-switch-warnings.md",
-      "status": "todo"
+      "status": "done"
     },
     {
       "id": "T14",
