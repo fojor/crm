@@ -39,7 +39,7 @@
 | T29 | [Correct the test plan's e2e backend, live-timing and redirect rows](./t29-docs-correct-the-test-plan-e2e-live-timing-and-redirect.md) | docs | Oleksii B | S | — | done | COMMIT |
 | T30 | [Document the 2048-character link limit and make the contract validator strict](./t30-contract-document-the-2048-link-limit-and-strict-validator.md) | contract | Oleksii B | S | — | done | COMMIT |
 | T31 | [Prove a switch save never re-checks a link (AC-13 integration)](./t31-tests-prove-a-switch-save-never-re-checks-a-link.md) | tests | Oleksii B | S | — | done | COMMIT |
-| T32 | [Guard and dedupe the unknown-conversation refetch](./t32-ui-guard-and-dedupe-the-unknown-conversation-refetch.md) | ui | Oleksii B | S | — | todo | SELECT |
+| T32 | [Guard and dedupe the unknown-conversation refetch](./t32-ui-guard-and-dedupe-the-unknown-conversation-refetch.md) | ui | Oleksii B | S | — | done | COMMIT |
 | T33 | [Show the load text when the Autopilot card fails to load](./t33-ui-show-the-load-text-when-the-autopilot-card-fails.md) | ui | Oleksii B | S | — | todo | SELECT |
 | T34 | [Stop re-fetching the open thread's history on every poll](./t34-ui-stop-re-fetching-the-open-thread-history-on-poll.md) | ui | Oleksii B | S | T32 | todo | SELECT |
 

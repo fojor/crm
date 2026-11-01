@@ -121,6 +121,31 @@ describe('App — unknown conversation in a socket event refetches the list once
     expect(api.fetchConversations.mock.calls.length - before).toBe(1);
   });
 
+  it('the real event pair for one unknown conversation shares one in-flight list refetch (review R2-Q1)', async () => {
+    await renderApp();
+    const before = api.fetchConversations.mock.calls.length;
+    let resolveList!: (list: Conversation[]) => void;
+    api.fetchConversations.mockReturnValue(new Promise<Conversation[]>((r) => (resolveList = r)));
+
+    await emit(messageEvent('conv_2'));
+    await emit({ type: 'CONVERSATION_UPDATED', data: { conversationId: 'conv_2', lastMessageText: 'hello', lastTime: '10:05', unread: 1 } });
+    await act(async () => resolveList([conv('conv_2', 'new_buyer'), conv('conv_1', 'olena_k')]));
+
+    expect((await screen.findAllByText('@new_buyer')).length).toBeGreaterThan(0);
+    expect(api.fetchConversations.mock.calls.length - before).toBe(1);
+  });
+
+  it('a refetch that comes back empty (network error, 401, non-OK) keeps the chat list (review R2-Q1)', async () => {
+    await renderApp();
+    api.fetchConversations.mockResolvedValue([]);
+
+    await emit(messageEvent('conv_2'));
+    await waitFor(() => expect(api.fetchConversations).toHaveBeenLastCalledWith());
+    await new Promise((r) => setTimeout(r, 50));
+
+    expect(screen.getAllByText('@olena_k').length).toBeGreaterThan(0);
+  });
+
   it('events for a known conversation trigger no list refetch', async () => {
     await renderApp();
     const before = api.fetchConversations.mock.calls.length;

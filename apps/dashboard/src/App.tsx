@@ -180,6 +180,8 @@ export const App: React.FC = () => {
   // Актуальний список діалогів для WebSocket-обробника (без застарілого замикання)
   const conversationsRef = useRef<Conversation[]>([]);
   conversationsRef.current = conversations;
+  // Один запит списку на всі події про невідомі діалоги, поки він у дорозі
+  const unknownRefetchRef = useRef<Promise<void> | null>(null);
 
   // Підвантаження повідомлень для активного діалогу
   useEffect(() => {
@@ -247,8 +249,16 @@ export const App: React.FC = () => {
           (event.type === 'NEW_MESSAGE' || event.type === 'CONVERSATION_UPDATED') &&
           !conversationsRef.current.some((c) => c.id === event.data.conversationId)
         ) {
-          // Невідомий діалог (новий покупець) — підтягуємо список
-          fetchConversations().then((data) => setConversations(data));
+          // Невідомий діалог (новий покупець) — підтягуємо список; порожня відповідь (помилка) список не стирає
+          if (!unknownRefetchRef.current) {
+            unknownRefetchRef.current = fetchConversations()
+              .then((data) => {
+                if (data.length > 0) setConversations(data);
+              })
+              .finally(() => {
+                unknownRefetchRef.current = null;
+              });
+          }
         }
         if (event.type === 'NEW_MESSAGE') {
           const { conversationId, message } = event.data;

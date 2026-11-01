@@ -11,8 +11,8 @@ files_hint:
 owner: "Oleksii B"
 estimate: "S"
 source: "review-2026-11-01-2 R2-Q1"
-status: "todo"
-step: "SELECT"
+status: "done"
+step: "COMMIT"
 ---
 
 # T32 — Guard and dedupe the unknown-conversation refetch
