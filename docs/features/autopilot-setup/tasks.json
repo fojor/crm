@@ -422,7 +422,7 @@
         "apps/api/test/helpers/"
       ],
       "file": "docs/features/autopilot-setup/tasks/t20-tests-move-the-db-backed-suites-out-of-pnpm-test-into.md",
-      "status": "todo",
+      "status": "done",
       "source": "review-2026-11-01 Q1"
     },
     {

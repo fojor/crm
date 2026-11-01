@@ -12,6 +12,7 @@ import { buildServer } from '../../src/server';
 import { signJwt } from '../../src/utils/jwt';
 import { env } from '../../src/config/env';
 import { sellers, eq } from '@crm/db';
+import { reachable } from '../helpers/db-reachable';
 
 const DOC_ID = '1AbC-dEf_GhIjKlMnOpQrStUvWxYz0123456789';
 const SHEET_ID = '1ZyX-wVu_TsRqPoNmLkJiHgFeDcBa9876543210';
@@ -20,7 +21,7 @@ const SHEET_URL = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/edit#gid=0
 const OLD_DOC_URL = 'https://docs.google.com/document/d/oldDoc/edit';
 const OLD_CHECKED = new Date('2026-10-30T08:00:00.000Z');
 
-describe('Linked file routes — PUT / DELETE /api/seller/autopilot/files/{file}', () => {
+describe.skipIf(!(await reachable))('Linked file routes — PUT / DELETE /api/seller/autopilot/files/{file}', () => {
   let server: FastifyInstance;
   const stamp = Date.now();
   const shop = `sell_afr_${stamp}`;

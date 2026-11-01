@@ -4,8 +4,9 @@ import { buildServer } from '../../src/server';
 import { signJwt } from '../../src/utils/jwt';
 import { env } from '../../src/config/env';
 import { sellers, conversations, eq } from '@crm/db';
+import { reachable } from '../helpers/db-reachable';
 
-describe('Autopilot card routes — GET /api/seller/autopilot, PUT /api/seller/autopilot/enabled', () => {
+describe.skipIf(!(await reachable))('Autopilot card routes — GET /api/seller/autopilot, PUT /api/seller/autopilot/enabled', () => {
   let server: FastifyInstance;
   const stamp = Date.now();
   const shop = `sell_apr_${stamp}`;

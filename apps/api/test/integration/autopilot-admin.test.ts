@@ -12,8 +12,9 @@ import { env } from '../../src/config/env';
 import { publishMessageWrite } from '../../src/services/events';
 import { sellers, conversations, messages, eq } from '@crm/db';
 import { admitShop, revokeShop, seedShop, runAdminCommand } from '../../scripts/autopilot-admin';
+import { reachable } from '../helpers/db-reachable';
 
-describe('autopilot-admin script', () => {
+describe.skipIf(!(await reachable))('autopilot-admin script', () => {
   let server: FastifyInstance;
   const stamp = Date.now();
   const shop = `sell_admin_${stamp}`;

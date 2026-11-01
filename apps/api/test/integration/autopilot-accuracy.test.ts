@@ -5,9 +5,10 @@ import { signJwt } from '../../src/utils/jwt';
 import { env } from '../../src/config/env';
 import { canBotSpeakFor } from '../../src/services/autopilot';
 import { sellers, conversations, eq, inArray } from '@crm/db';
+import { reachable } from '../helpers/db-reachable';
 
 /** QG-1 — the bot-may-speak accuracy over a Shop with N conversations (spec §6 Accuracy). */
-describe('Autopilot accuracy over N conversations', () => {
+describe.skipIf(!(await reachable))('Autopilot accuracy over N conversations', () => {
   let server: FastifyInstance;
   const stamp = Date.now();
   const shop = `sell_autopilot_acc_${stamp}`;

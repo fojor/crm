@@ -1,8 +1,9 @@
 import { describe, it, expect, beforeAll, afterAll, afterEach, vi } from 'vitest';
 import { FastifyInstance } from 'fastify';
 import { buildServer } from '../../src/server';
+import { reachable } from '../helpers/db-reachable';
 
-describe('GET /api/health/autopilot', () => {
+describe.skipIf(!(await reachable))('GET /api/health/autopilot', () => {
   let server: FastifyInstance;
 
   beforeAll(async () => {

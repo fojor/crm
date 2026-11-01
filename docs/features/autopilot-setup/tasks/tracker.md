@@ -27,7 +27,7 @@
 | T17 | [Prove the bot-may-speak accuracy over N conversations (integration)](./t17-tests-bot-may-speak-accuracy.md) | tests | Oleksii B | S | T1, T2, T5 | done | COMMIT |
 | T18 | [Promote contract migration 04: drop conversations.is_autopilot_enabled (release B)](./t18-contract-migration-drop-is-autopilot-enabled.md) | migration | Oleksii B | S | T7, T8, T16 | blocked | release B — promote only after release A (T1–T17) is deployed |
 | T19 | [Treat a 307 to googleusercontent.com as readable and accept /u/<n>/ links](./t19-infra-treat-a-307-to-googleusercontent-com-as-readable.md) | infra | Oleksii B | S | — | done | COMMIT |
-| T20 | [Move the DB-backed suites out of pnpm test into test/integration with a DB-reachable skip](./t20-tests-move-the-db-backed-suites-out-of-pnpm-test-into.md) | tests | Oleksii B | S | — | todo | — |
+| T20 | [Move the DB-backed suites out of pnpm test into test/integration with a DB-reachable skip](./t20-tests-move-the-db-backed-suites-out-of-pnpm-test-into.md) | tests | Oleksii B | S | — | done | COMMIT |
 | T21 | [Log the [GoogleFiles] line through console.info and cap the link length](./t21-ports-log-the-googlefiles-line-through-console-info-an.md) | ports | Oleksii B | S | T20 | todo | — |
 | T22 | [Cover rate limit, deauthorize and early-access refusals on the real path](./t22-tests-cover-rate-limit-deauthorize-and-early-access-re.md) | tests | Oleksii B | M | T20, T21 | todo | — |
 | T23 | [Seed an existing conversation, never hang on Redis, and type-check the admin script](./t23-app-seed-an-existing-conversation-never-hang-on-redi.md) | app | Oleksii B | M | T20 | todo | — |

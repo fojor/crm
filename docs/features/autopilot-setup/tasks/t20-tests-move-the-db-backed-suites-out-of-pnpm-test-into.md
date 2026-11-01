@@ -12,8 +12,8 @@ files_hint:
 owner: "Oleksii B"
 estimate: "S"
 source: "review-2026-11-01 Q1"
-status: "todo"
-step: "—"
+status: "done"
+step: "COMMIT"
 ---
 
 # T20 — Move the DB-backed suites out of pnpm test into test/integration with a DB-reachable skip

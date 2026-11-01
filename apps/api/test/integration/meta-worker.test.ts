@@ -19,8 +19,9 @@ vi.mock('../../src/services/events', () => ({
 }));
 
 import { createMetaWorker } from '../../src/queues/meta-worker';
+import { reachable } from '../helpers/db-reachable';
 
-describe('meta-worker — conversations start not paused (AC-03, ADR-0003)', () => {
+describe.skipIf(!(await reachable))('meta-worker — conversations start not paused (AC-03, ADR-0003)', () => {
   const db = getDb();
   const stamp = Date.now();
   const sellerId = `sell_mw_${stamp}`;

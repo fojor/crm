@@ -4,6 +4,7 @@ import { fileURLToPath } from 'url';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
+import { reachable } from '../helpers/db-reachable';
 
 // postgres + drizzle-orm are dependencies of @crm/db, not of the api — resolve them from there.
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -54,7 +55,7 @@ async function pauseReasonTypeExists(sql: any): Promise<boolean> {
   return rows.length > 0;
 }
 
-describe('autopilot-setup expand migration (staged 01–03)', () => {
+describe.skipIf(!(await reachable))('autopilot-setup expand migration (staged 01–03)', () => {
   let admin: any;
   let sql: any;
   let baseline: { sellers: string[]; conversations: string[]; indexes: string[] };
