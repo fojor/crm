@@ -26,5 +26,15 @@
 | T16 | [Show the pause icon with its reason in the chat list (SCR-02) and thread header (SCR-03)](./t16-ui-pause-icon-list-and-thread.md) | ui | Oleksii B | M | T15 | done | COMMIT |
 | T17 | [Prove the bot-may-speak accuracy over N conversations (integration)](./t17-tests-bot-may-speak-accuracy.md) | tests | Oleksii B | S | T1, T2, T5 | done | COMMIT |
 | T18 | [Promote contract migration 04: drop conversations.is_autopilot_enabled (release B)](./t18-contract-migration-drop-is-autopilot-enabled.md) | migration | Oleksii B | S | T7, T8, T16 | blocked | release B — promote only after release A (T1–T17) is deployed |
+| T19 | [Treat a 307 to googleusercontent.com as readable and accept /u/<n>/ links](./t19-infra-treat-a-307-to-googleusercontent-com-as-readable.md) | infra | Oleksii B | S | — | todo | — |
+| T20 | [Move the DB-backed suites out of pnpm test into test/integration with a DB-reachable skip](./t20-tests-move-the-db-backed-suites-out-of-pnpm-test-into.md) | tests | Oleksii B | S | — | todo | — |
+| T21 | [Log the [GoogleFiles] line through console.info and cap the link length](./t21-ports-log-the-googlefiles-line-through-console-info-an.md) | ports | Oleksii B | S | T20 | todo | — |
+| T22 | [Cover rate limit, deauthorize and early-access refusals on the real path](./t22-tests-cover-rate-limit-deauthorize-and-early-access-re.md) | tests | Oleksii B | M | T20, T21 | todo | — |
+| T23 | [Seed an existing conversation, never hang on Redis, and type-check the admin script](./t23-app-seed-an-existing-conversation-never-hang-on-redi.md) | app | Oleksii B | M | T20 | todo | — |
+| T24 | [Refetch the chat list on unknown conversations and read the history pauseReason](./t24-ui-refetch-the-chat-list-on-unknown-conversations-a.md) | ui | Oleksii B | M | — | todo | — |
+| T25 | [Show the pause reason as visible text with an accessible name](./t25-ui-show-the-pause-reason-as-visible-text-with-an-ac.md) | ui | Oleksii B | S | — | todo | — |
+| T26 | [Keep the typed link on failure, show load errors, and announce card feedback](./t26-ui-keep-the-typed-link-on-failure-show-load-errors.md) | ui | Oleksii B | M | — | todo | — |
+| T27 | [Prove AC-18 independence in both failing directions](./t27-tests-prove-ac-18-independence-in-both-failing-directi.md) | tests | Oleksii B | S | T26 | todo | — |
+| T28 | [Add the e2e-through-UI and contract tests from the test plan](./t28-tests-add-the-e2e-through-ui-and-contract-tests-from-t.md) | tests | Oleksii B | M | T19, T21, T23, T24, T25, T26 | todo | — |
 
-**Total:** 18 tasks, ~13.5 person-days (S ≈ ½ day, M ≈ 1 day). T18 ships separately as release B.
+**Total:** 28 tasks (T19–T28 are follow-ups from review-2026-11-01), ~13.5 person-days (S ≈ ½ day, M ≈ 1 day). T18 ships separately as release B.

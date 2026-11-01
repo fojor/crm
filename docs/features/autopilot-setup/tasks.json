@@ -386,6 +386,220 @@
       ],
       "file": "docs/features/autopilot-setup/tasks/t18-contract-migration-drop-is-autopilot-enabled.md",
       "status": "blocked"
+    },
+    {
+      "id": "T19",
+      "title": "Treat a 307 to googleusercontent.com as readable and accept /u/<n>/ links",
+      "layer": "infra",
+      "deps": [],
+      "acs": [
+        "AC-09",
+        "AC-10",
+        "AC-11b",
+        "AC-12"
+      ],
+      "dod": "A fake-fetch 307 whose Location is https *.googleusercontent.com maps to readable (no hop followed); a Location on any other host still maps to cannot_check, and accounts.google.com to not_shared. The parser accepts /document/u/<n>/d/<id> and /spreadsheets/u/<n>/d/<id> with the right kind and id. ADR-0006's mapping table records the observed 307 (review S1, S4).",
+      "files_hint": [
+        "apps/api/src/services/google-files.ts",
+        "apps/api/test/unit/google-files-check.test.ts",
+        "apps/api/test/unit/google-files-parser.test.ts",
+        "docs/features/autopilot-setup/adr/0006-check-links-via-public-export-of-parsed-file-id.md"
+      ],
+      "file": "docs/features/autopilot-setup/tasks/t19-infra-treat-a-307-to-googleusercontent-com-as-readable.md",
+      "status": "todo",
+      "source": "review-2026-11-01 S1, S4"
+    },
+    {
+      "id": "T20",
+      "title": "Move the DB-backed suites out of pnpm test into test/integration with a DB-reachable skip",
+      "layer": "tests",
+      "deps": [],
+      "acs": [],
+      "dod": "`pnpm --filter @crm/api test` passes with Postgres and Redis stopped, because every suite that needs a live DB lives under test/integration (run by test:all). The integration suites skip with a reported reason, rather than failing, when the DB is unreachable (review Q1).",
+      "files_hint": [
+        "apps/api/test/unit/",
+        "apps/api/test/integration/",
+        "apps/api/test/helpers/"
+      ],
+      "file": "docs/features/autopilot-setup/tasks/t20-tests-move-the-db-backed-suites-out-of-pnpm-test-into.md",
+      "status": "todo",
+      "source": "review-2026-11-01 Q1"
+    },
+    {
+      "id": "T21",
+      "title": "Log the [GoogleFiles] line through console.info and cap the link length",
+      "layer": "ports",
+      "deps": [
+        "T20"
+      ],
+      "acs": [
+        "AC-09",
+        "AC-12"
+      ],
+      "dod": "Every PUT /files/{file} emits one `[GoogleFiles]` JSON line through console.info whatever the Fastify log level is (asserted on console output), and a url longer than 2048 characters is refused with 400 request.invalid_body without a check (review Q2, Q9).",
+      "files_hint": [
+        "apps/api/src/routes/autopilot.ts",
+        "apps/api/test/integration/autopilot-files-routes.test.ts"
+      ],
+      "file": "docs/features/autopilot-setup/tasks/t21-ports-log-the-googlefiles-line-through-console-info-an.md",
+      "status": "todo",
+      "source": "review-2026-11-01 Q2, Q9"
+    },
+    {
+      "id": "T22",
+      "title": "Cover rate limit, deauthorize and early-access refusals on the real path",
+      "layer": "tests",
+      "deps": [
+        "T20",
+        "T21"
+      ],
+      "acs": [
+        "AC-05b",
+        "AC-07",
+        "AC-11b"
+      ],
+      "dod": "Against real Redis: the 11th PUT in a minute returns 429 with Retry-After and makes no Google call; changing both fields counts two checks; a Redis outage fails closed. The accuracy suite silences the bot through the real deauthorize webhook. early_access with a non-admitted Shop returns 403 on PUT /enabled and on PUT/DELETE /files (review S7).",
+      "files_hint": [
+        "apps/api/test/integration/autopilot-files-routes.test.ts",
+        "apps/api/test/integration/autopilot-routes.test.ts",
+        "apps/api/test/integration/autopilot-accuracy.test.ts"
+      ],
+      "file": "docs/features/autopilot-setup/tasks/t22-tests-cover-rate-limit-deauthorize-and-early-access-re.md",
+      "status": "todo",
+      "source": "review-2026-11-01 S7"
+    },
+    {
+      "id": "T23",
+      "title": "Seed an existing conversation, never hang on Redis, and type-check the admin script",
+      "layer": "app",
+      "deps": [
+        "T20"
+      ],
+      "acs": [
+        "AC-15",
+        "AC-16",
+        "AC-17"
+      ],
+      "dod": "`seed <sellerId> <conversationId>` appends one AI_AGENT message and sets a pause on that existing conversation and publishes NEW_MESSAGE then CONVERSATION_UPDATED; a publish that does not answer within a short timeout prints a warning and the script exits; `pnpm --filter @crm/api check-types` also type-checks scripts/ (review S3, Q10, Q11).",
+      "files_hint": [
+        "apps/api/scripts/autopilot-admin.ts",
+        "apps/api/test/integration/autopilot-admin.test.ts",
+        "apps/api/tsconfig.scripts.json",
+        "apps/api/package.json"
+      ],
+      "file": "docs/features/autopilot-setup/tasks/t23-app-seed-an-existing-conversation-never-hang-on-redi.md",
+      "status": "todo",
+      "source": "review-2026-11-01 S3, Q10, Q11"
+    },
+    {
+      "id": "T24",
+      "title": "Refetch the chat list on unknown conversations and read the history pauseReason",
+      "layer": "ui",
+      "deps": [],
+      "acs": [
+        "AC-15",
+        "AC-16",
+        "AC-17"
+      ],
+      "dod": "A NEW_MESSAGE or CONVERSATION_UPDATED event naming a conversation the dashboard does not have triggers one list refetch, so the conversation appears without a reload; opening a thread merges the history response's pauseReason into the conversation so the header is current (review S3, Q6).",
+      "files_hint": [
+        "apps/dashboard/src/App.tsx",
+        "apps/dashboard/src/api/client.ts",
+        "apps/dashboard/src/api/__tests__/client-autopilot.test.ts",
+        "apps/dashboard/src/__tests__/"
+      ],
+      "file": "docs/features/autopilot-setup/tasks/t24-ui-refetch-the-chat-list-on-unknown-conversations-a.md",
+      "status": "todo",
+      "source": "review-2026-11-01 S3, Q6"
+    },
+    {
+      "id": "T25",
+      "title": "Show the pause reason as visible text with an accessible name",
+      "layer": "ui",
+      "deps": [],
+      "acs": [
+        "AC-16",
+        "AC-17"
+      ],
+      "dod": "The thread header shows «Пауза: продавець» or «Потрібна людина» as visible text and the list row shows a short visible reason; the badge exposes role=img with the reason as its name; tests assert visible text and getByRole names, not class names (review S2, Q5, Q8).",
+      "files_hint": [
+        "apps/dashboard/src/components/chats/PauseBadge.tsx",
+        "apps/dashboard/src/components/chats/ChatsList.tsx",
+        "apps/dashboard/src/components/chats/ActiveChat.tsx",
+        "apps/dashboard/src/components/chats/__tests__/"
+      ],
+      "file": "docs/features/autopilot-setup/tasks/t25-ui-show-the-pause-reason-as-visible-text-with-an-ac.md",
+      "status": "todo",
+      "source": "review-2026-11-01 S2, Q5, Q8"
+    },
+    {
+      "id": "T26",
+      "title": "Keep the typed link on failure, show load errors, and announce card feedback",
+      "layer": "ui",
+      "deps": [],
+      "acs": [
+        "AC-02",
+        "AC-05",
+        "AC-07",
+        "AC-11",
+        "AC-11b",
+        "AC-12"
+      ],
+      "dod": "A failed link save keeps the typed value so Save stays enabled; a card load failure other than available:false or 403 not_available shows an error with Retry; error elements carry role=alert and each input is aria-describedby its status and error (review Q3, Q4, Q7).",
+      "files_hint": [
+        "apps/dashboard/src/components/settings/AutopilotCard.tsx",
+        "apps/dashboard/src/components/settings/__tests__/AutopilotCard.test.tsx"
+      ],
+      "file": "docs/features/autopilot-setup/tasks/t26-ui-keep-the-typed-link-on-failure-show-load-errors.md",
+      "status": "todo",
+      "source": "review-2026-11-01 Q3, Q4, Q7"
+    },
+    {
+      "id": "T27",
+      "title": "Prove AC-18 independence in both failing directions",
+      "layer": "tests",
+      "deps": [
+        "T26"
+      ],
+      "acs": [
+        "AC-18"
+      ],
+      "dod": "Another card's save rejecting leaves the Autopilot change in place, and an Autopilot link check failing leaves the settings form save succeeding — both asserted in component tests (review S6).",
+      "files_hint": [
+        "apps/dashboard/src/components/settings/__tests__/"
+      ],
+      "file": "docs/features/autopilot-setup/tasks/t27-tests-prove-ac-18-independence-in-both-failing-directi.md",
+      "status": "todo",
+      "source": "review-2026-11-01 S6"
+    },
+    {
+      "id": "T28",
+      "title": "Add the e2e-through-UI and contract tests from the test plan",
+      "layer": "tests",
+      "deps": [
+        "T19",
+        "T21",
+        "T23",
+        "T24",
+        "T25",
+        "T26"
+      ],
+      "acs": [
+        "AC-01",
+        "AC-09",
+        "AC-15",
+        "AC-16",
+        "AC-18"
+      ],
+      "dod": "Playwright specs in apps/e2e cover AC-01 (turn on), AC-09 (save a readable Terms Doc, with Google stubbed), AC-15 (an AI message arrives in an open thread) and AC-18 (independent saves); API contract tests validate the real route responses and event payloads against openapi.yaml and events.md; test-plan.md marks the AC-17 visual-regression row deferred (review S5).",
+      "files_hint": [
+        "apps/e2e/tests/",
+        "apps/api/test/integration/autopilot-contract.test.ts",
+        "docs/features/autopilot-setup/test-plan.md"
+      ],
+      "file": "docs/features/autopilot-setup/tasks/t28-tests-add-the-e2e-through-ui-and-contract-tests-from-t.md",
+      "status": "todo",
+      "source": "review-2026-11-01 S5"
     }
   ]
 }
