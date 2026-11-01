@@ -246,7 +246,7 @@
         "apps/dashboard/src/api/__tests__/client-autopilot.test.ts"
       ],
       "file": "docs/features/autopilot-setup/tasks/t12-ui-client-autopilot-calls-demo.md",
-      "status": "todo"
+      "status": "done"
     },
     {
       "id": "T13",

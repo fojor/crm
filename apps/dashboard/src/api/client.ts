@@ -1,4 +1,21 @@
-import { Conversation, Message, Order, SellerSettings, OrderStatusFilter, CityOption, WarehouseOption } from '../types';
+import {
+  Conversation,
+  Message,
+  Order,
+  SellerSettings,
+  OrderStatusFilter,
+  CityOption,
+  WarehouseOption,
+  AutopilotCard,
+  AutopilotCardState,
+  AutopilotErrorCode,
+  AutopilotErrorDetails,
+  LinkedFile,
+  LinkedFileField,
+} from '../types';
+import { isAutopilotDemoEnabled } from './autopilot-demo';
+
+export { isAutopilotDemoEnabled };
 
 const DEFAULT_PROD_API =
   typeof window !== 'undefined' &&
@@ -821,6 +838,107 @@ export async function deleteSellerAccount(): Promise<{ success: boolean; message
   // Demo mode
   clearAuthSession();
   return { success: true, message: 'Демо-сесію та дані успішно очищено' };
+}
+
+// ─── Autopilot card ─────────────────────────────────────────────────────────
+
+const DEMO_AUTOPILOT_KEY = 'indirect_demo_autopilot_v1';
+
+const FILE_PATH_SEGMENT: Record<LinkedFileField, string> = {
+  termsDoc: 'terms-doc',
+  stockSheet: 'stock-sheet',
+};
+
+const NOT_LINKED: LinkedFile = { status: 'not_linked', url: null, checkedAt: null };
+
+export class AutopilotApiError extends Error {
+  constructor(
+    message: string,
+    public status: number,
+    public code?: AutopilotErrorCode,
+    public details?: AutopilotErrorDetails
+  ) {
+    super(message);
+    this.name = 'AutopilotApiError';
+  }
+}
+
+async function autopilotRequest(path: string, init: RequestInit = {}): Promise<any> {
+  let res: Response;
+  try {
+    res = await fetch(`${API_BASE}/seller/autopilot${path}`, {
+      ...init,
+      headers: getAuthHeaders(init.body ? { 'Content-Type': 'application/json' } : {}),
+    });
+  } catch {
+    throw new AutopilotApiError('Немає зв’язку з сервером. Спробуйте ще раз', 0);
+  }
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new AutopilotApiError(json.message || 'Не вдалося зберегти Автопілот', res.status, json.code, json.details);
+  }
+  return json.data;
+}
+
+function readDemoAutopilot(): AutopilotCard {
+  const fallback: AutopilotCard = {
+    available: true,
+    enabled: false,
+    instagramConnected: true,
+    termsDoc: NOT_LINKED,
+    stockSheet: NOT_LINKED,
+  };
+  try {
+    const saved = localStorage.getItem(DEMO_AUTOPILOT_KEY);
+    return saved ? { ...fallback, ...JSON.parse(saved) } : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+function writeDemoAutopilot(card: AutopilotCard): AutopilotCard {
+  localStorage.setItem(DEMO_AUTOPILOT_KEY, JSON.stringify(card));
+  return card;
+}
+
+function demoAutopilotCard(): AutopilotCard {
+  if (!isAutopilotDemoEnabled()) {
+    throw new AutopilotApiError('Автопілот недоступний для цього магазину', 403, 'autopilot.not_available');
+  }
+  return readDemoAutopilot();
+}
+
+export async function getAutopilotCard(): Promise<AutopilotCardState> {
+  if (isDemoMode()) {
+    return isAutopilotDemoEnabled() ? readDemoAutopilot() : { available: false };
+  }
+  return autopilotRequest('');
+}
+
+export async function setAutopilotEnabled(enabled: boolean): Promise<AutopilotCard> {
+  if (isDemoMode()) {
+    return writeDemoAutopilot({ ...demoAutopilotCard(), enabled });
+  }
+  return autopilotRequest('/enabled', { method: 'PUT', body: JSON.stringify({ enabled }) });
+}
+
+export async function saveLinkedFile(field: LinkedFileField, url: string): Promise<AutopilotCard> {
+  const cleanUrl = url.trim();
+  if (isDemoMode()) {
+    const file: LinkedFile = { status: 'readable', url: cleanUrl, checkedAt: new Date().toISOString() };
+    return writeDemoAutopilot({ ...demoAutopilotCard(), [field]: file });
+  }
+  return autopilotRequest(`/files/${FILE_PATH_SEGMENT[field]}`, {
+    method: 'PUT',
+    body: JSON.stringify({ url: cleanUrl }),
+  });
+}
+
+export async function removeLinkedFile(field: LinkedFileField): Promise<AutopilotCard> {
+  if (isDemoMode()) {
+    return writeDemoAutopilot({ ...demoAutopilotCard(), [field]: NOT_LINKED });
+  }
+  return autopilotRequest(`/files/${FILE_PATH_SEGMENT[field]}`, { method: 'DELETE' });
 }
 
 export function connectDashboardWebSocket(

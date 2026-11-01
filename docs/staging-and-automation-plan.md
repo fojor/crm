@@ -86,6 +86,7 @@ flowchart TD
    - У розділі **Settings** $\to$ **Builds & deployments** $\to$ **Preview branch controls** увімкніть авто-деплой гілки `staging`.
    - У розділі **Environment variables (Preview)** вкажіть:
      - `VITE_API_URL`: `https://staging-api.indirect.biz`
+   - Лише для кабінету (`app.indirect.biz`): `VITE_AUTOPILOT_DEMO` — показ Автопілота в демо-режимі (`?demo=true`). Не задано / `false` на всіх середовищах; `true` лише коли Автопілот відкрито для всіх продавців (етап `all`).
 3. У вкладці **Custom Domains** додайте піддомени:
    - `staging-pay.indirect.biz`
    - `staging-app.indirect.biz`
