@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Conversation, Message, Order } from '../../types';
 import { Sparkles } from 'lucide-react';
+import { PauseBadge } from './PauseBadge';
 
 interface ActiveChatProps {
   chat: Conversation;
@@ -240,6 +241,7 @@ export const ActiveChat: React.FC<ActiveChatProps> = ({
                   24h вікно активне
                 </span>
               )}
+              <PauseBadge reason={chat.pauseReason} showText />
             </div>
             <p className="text-[10px] sm:text-[11px] text-slate-400 truncate">
               {chat.fullName}

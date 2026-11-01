@@ -158,7 +158,6 @@ export const INITIAL_MOCK_CHATS: Conversation[] = [
     lastTime: '14:24',
     lastMessageText: 'Чудово! Хочу оформити замовлення.',
     isWithin24hWindow: true,
-    isAutopilotEnabled: false,
   },
   {
     id: 'chat_2',
@@ -169,7 +168,6 @@ export const INITIAL_MOCK_CHATS: Conversation[] = [
     lastTime: '13:10',
     lastMessageText: 'Дякую, щойно отримав повідомлення з ТТН!',
     isWithin24hWindow: true,
-    isAutopilotEnabled: false,
   },
   {
     id: 'chat_3',
@@ -180,7 +178,6 @@ export const INITIAL_MOCK_CHATS: Conversation[] = [
     lastTime: 'Вчора',
     lastMessageText: 'А чи буде поставка чорних штанів наступного тижня?',
     isWithin24hWindow: false,
-    isAutopilotEnabled: false,
   },
 ];
 
@@ -246,9 +243,16 @@ export const INITIAL_MOCK_ORDERS: Order[] = [
   },
 ];
 
+// Демо-паузи Автопілота — лише коли Автопілот відкрито в демо-режимі
+const DEMO_PAUSE_REASONS: Record<string, Conversation['pauseReason']> = {
+  chat_1: 'seller',
+  chat_3: 'needs_person',
+};
+
 export async function fetchConversations(): Promise<Conversation[]> {
   if (isDemoMode()) {
-    return INITIAL_MOCK_CHATS;
+    if (!isAutopilotDemoEnabled()) return INITIAL_MOCK_CHATS;
+    return INITIAL_MOCK_CHATS.map((c) => ({ ...c, pauseReason: DEMO_PAUSE_REASONS[c.id] ?? null }));
   }
 
   try {

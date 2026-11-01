@@ -302,6 +302,8 @@ export const App: React.FC = () => {
                       : {}),
                     ...(username ? { username, fullName: username } : {}),
                     ...(avatar ? { avatar } : {}),
+                    // absent = pause unchanged (or Autopilot not available); null = resumed
+                    ...('pauseReason' in event.data ? { pauseReason: event.data.pauseReason } : {}),
                   }
                 : c
             )

@@ -341,7 +341,7 @@
         "apps/dashboard/src/components/chats/__tests__/ActiveChat.test.tsx"
       ],
       "file": "docs/features/autopilot-setup/tasks/t16-ui-pause-icon-list-and-thread.md",
-      "status": "todo"
+      "status": "done"
     },
     {
       "id": "T17",

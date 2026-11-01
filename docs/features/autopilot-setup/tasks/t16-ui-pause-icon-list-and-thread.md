@@ -16,8 +16,8 @@ files_hint:
 owner: "Oleksii B"
 estimate: "M"
 context_budget: "M"   # 44 inlined lines
-status: "todo"
-step: ""
+status: "done"
+step: "COMMIT"
 ---
 
 <!-- Self-contained task: work from what is inlined here. If a slice is insufficient, ambiguous,

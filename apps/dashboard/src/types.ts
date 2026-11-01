@@ -26,7 +26,7 @@ export interface Conversation {
   lastTime: string;
   lastMessageText: string;
   isWithin24hWindow: boolean;
-  isAutopilotEnabled: boolean;
+  pauseReason?: 'seller' | 'needs_person' | null;
 }
 
 export interface Order {

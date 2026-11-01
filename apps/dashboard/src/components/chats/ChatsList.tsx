@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Conversation } from '../../types';
+import { PauseBadge } from './PauseBadge';
 
 interface ChatsListProps {
   conversations: Conversation[];
@@ -84,6 +85,7 @@ export const ChatsList: React.FC<ChatsListProps> = ({
             return (
               <div
                 key={chat.id}
+                data-chat-id={chat.id}
                 onClick={() => onSelectChat(chat.id)}
                 className={`p-3.5 hover:bg-slate-800/50 cursor-pointer transition-colors flex items-center gap-3 ${
                   isActive ? 'bg-slate-800/70 border-l-2 border-indigo-500' : ''
@@ -106,9 +108,12 @@ export const ChatsList: React.FC<ChatsListProps> = ({
                     <span className={`font-bold text-xs truncate ${chat.unread > 0 ? 'text-white' : 'text-slate-200'}`}>
                       @{chat.username}
                     </span>
-                    <span className={`text-[10px] flex-shrink-0 ${chat.unread > 0 ? 'text-indigo-400 font-medium' : 'text-slate-500'}`}>
-                      {chat.lastTime}
-                    </span>
+                    <div className="flex items-center gap-1.5 flex-shrink-0">
+                      <PauseBadge reason={chat.pauseReason} />
+                      <span className={`text-[10px] flex-shrink-0 ${chat.unread > 0 ? 'text-indigo-400 font-medium' : 'text-slate-500'}`}>
+                        {chat.lastTime}
+                      </span>
+                    </div>
                   </div>
                   <div className="flex items-center justify-between gap-1.5">
                     <p className={`text-xs truncate ${chat.unread > 0 ? 'text-white font-medium' : 'text-slate-400'}`}>

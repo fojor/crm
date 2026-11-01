@@ -14,7 +14,6 @@ describe('ActiveChat Component', () => {
     lastTime: '12:30',
     lastMessageText: 'Привіт!',
     isWithin24hWindow: true,
-    isAutopilotEnabled: false,
   };
 
   const defaultProps = {
@@ -175,6 +174,24 @@ describe('ActiveChat Component', () => {
       rerender(<ActiveChat {...defaultProps} messages={thread.slice(0, 2)} />);
 
       expect(within(bubbleRow('Доставка Новою Поштою — за тарифами перевізника.')).getByText('ШІ')).toBeInTheDocument();
+    });
+  });
+
+  describe('AC-16 / AC-17: pause icon in the thread header (SCR-03)', () => {
+    it('shows the reason a conversation is paused', () => {
+      const { rerender } = render(<ActiveChat {...defaultProps} chat={{ ...mockChat, pauseReason: 'seller' }} />);
+      expect(screen.getByLabelText('Пауза: відповідає продавець')).toBeInTheDocument();
+
+      rerender(<ActiveChat {...defaultProps} chat={{ ...mockChat, pauseReason: 'needs_person' }} />);
+      expect(screen.getByLabelText('Пауза: потрібна людина')).toBeInTheDocument();
+    });
+
+    it('no icon when not paused or when the reason is absent', () => {
+      const { rerender } = render(<ActiveChat {...defaultProps} chat={{ ...mockChat, pauseReason: null }} />);
+      expect(screen.queryByLabelText(/^Пауза/)).not.toBeInTheDocument();
+
+      rerender(<ActiveChat {...defaultProps} />);
+      expect(screen.queryByLabelText(/^Пауза/)).not.toBeInTheDocument();
     });
   });
 });

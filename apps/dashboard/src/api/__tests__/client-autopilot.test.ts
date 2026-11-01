@@ -7,6 +7,7 @@ import {
   isAutopilotDemoEnabled,
   AutopilotApiError,
   fetchMessages,
+  fetchConversations,
   INITIAL_MOCK_MESSAGES,
 } from '../client';
 import { AutopilotCard } from '../../types';
@@ -185,6 +186,25 @@ describe('dashboard client — Autopilot card calls', () => {
     it('flag on: an ai message in a demo thread', async () => {
       demoFlag = true;
       expect(await demoSenders()).toContain('ai');
+    });
+  });
+
+  describe('AC-16 / AC-17: demo chats carry pauses only behind the demo flag', () => {
+    beforeEach(() => setDemo(true));
+
+    it('flag off: no pauseReason on any demo chat', async () => {
+      for (const c of await fetchConversations()) expect(c).not.toHaveProperty('pauseReason');
+    });
+
+    it('flag on: one seller and one needs_person pause', async () => {
+      demoFlag = true;
+      const reasons = (await fetchConversations()).map((c) => c.pauseReason);
+      expect(reasons.filter((r) => r === 'seller')).toHaveLength(1);
+      expect(reasons.filter((r) => r === 'needs_person')).toHaveLength(1);
+    });
+
+    it('demo chats no longer carry isAutopilotEnabled', async () => {
+      for (const c of await fetchConversations()) expect(c).not.toHaveProperty('isAutopilotEnabled');
     });
   });
 });
