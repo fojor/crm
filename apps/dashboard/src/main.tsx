@@ -5,7 +5,7 @@ import { App } from './App';
 import './index.css';
 
 Sentry.init({
-  dsn: 'http://6973db4b1abe408291c5c33e10832f51@glitchtip-dv4p8zhcyzo61imqu3ymsifd.2.31.0.54.sslip.io/1',
+  dsn: 'https://6973db4b1abe408291c5c33e10832f51@glitchtip.indirect.biz/1',
 });
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
