@@ -6,6 +6,7 @@ import './index.css';
 
 Sentry.init({
   dsn: 'https://6973db4b1abe408291c5c33e10832f51@glitchtip.indirect.biz/1',
+  tracesSampleRate: 1,
 });
 
 ReactDOM.createRoot(document.getElementById('root')!).render(

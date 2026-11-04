@@ -18,7 +18,7 @@ export function HeroSection({
       {/* Бейдж з актуальною фічею */}
       <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-indigo-500/10 border border-indigo-500/20 text-indigo-300 text-xs font-semibold mb-6 animate-pulse">
         <span className="w-2 h-2 rounded-full bg-indigo-400"></span>
-        CRM для Instagram • Автоматична інтеграція з Monobank та Новою Поштою
+        CRM для Instagram • Monobank • Нова Пошта • ПРРО Checkbox
       </div>
 
       {/* Заголовок */}
@@ -185,11 +185,26 @@ export function HeroSection({
                 Оплатила
               </div>
 
-              <div className="w-fit max-w-[85%] ml-auto bg-indigo-600 text-white p-3 rounded-2xl rounded-br-none space-y-1.5 text-xs shadow-md animate-in fade-in duration-200">
-                🎉 Оплату отримано!<br />
-                Ми створили ТТН Нової Пошти:{' '}
-                <strong className="text-white font-mono underline">20450912345678</strong>. <br />
-                Дякуємо за замовлення!
+              <div className="flex flex-col gap-2 w-fit max-w-[85%] ml-auto bg-indigo-600 text-white p-3 rounded-2xl rounded-br-none space-y-1.5 text-xs shadow-md animate-in fade-in duration-200">
+                <div>🎉 Оплату отримано!</div>
+                <div>
+                  Ми створили ТТН Нової Пошти:{' '}
+                  <strong className="text-white font-mono underline">20450912345678</strong>.
+                </div>
+                <div>
+                🧾 Електронний чек:{' '}
+                <a
+                  href="https://check.checkbox.ua/cc7877f2-1547-49e0-a899-845001acd8a4"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="underline underline-offset-2 font-mono text-[11px] text-indigo-100 hover:text-white transition-colors inline-flex items-center gap-1 font-medium"
+                >
+                  <span>https://check.checkbox.ua/cc7877f2-1547-49e0-a899-845001acd8a4</span>
+                </a>
+                </div>
+                <div>
+                  Дякуємо за замовлення!
+                </div>
               </div>
               
             </div>

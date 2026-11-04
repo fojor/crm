@@ -59,7 +59,7 @@ export function PricingSection({
                   <span>Необмежені замовлення під час бети</span>
                 </div>
                 <p className="text-[11px] text-indigo-300/90 mt-1">
-                  Після завершення тестування — <strong className="text-white">30 замовлень щомісяця безкоштовно назавжди</strong>.
+                  Після завершення тестування — <strong className="text-white">50 замовлень щомісяця безкоштовно назавжди</strong>.
                 </p>
               </div>
 
@@ -83,6 +83,14 @@ export function PricingSection({
                 <li className="flex items-center gap-2">
                   <Check className="w-4 h-4 text-emerald-400 flex-shrink-0" />
                   <span>Реєстр замовлень та статусів оплат у реальному часі</span>
+                </li>
+                <li className="flex items-center gap-2">
+                  <Check className="w-4 h-4 text-emerald-400 flex-shrink-0" />
+                  <span>0% нашої комісії з оплат (тільки стандартний тариф вашого банку)</span>
+                </li>
+                <li className="flex items-center gap-2">
+                  <Check className="w-4 h-4 text-emerald-400 flex-shrink-0" />
+                  <span>Авто-фіскалізація продажів та повернень через Checkbox</span>
                 </li>
               </ul>
             </div>
@@ -137,6 +145,12 @@ export function PricingSection({
                 <li className="flex items-start gap-2.5">
                   <span className="text-emerald-400 font-bold mt-0.5">✓</span>
                   <div>
+                    Включені усі опції тарифу <strong>Starter</strong>
+                  </div>
+                </li>
+                <li className="flex items-start gap-2.5">
+                  <span className="text-emerald-400 font-bold mt-0.5">✓</span>
+                  <div>
                     <strong className="text-white">Необмежена</strong> кількість замовлень щомісяця
                   </div>
                 </li>
@@ -149,19 +163,13 @@ export function PricingSection({
                 <li className="flex items-start gap-2.5">
                   <span className="text-emerald-400 font-bold mt-0.5">✓</span>
                   <div>
+                    <strong className="text-white">Підключення Google Таблиць і Google Документів:</strong> таблиця із залишками товарів та документи з умовами доставки, оплати, повернення, розмірними сітками тощо — щоб бот автономно відповідав на поширені запитання
+                  </div>
+                </li>
+                <li className="flex items-start gap-2.5">
+                  <span className="text-emerald-400 font-bold mt-0.5">✓</span>
+                  <div>
                     <strong className="text-white">Масовий друк термостікерів (100×40 PDF)</strong> в 1 клік для Нової Пошти
-                  </div>
-                </li>
-                <li className="flex items-start gap-2.5">
-                  <span className="text-emerald-400 font-bold mt-0.5">✓</span>
-                  <div>
-                    Пріоритетна підтримка в Telegram та персональний менеджер
-                  </div>
-                </li>
-                <li className="flex items-start gap-2.5">
-                  <span className="text-emerald-400 font-bold mt-0.5">✓</span>
-                  <div>
-                    0% нашої комісії з оплат (тільки стандартний тариф вашого банку)
                   </div>
                 </li>
               </ul>
