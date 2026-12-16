@@ -1,0 +1,60 @@
+name: DevDigest review
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: devdigest-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  review:
+    name: devdigest-review
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Skip fork pull requests
+        if: github.event.pull_request.head.repo.fork == true
+        run: "echo 'DevDigest review skipped: secrets are not available to fork PRs'"
+      - name: Check out the base branch
+        if: github.event.pull_request.head.repo.fork != true
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          persist-credentials: false
+      - name: Check the runner is installed
+        id: installed
+        if: github.event.pull_request.head.repo.fork != true
+        run: |
+          if [ -f .devdigest/runner/index.js ]; then
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "DevDigest review skipped: not installed on the base branch yet"
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Set up Node
+        if: github.event.pull_request.head.repo.fork != true && steps.installed.outputs.ok == 'true'
+        uses: actions/setup-node@39370e3970a6d050c480ffad4ff0ed4d3fdee5af # v4.1.0
+        with:
+          node-version: '22'
+      - name: Run the DevDigest review
+        id: review
+        if: github.event.pull_request.head.repo.fork != true && steps.installed.outputs.ok == 'true'
+        run: node .devdigest/runner/index.js
+        env:
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          GITHUB_TOKEN: ${{ github.token }}
+          DEVDIGEST_POST_AS: github_review
+      - name: Upload the result
+        if: always() && steps.review.outcome != 'skipped'
+        uses: actions/upload-artifact@b4b15b8c7c6ac21ea08fcf65892d2ee8f75cf882 # v4.4.3
+        with:
+          name: devdigest-result
+          path: devdigest-result.json
+          if-no-files-found: ignore
+          retention-days: 30
