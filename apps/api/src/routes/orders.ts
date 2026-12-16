@@ -27,9 +27,8 @@ export const orderRoutes: FastifyPluginAsync = async (fastify) => {
     const allOrders = dbOrders.map((o) => ({
       id: o.id,
       customerName: o.customerName || 'Покупець',
-      customerPhone: o.customerPhone || 'Очікує заповнення',
-      item: o.description || 'Товар',
-      amount: Math.round(o.amount / 100),
+      title: o.description || 'Товар',
+      amountUah: Math.round(o.amount / 100),
       status: o.status,
       paymentType: (o.paymentType as 'FULL' | 'COD') || 'FULL',
       advanceAmount: o.advanceAmount || 0,
@@ -59,12 +58,12 @@ export const orderRoutes: FastifyPluginAsync = async (fastify) => {
         if (o.paymentType === 'COD') {
           return sum + Math.round((o.advanceAmount || 0) / 100);
         }
-        return sum + o.amount;
+        return sum + o.amountUah;
       }, 0);
 
     return {
       data: filtered,
-      totalCount: allOrders.length,
+      total: allOrders.length,
       paidCount: allOrders.filter((o) => o.status === 'PAID').length,
       draftCount: allOrders.filter((o) => o.status === 'DRAFT').length,
       totalPaidAmount: totalPaid,
