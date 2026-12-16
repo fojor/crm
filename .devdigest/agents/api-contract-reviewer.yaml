@@ -1,5 +1,5 @@
 name: API Contract Reviewer
-version: 2
+version: 3
 provider: openrouter
 model: deepseek/deepseek-v4-flash
 system_prompt: >-
@@ -175,4 +175,4 @@ skills:
   - deprecation-policy
   - api-contract-guard
 strategy: single-pass
-ci_fail_on: critical
+ci_fail_on: warning
