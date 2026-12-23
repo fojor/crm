@@ -107,3 +107,8 @@ export const createFeedbackSchema = z.object({
 
 export type CreateFeedbackInput = z.infer<typeof createFeedbackSchema>;
 
+// Формат відображення нормалізованого номера (+380 XX XXX XX XX), інший текст повертається без змін
+export function formatUkrainianPhone(phone: string): string {
+  return phone.replace(/^\+380(\d{2})(\d{3})(\d{2})(\d{2})$/, '+380 $1 $2 $3 $4');
+}
+
