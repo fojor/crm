@@ -1,0 +1,17 @@
+{
+  "enabledPlugins": {
+    "sdd-engineering@dev-digest-stable": true,
+    "engineering-paved-path@dev-digest-stable": true,
+    "research-tools@dev-digest-stable": true,
+    "architecture-review@dev-digest-stable": true
+  },
+  "extraKnownMarketplaces": {
+    "dev-digest-stable": {
+      "source": {
+        "source": "github",
+        "repo": "fojor/dev-digest-ai-marketplace",
+        "ref": "stable"
+      }
+    }
+  }
+}
