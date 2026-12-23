@@ -13,6 +13,7 @@ import { checkoutRoutes } from './routes/checkout';
 import { conversationRoutes } from './routes/conversations';
 import { orderRoutes } from './routes/orders';
 import { sellerRoutes } from './routes/seller';
+import { autopilotRoutes } from './routes/autopilot';
 import { authRoutes } from './routes/auth';
 import { wsRoutes } from './routes/ws';
 import { feedbackRoutes } from './routes/feedback';
@@ -91,6 +92,7 @@ export async function buildServer() {
   await server.register(conversationRoutes, { prefix: '/api/conversations' });
   await server.register(orderRoutes, { prefix: '/api/orders' });
   await server.register(sellerRoutes, { prefix: '/api/seller' });
+  await server.register(autopilotRoutes, { prefix: '/api/seller/autopilot' });
   await server.register(authRoutes, { prefix: '/api/auth' });
   await server.register(wsRoutes, { prefix: '/api' });
   await server.register(feedbackRoutes, { prefix: '/api/feedback' });

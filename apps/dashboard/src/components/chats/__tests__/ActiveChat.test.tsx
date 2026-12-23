@@ -1,6 +1,6 @@
 import React from 'react';
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, within } from '@testing-library/react';
 import { ActiveChat } from '../ActiveChat';
 import { Conversation, Message, Order } from '../../../types';
 
@@ -14,7 +14,6 @@ describe('ActiveChat Component', () => {
     lastTime: '12:30',
     lastMessageText: 'Привіт!',
     isWithin24hWindow: true,
-    isAutopilotEnabled: false,
   };
 
   const defaultProps = {
@@ -140,4 +139,62 @@ describe('ActiveChat Component', () => {
 
     expect(defaultProps.onCreateInvoice).toHaveBeenCalledWith(1450, 'Лляна сорочка', true);
   });
+
+  describe('AC-15: AI label on bot-written messages (SCR-03)', () => {
+    const thread: Message[] = [
+      { id: 'm_c', sender: 'customer', text: 'Скільки коштує доставка?', time: '10:00', type: 'text' },
+      { id: 'm_ai', sender: 'ai', text: 'Доставка Новою Поштою — за тарифами перевізника.', time: '10:01', type: 'text' },
+      { id: 'm_s', sender: 'seller', text: 'Додам: відправляємо щодня.', time: '10:02', type: 'text' },
+    ];
+
+    function bubbleRow(text: string) {
+      return screen.getByText(text).closest('[data-message-id]') as HTMLElement;
+    }
+
+    it('shows the AI label on an ai message, on the Shop side', () => {
+      render(<ActiveChat {...defaultProps} messages={thread} />);
+
+      const aiRow = bubbleRow('Доставка Новою Поштою — за тарифами перевізника.');
+      expect(within(aiRow).getByText('ШІ')).toBeInTheDocument();
+      expect(aiRow.className).toContain('justify-end');
+    });
+
+    it('shows no AI label on Seller or Customer messages', () => {
+      render(<ActiveChat {...defaultProps} messages={thread} />);
+
+      expect(within(bubbleRow('Додам: відправляємо щодня.')).queryByText('ШІ')).not.toBeInTheDocument();
+      expect(within(bubbleRow('Скільки коштує доставка?')).queryByText('ШІ')).not.toBeInTheDocument();
+      expect(screen.getAllByText('ШІ')).toHaveLength(1);
+    });
+
+    it('labels an ai message that arrives while the thread is open', () => {
+      const { rerender } = render(<ActiveChat {...defaultProps} messages={thread.slice(0, 1)} />);
+      expect(screen.queryByText('ШІ')).not.toBeInTheDocument();
+
+      rerender(<ActiveChat {...defaultProps} messages={thread.slice(0, 2)} />);
+
+      expect(within(bubbleRow('Доставка Новою Поштою — за тарифами перевізника.')).getByText('ШІ')).toBeInTheDocument();
+    });
+  });
+
+  describe('AC-16 / AC-17: pause icon in the thread header (SCR-03)', () => {
+    it('shows the reason a conversation is paused', () => {
+      const { rerender } = render(<ActiveChat {...defaultProps} chat={{ ...mockChat, pauseReason: 'seller' }} />);
+      expect(screen.getByRole('img', { name: 'Пауза: відповідає продавець' })).toBeInTheDocument();
+      expect(screen.getByText('Пауза: продавець')).toBeVisible();
+
+      rerender(<ActiveChat {...defaultProps} chat={{ ...mockChat, pauseReason: 'needs_person' }} />);
+      expect(screen.getByRole('img', { name: 'Пауза: потрібна людина' })).toBeInTheDocument();
+      expect(screen.getByText('Потрібна людина')).toBeVisible();
+    });
+
+    it('no icon when not paused or when the reason is absent', () => {
+      const { rerender } = render(<ActiveChat {...defaultProps} chat={{ ...mockChat, pauseReason: null }} />);
+      expect(screen.queryByLabelText(/^Пауза/)).not.toBeInTheDocument();
+
+      rerender(<ActiveChat {...defaultProps} />);
+      expect(screen.queryByLabelText(/^Пауза/)).not.toBeInTheDocument();
+    });
+  });
 });
+

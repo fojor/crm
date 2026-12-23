@@ -1,0 +1,27 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "dashboard",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": [
+        "--filter",
+        "@crm/dashboard",
+        "dev"
+      ],
+      "port": 5174
+    },
+    {
+      "name": "landing",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": [
+        "--filter",
+        "@crm/landing",
+        "dev",
+        "--port",
+        "5176"
+      ],
+      "port": 5176
+    }
+  ]
+}

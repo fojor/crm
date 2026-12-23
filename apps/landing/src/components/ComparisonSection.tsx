@@ -49,6 +49,13 @@ export function ComparisonSection() {
                   Ручне оформлення замовлення займає 5–8 хвилин на кожну посилку.
                 </span>
               </li>
+              <li className="flex items-start gap-2.5">
+                <span className="text-rose-400 font-bold">•</span>
+                <span>
+                  Ручне вибивання чеків та повернень у ПРРО: треба пам'ятати про кожен продаж і
+                  відмову на пошті, щоб уникнути штрафів податкової.
+                </span>
+              </li>
             </ul>
           </div>
 
@@ -84,6 +91,13 @@ export function ComparisonSection() {
                 <span className="text-emerald-400 font-bold">✓</span>
                 <span>
                   ТТН генерується автоматично, а клієнт одразу отримує трекінг-номер у Direct.
+                </span>
+              </li>
+              <li className="flex items-start gap-2.5">
+                <span className="text-emerald-400 font-bold">✓</span>
+                <span>
+                  Автоматична фіскалізація (Checkbox): чек продажу вибивається в момент оплати, а чек
+                  повернення створюється автоматично при відмові від посилки.
                 </span>
               </li>
             </ul>

@@ -126,7 +126,7 @@
         <div
             class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-indigo-500/10 border border-indigo-500/20 text-indigo-300 text-xs font-semibold mb-6 animate-pulse">
             <span class="w-2 h-2 rounded-full bg-indigo-400"></span>
-            Автоматична інтеграція з Monobank та Новою Поштою
+            CRM для Instagram • Monobank • Нова Пошта • ПРРО Checkbox
         </div>
 
         <!-- Заголовок -->
@@ -310,8 +310,9 @@
                     </div>
                     <h3 class="font-bold text-lg text-white mb-2">Миттєва ТТН та сповіщення</h3>
                     <p class="text-xs text-slate-400 leading-relaxed">
-                        Щойно оплата пройшла, система сама створює експрес-накладну в кабінеті НП, надсилає трек-номер
-                        покупцю в Direct, а вам залишається лише роздрукувати стікер.
+                        Щойно оплата пройшла, система створює експрес-накладну в Новій Пошті, фіскалізує чек через
+                        Checkbox та надсилає трек-номер з електронним чеком покупцю в Direct. А якщо покупець
+                        відмовиться на пошті — система автоматично сформує чек повернення.
                     </p>
                 </div>
 
@@ -362,6 +363,11 @@
                             <span class="text-rose-400 font-bold">•</span>
                             <span>Копіювання даних у додаток Нової Пошти забирає 5–8 хвилин на кожну посилку.</span>
                         </li>
+                        <li class="flex items-start gap-2.5">
+                            <span class="text-rose-400 font-bold">•</span>
+                            <span>Ручне вибивання чеків та повернень у ПРРО: треба пам'ятати про кожен продаж і
+                                відмову на пошті, щоб уникнути штрафів податкової.</span>
+                        </li>
                     </ul>
                 </div>
 
@@ -393,6 +399,11 @@
                         <li class="flex items-start gap-2.5">
                             <span class="text-emerald-400 font-bold">✓</span>
                             <span>ТТН генерується автоматично, а клієнт одразу отримує трекінг-номер у Direct.</span>
+                        </li>
+                        <li class="flex items-start gap-2.5">
+                            <span class="text-emerald-400 font-bold">✓</span>
+                            <span>Автоматична фіскалізація (Checkbox): чек продажу вибивається в момент оплати, а чек
+                                повернення створюється автоматично при відмові від посилки.</span>
                         </li>
                     </ul>
                 </div>
@@ -498,7 +509,7 @@
                                 <span>Необмежені замовлення під час бети</span>
                             </div>
                             <p class="text-[11px] text-indigo-300/90 mt-1">
-                                Після тестування — <strong class="text-white">30 замовлень щомісяця безкоштовно назавжди</strong> (1 продаж на день без жодної плати).
+                                Після тестування — <strong class="text-white">50 замовлень щомісяця безкоштовно назавжди</strong> (1 продаж на день без жодної плати).
                             </p>
                         </div>
 
@@ -514,6 +525,9 @@
                             </li>
                             <li class="flex items-center gap-2">
                                 <span class="text-emerald-400">✓</span> Миттєва відправка трек-номера в чат Direct
+                            </li>
+                            <li class="flex items-center gap-2">
+                                <span class="text-emerald-400">✓</span> Авто-фіскалізація продажів та повернень через Checkbox
                             </li>
                         </ul>
                     </div>
@@ -556,6 +570,9 @@
                             </li>
                             <li class="flex items-center gap-2">
                                 <span class="text-emerald-400">✓</span> Масовий друк стікерів для термопринтера (PDF)
+                            </li>
+                            <li class="flex items-center gap-2">
+                                <span class="text-emerald-400">✓</span> Авто-фіскалізація продажів та повернень через Checkbox
                             </li>
                             <li class="flex items-center gap-2">
                                 <span class="text-emerald-400">✓</span> Пріоритетна підтримка в Telegram 24/7
@@ -654,6 +671,22 @@
                     </div>
                 </div>
 
+                <!-- Питання 5 -->
+                <div class="rounded-2xl bg-slate-900/80 border border-slate-800 overflow-hidden">
+                    <button type="button" onclick="toggleFaq(5)"
+                        class="w-full px-5 py-4 text-left flex items-center justify-between text-xs font-bold text-white hover:text-indigo-400 transition-colors">
+                        <span>Чи є автоматична фіскалізація (ПРРО) та як працює повернення?</span>
+                        <span class="text-base text-slate-500 transition-transform" id="faqIcon-5">+</span>
+                    </button>
+                    <div id="faqBody-5"
+                        class="hidden px-5 pb-4 text-xs text-slate-400 leading-relaxed border-t border-slate-800/60 pt-3">
+                        Так! Платформа інтегрована з Checkbox. Після кожної успішної оплати система автоматично реєструє
+                        чек у ДПС і надсилає посилання на нього покупцю в чат. Якщо ж клієнт відмовився від замовлення у
+                        відділенні Нової Пошти, система фіксує статус повернення посилки та автоматично створює фіскальний
+                        чек повернення в Checkbox.
+                    </div>
+                </div>
+
             </div>
 
         </div>
@@ -736,7 +769,7 @@
             const isHidden = body.classList.contains('hidden');
 
             // Закриваємо всі
-            for (let i = 1; i <= 4; i++) {
+            for (let i = 1; i <= 5; i++) {
                 const b = document.getElementById(`faqBody-${i}`);
                 const ic = document.getElementById(`faqIcon-${i}`);
                 if (b && ic) {

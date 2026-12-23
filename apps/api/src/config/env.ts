@@ -32,6 +32,12 @@ const envSchema = z.object({
   SMTP_FROM: z.string().optional().default('DirectCRM <noreply@indirect.biz>'),
   TELEGRAM_BOT_TOKEN: z.string().optional(),
   TELEGRAM_ADMIN_CHAT_ID: z.string().optional(),
+
+  // Автопілот: етап розгортання (off | early_access | all) — також аварійний вимикач (ADR-0005)
+  AUTOPILOT_ROLLOUT: z.enum(['off', 'early_access', 'all']).default('off'),
+
+  // Середовище розгортання (staging задається в Coolify; NODE_ENV там теж production)
+  APP_ENV: z.enum(['development', 'staging', 'production']).default('development'),
 });
 
 export const env = envSchema.parse(process.env);

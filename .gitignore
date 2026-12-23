@@ -37,3 +37,7 @@ Thumbs.db
 !.vscode/extensions.json
 !.vscode/settings.json
 .idea/
+
+# SDD per-developer files
+.claude/*.local.md
+.worktrees/

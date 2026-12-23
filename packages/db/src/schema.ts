@@ -1,4 +1,4 @@
-import { pgTable, text, integer, timestamp, jsonb, pgEnum, boolean } from 'drizzle-orm/pg-core';
+import { pgTable, text, integer, timestamp, jsonb, pgEnum, boolean, index } from 'drizzle-orm/pg-core';
 
 // 1. Статуси замовлення
 export const orderStatusEnum = pgEnum('order_status', [
@@ -21,6 +21,12 @@ export const feedbackTypeEnum = pgEnum('feedback_type', [
   'PRO_WAITLIST',
   'FEATURE_REQUEST',
   'GENERAL_FEEDBACK'
+]);
+
+// 2.2. Причина паузи діалогу (NULL = діалог не на паузі)
+export const conversationPauseReasonEnum = pgEnum('conversation_pause_reason', [
+  'SELLER',       // Продавець відповів сам
+  'NEEDS_PERSON'  // Бот передав діалог людині
 ]);
 
 // 3. Продавці (Sellers)
@@ -54,6 +60,16 @@ export const sellers = pgTable('sellers', {
   allowCod: boolean('allow_cod').default(false).notNull(),
   codAdvanceAmount: integer('cod_advance_amount').default(0).notNull(), // в гривнях (0 = без авансу)
   
+  // Автопілот (ШІ-бот у Direct)
+  autopilotEnabled: boolean('autopilot_enabled').default(false).notNull(),   // Перемикач продавця
+  autopilotAdmitted: boolean('autopilot_admitted').default(false).notNull(), // Допуск до раннього доступу
+  termsDocUrl: text('terms_doc_url'),
+  termsDocFileId: text('terms_doc_file_id'),
+  termsDocCheckedAt: timestamp('terms_doc_checked_at'),
+  stockSheetUrl: text('stock_sheet_url'),
+  stockSheetFileId: text('stock_sheet_file_id'),
+  stockSheetCheckedAt: timestamp('stock_sheet_checked_at'),
+  
   createdAt: timestamp('created_at').defaultNow().notNull(),
   updatedAt: timestamp('updated_at').defaultNow().notNull()
 });
@@ -69,8 +85,12 @@ export const conversations = pgTable('conversations', {
   lastMessageAt: timestamp('last_message_at').defaultNow().notNull(),
   isWithin24hWindow: boolean('is_within_24h_window').default(true).notNull(),
   isAutopilotEnabled: boolean('is_autopilot_enabled').default(false).notNull(), // Перемикач режиму ШІ-автопілоту для діалогу
-  unreadCount: integer('unread_count').default(0).notNull()
-});
+  unreadCount: integer('unread_count').default(0).notNull(),
+  pauseReason: conversationPauseReasonEnum('pause_reason'), // NULL = не на паузі
+  pausedAt: timestamp('paused_at')
+}, (table) => ({
+  sellerIdLastMessageAtIdx: index('conversations_seller_id_last_message_at_idx').on(table.sellerId, table.lastMessageAt.desc())
+}));
 
 // 5. Повідомлення чату (Messages)
 export const messages = pgTable('messages', {
@@ -81,7 +101,9 @@ export const messages = pgTable('messages', {
   reaction: text('reaction'), // Emoji реакція (❤️, 👍, 😂, 🔥, 🙏 тощо)
   orderId: text('order_id'), // Посилання на order, якщо це картка рахунку
   createdAt: timestamp('created_at').defaultNow().notNull()
-});
+}, (table) => ({
+  conversationIdCreatedAtIdx: index('messages_conversation_id_created_at_idx').on(table.conversationId, table.createdAt)
+}));
 
 // 6. Замовлення та доставка (Orders)
 export const orders = pgTable('orders', {

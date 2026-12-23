@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { SellerSettings, CityOption, WarehouseOption } from '../../types';
 import { InstagramIcon, NovaPoshtaIcon } from '../Icons';
+import { AutopilotCard } from './AutopilotCard';
 import { searchCities, fetchWarehouses, resolveNpSenderProfile, validateMonoToken, validateCheckboxCredentials, deleteSellerAccount } from '../../api/client';
 import { AlertTriangle, Trash2, Loader2, X, CreditCard, CheckCircle2, FileText } from 'lucide-react';
 
@@ -1262,6 +1263,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ settings, onSave, on
           Зберегти зміни
         </button>
       </form>
+
+      {/* Автопілот — окрема картка поза формою, зберігається незалежно (AC-18) */}
+      <AutopilotCard />
 
       {/* Небезпечна зона (Danger Zone) — Видалення акаунту згідно з Meta/GDPR */}
       <div className="mt-10 pt-8 border-t border-slate-800">

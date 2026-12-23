@@ -63,11 +63,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
               </svg>
               <span>Чати Direct</span>
             </div>
-            {unreadCount > 0 && (
-              <span className="px-2 py-0.5 text-[10px] font-bold bg-indigo-500 text-white rounded-full">
-                {unreadCount}
-              </span>
-            )}
+            <span className="w-6 flex justify-center">
+              {unreadCount > 0 && (
+                <span className="px-2 py-0.5 text-[10px] font-bold bg-indigo-500 text-white rounded-full">
+                  {unreadCount}
+                </span>
+              )}
+            </span>
           </button>
 
           <button
@@ -90,7 +92,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               </svg>
               <span>Замовлення</span>
             </div>
-            <span className="text-[11px] font-semibold text-slate-400">{totalOrdersCount}</span>
+            <span className="w-6 flex justify-center text-[11px] font-semibold text-slate-400">{totalOrdersCount}</span>
           </button>
 
           <button
@@ -114,15 +116,17 @@ export const Sidebar: React.FC<SidebarProps> = ({
               </svg>
               <span>Налаштування</span>
             </div>
-            <span
-              className={`w-2 h-2 rounded-full transition-colors ${
-                monoConnected && npConnected
-                  ? 'bg-emerald-500'
-                  : monoConnected || npConnected
-                  ? 'bg-amber-400'
-                  : 'bg-slate-600'
-              }`}
-            ></span>
+            <span className="w-6 flex justify-center">
+              <span
+                className={`w-2 h-2 rounded-full transition-colors ${
+                  monoConnected && npConnected
+                    ? 'bg-emerald-500'
+                    : monoConnected || npConnected
+                    ? 'bg-amber-400'
+                    : 'bg-slate-600'
+                }`}
+              ></span>
+            </span>
           </button>
         </nav>
       </div>
